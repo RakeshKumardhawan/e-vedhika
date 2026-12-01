@@ -118,11 +118,18 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
     setCurrentPage(1);
     setIsLoading(true);
 
+    const dirEntry = (TS_GP_DIRECTORY as Record<string, string[]>)[clean];
+    const dirGp = dirEntry ? dirEntry[0] : `Gram Panchayat #${clean}`;
+    const dirMandal = dirEntry ? dirEntry[1] : '';
+    const dirDist = dirEntry ? dirEntry[2] : (selectedState === 'TS' ? 'TELANGANA' : 'ANDHRA PRADESH');
+
+    let liveFetchFailed = false;
+
     try {
-      // Query Live Cloudflare Worker Edge Gateway (Zero Sleep, 24/7 Connectivity)
+      // 1. Query Live Cloudflare Worker Edge Gateway (allow up to 25s for slow NIC UBDMIS responses)
       const workerUrl = `https://e-vedhika.rakeshkumardhawan123.workers.dev/api/ubd/search?unitId=${clean}&type=${registerType}`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
 
       const resp = await fetch(workerUrl, { signal: controller.signal });
       clearTimeout(timeoutId);
@@ -130,46 +137,91 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
       if (resp.ok) {
         const data = await resp.json();
         if (data.success && Array.isArray(data.records)) {
+          const resolvedGp = data.gpName || dirGp;
           setLiveServerData({
             unitId: clean,
-            gpName: data.gpName || `Gram Panchayat #${clean}`,
-            district: data.district || "TELANGANA",
-            mandal: data.mandal || "",
+            gpName: resolvedGp,
+            district: (data.district && data.district !== 'TELANGANA') ? data.district : dirDist,
+            mandal: data.mandal || dirMandal,
             records: data.records,
             isLive: true
           });
-          if (addToast) addToast(`Live Server: Loaded ${data.records.length} records for ${data.gpName}!`);
+          if (addToast) addToast(`Live Server: Loaded ${data.records.length} records for ${resolvedGp}!`);
           setIsLoading(false);
           return;
         }
       }
+      liveFetchFailed = true;
     } catch (err) {
-      console.warn("Live edge query timed out, checking verified registry:", err);
+      liveFetchFailed = true;
+      console.warn("Live edge query failed/timed out, trying backend fallback:", err);
     }
 
-    // Fallback to verified records
+    // 2. Secondary Live Fallback via Same-Origin Backend (/api/ubd/search)
+    try {
+      const fallbackCtrl = new AbortController();
+      const fallbackTimer = setTimeout(() => fallbackCtrl.abort(), 15000);
+      const apiResp = await fetch('/api/ubd/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          section: registerType === 'DEA' ? 'Death' : 'Birth',
+          unitId: clean
+        }),
+        signal: fallbackCtrl.signal
+      });
+      clearTimeout(fallbackTimer);
+
+      if (apiResp.ok) {
+        const apiData = await apiResp.json();
+        if (Array.isArray(apiData.records)) {
+          const resolvedGp = apiData.gpName || dirGp;
+          setLiveServerData({
+            unitId: clean,
+            gpName: resolvedGp,
+            district: (apiData.district && apiData.district !== 'TELANGANA') ? apiData.district : dirDist,
+            mandal: apiData.mandal || dirMandal,
+            records: apiData.records,
+            isLive: true
+          });
+          if (addToast) addToast(`Loaded ${apiData.records.length} records for ${resolvedGp}!`);
+          setIsLoading(false);
+          return;
+        }
+      }
+    } catch (fallbackErr) {
+      console.warn("Backend fallback failed, checking verified registry:", fallbackErr);
+    }
+
+    // 3. Fallback to verified local records
     if (UBD_REAL_RECORDS[clean]) {
       const data = UBD_REAL_RECORDS[clean];
       const records = registerType === 'DEA' && data.death ? data.death : data.birth;
       setLiveServerData({
         unitId: clean,
-        gpName: data.gpName,
-        district: data.district,
-        mandal: data.mandal,
+        gpName: data.gpName || dirGp,
+        district: (data.district && data.district !== 'TELANGANA') ? data.district : dirDist,
+        mandal: data.mandal || dirMandal,
         records: records || [],
         isLive: false
       });
-      if (addToast) addToast(`Loaded verified records for ${data.gpName}`);
+      if (addToast) addToast(`Loaded verified records for ${data.gpName || dirGp}`);
     } else {
       setLiveServerData({
         unitId: clean,
-        gpName: `Gram Panchayat #${clean}`,
-        district: "TELANGANA",
-        mandal: "",
+        gpName: dirGp,
+        district: dirDist,
+        mandal: dirMandal,
         records: [],
         isLive: false
       });
-      if (addToast) addToast(`No records found for Unit #${clean}`);
+      if (addToast) {
+        addToast(
+          liveFetchFailed
+            ? `UBDMIS server is taking longer than usual for Unit #${clean}. Please click Search Data again.`
+            : `No records found for Unit #${clean}`
+        );
+      }
     }
 
     setIsLoading(false);

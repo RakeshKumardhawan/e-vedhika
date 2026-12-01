@@ -7732,7 +7732,7 @@ app.get('/api/remote-commands', (req, res) => {
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
           try {
             const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 4500);
+            const timeout = setTimeout(() => controller.abort(), 15000);
 
             response = await fetch(targetUrl, {
               signal: controller.signal,
