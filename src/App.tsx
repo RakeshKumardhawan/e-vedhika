@@ -8744,7 +8744,7 @@ E-Vedhika Support System`;
                           )}
 
                         {/* Unified Banner & Footer Section */}
-                        <div className="mt-8 -mx-1 sm:-mx-3 lg:-mx-4 bg-[#1565c0]/60 backdrop-blur-xl border-t border-white/20 shadow-2xl overflow-hidden rounded-t-[24px]">
+                        <div className="mt-8 -mx-1 sm:-mx-3 lg:-mx-4 bg-gradient-to-br from-[#0a1e38] via-[#0d2a4d] to-[#08172b] backdrop-blur-xl border-t border-amber-400/25 shadow-2xl overflow-hidden rounded-t-[24px]">
                           <div className="max-w-[1600px] mx-auto w-full px-3 sm:px-5 py-4 sm:py-6">
                             <footer
                               className="flex flex-col lg:flex-row items-center justify-between font-sans gap-6 text-white relative"
@@ -8777,28 +8777,57 @@ E-Vedhika Support System`;
                                 </div>
                               </div>
 
-                              {/* Social Media & Support Links with Animated Hover Effects */}
+                              {/* Social Media & Support Links with Real Brand Icons & Colors */}
                               <div className="flex items-center gap-2.5 my-1 sm:my-0">
-                                {[
-                                  { href: "https://t.me/e_vedhika_alerts", label: "Telegram Alerts", icon: Send, color: "hover:bg-[#229ED9] hover:shadow-sky-500/30 hover:border-sky-400/50" },
-                                  { href: "https://whatsapp.com/channel/0029VbDYABvKQuJFzU48c92u", label: "WhatsApp Channel", icon: MessageCircle, color: "hover:bg-[#25D366] hover:shadow-emerald-500/30 hover:border-emerald-400/50" },
-                                  { href: "https://youtube.com/@evedhika", label: "YouTube Guides", icon: Youtube, color: "hover:bg-[#FF0000] hover:shadow-red-500/30 hover:border-red-400/50" },
-                                  { href: "mailto:support@e-vedhika.in", label: "Email Support", icon: Mail, color: "hover:bg-[#ea4335] hover:shadow-rose-500/30 hover:border-rose-400/50" },
-                                ].map((s, idx) => {
-                                  const IconComp = s.icon;
-                                  return (
-                                    <a
-                                      key={idx}
-                                      href={s.href}
-                                      target={s.href.startsWith("http") ? "_blank" : undefined}
-                                      rel={s.href.startsWith("http") ? "noopener noreferrer" : undefined}
-                                      className={`p-2.5 bg-white/10 ${s.color} text-white hover:text-white rounded-xl transition-all duration-300 ease-out transform hover:-translate-y-1.5 hover:scale-110 hover:shadow-xl border border-white/15 flex items-center justify-center cursor-pointer group active:scale-95`}
-                                      title={s.label}
-                                    >
-                                      <IconComp size={18} className="transition-transform duration-300 group-hover:rotate-6 text-[#fbe947] group-hover:text-white drop-shadow-sm" />
-                                    </a>
-                                  );
-                                })}
+                                <a
+                                  href="https://t.me/e_vedhika_alerts"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Telegram Alerts"
+                                  aria-label="Telegram Alerts"
+                                  className="w-10 h-10 rounded-xl bg-[#229ED9] hover:bg-[#1b8abf] text-white shadow-md shadow-[#229ED9]/30 border border-white/25 flex items-center justify-center transition-all duration-300 ease-out transform hover:-translate-y-1 hover:scale-110 active:scale-95 cursor-pointer"
+                                >
+                                  <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+                                    <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+                                  </svg>
+                                </a>
+
+                                <a
+                                  href="https://whatsapp.com/channel/0029VbDYABvKQuJFzU48c92u"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="WhatsApp Channel"
+                                  aria-label="WhatsApp Channel"
+                                  className="w-10 h-10 rounded-xl bg-[#25D366] hover:bg-[#1ebe5a] text-white shadow-md shadow-[#25D366]/30 border border-white/25 flex items-center justify-center transition-all duration-300 ease-out transform hover:-translate-y-1 hover:scale-110 active:scale-95 cursor-pointer"
+                                >
+                                  <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+                                    <path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5L2 22l5.156-1.344c1.469.797 3.125 1.219 4.875 1.219 5.516 0 9.969-4.453 9.969-9.969S17.547 2 12.031 2zm5.813 14.125c-.25.703-1.438 1.344-2 1.422-.531.078-1.203.109-1.953-.125-.453-.141-1.031-.344-1.766-.656-3.094-1.344-5.109-4.469-5.266-4.672-.156-.203-1.266-1.688-1.266-3.219s.797-2.281 1.078-2.594c.281-.313.609-.391.813-.391.203 0 .406.016.578.016.188 0 .438-.078.688.516.25.609.859 2.094.938 2.25.078.156.125.344.016.547-.109.203-.156.328-.313.516-.156.188-.328.406-.469.547-.156.156-.313.328-.141.641.172.313.781 1.297 1.672 2.094 1.156 1.031 2.125 1.344 2.438 1.5.313.156.5.125.688-.078.188-.203.797-.922 1.016-1.234.219-.313.422-.266.719-.156.297.109 1.875.891 2.203 1.047.328.156.547.234.625.375.078.141.078.797-.172 1.5z" />
+                                  </svg>
+                                </a>
+
+                                <a
+                                  href="https://youtube.com/@evedhika"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="YouTube Guides"
+                                  aria-label="YouTube Guides"
+                                  className="w-10 h-10 rounded-xl bg-[#FF0000] hover:bg-[#dc0000] text-white shadow-md shadow-[#FF0000]/30 border border-white/25 flex items-center justify-center transition-all duration-300 ease-out transform hover:-translate-y-1 hover:scale-110 active:scale-95 cursor-pointer"
+                                >
+                                  <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+                                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                                  </svg>
+                                </a>
+
+                                <a
+                                  href="mailto:support@e-vedhika.in"
+                                  title="Email Support (support@e-vedhika.in)"
+                                  aria-label="Email Support"
+                                  className="w-10 h-10 rounded-xl bg-[#EA4335] hover:bg-[#d33426] text-white shadow-md shadow-[#EA4335]/30 border border-white/25 flex items-center justify-center transition-all duration-300 ease-out transform hover:-translate-y-1 hover:scale-110 active:scale-95 cursor-pointer"
+                                >
+                                  <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current" aria-hidden="true">
+                                    <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z" />
+                                  </svg>
+                                </a>
                               </div>
 
                               {/* Merged unified single banner for Stats & Links */}
@@ -8935,6 +8964,41 @@ E-Vedhika Support System`;
                                 </Link>
                               </div>
                             </footer>
+
+                            {/* Supported Browsers & OS Compatibility Strip */}
+                            <div
+                              id="vedhika-browser-compat"
+                              className="mt-4 pt-3 pr-14 sm:pr-16 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[11px] text-white/90"
+                            >
+                              <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-start">
+                                <span className="font-extrabold text-[#fbe947] uppercase tracking-wider">
+                                  🖥️ Compatible Systems:
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 font-semibold text-white">
+                                  Windows 7 / 8 / 8.1 / 10 / 11
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 font-semibold text-white">
+                                  Android &amp; iOS
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5 flex-wrap justify-center sm:justify-end">
+                                <span className="font-extrabold text-[#fbe947] uppercase tracking-wider mr-1">
+                                  🌐 Supported Browsers:
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 font-semibold text-white">
+                                  Chrome 87+
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 font-semibold text-white">
+                                  Edge 88+
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 font-semibold text-white">
+                                  Firefox 78+ ESR
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-md bg-white/10 border border-white/20 font-semibold text-white">
+                                  Safari 14+ / Opera
+                                </span>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>

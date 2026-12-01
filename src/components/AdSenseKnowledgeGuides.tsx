@@ -94,7 +94,7 @@ const EDITORIAL_GUIDES: GuideArticle[] = [
 ];
 
 export function AdSenseKnowledgeGuides() {
-  const [expandedId, setExpandedId] = useState<string>(EDITORIAL_GUIDES[0].id);
+  const [expandedId, setExpandedId] = useState<string>("");
 
   return (
     <section

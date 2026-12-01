@@ -384,6 +384,9 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'dist',
       emptyOutDir: true,
+      target: ['es2020', 'chrome87', 'edge88', 'firefox78', 'safari14'],
+      cssTarget: ['chrome87', 'edge88', 'firefox78', 'safari14'],
+      cssMinify: 'lightningcss',
       chunkSizeWarningLimit: 1500,
       rollupOptions: {
         output: {

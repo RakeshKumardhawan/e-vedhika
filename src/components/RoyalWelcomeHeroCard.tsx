@@ -484,7 +484,7 @@ export function RoyalWelcomeHeroCard({
             </div>
 
             {/* Right Emblem - Vivid Glowing Royal Holographic EV Circle with Spinning Ring */}
-            <div className="shrink-0 flex items-center justify-center self-center md:self-auto py-2">
+            <div className="hidden sm:flex shrink-0 items-center justify-center self-center md:self-auto py-2">
               <div className="relative group/logo flex items-center justify-center">
                 {/* Outer Ambient Glow Halos */}
                 <div className="absolute -inset-4 rounded-full bg-cyan-400/35 blur-xl animate-pulse pointer-events-none" />
@@ -583,8 +583,8 @@ export function RoyalWelcomeHeroCard({
           <div className="p-2 sm:p-2.5 bg-slate-950/90 border-t border-white/10 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 text-xs">
             <div className="flex items-center gap-2 text-slate-300">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span className="font-medium text-slate-300 text-[11px] sm:text-xs">
-                TS పంచాయతీ సాంకేతిక సేవల కేంద్రం
+              <span className="font-medium text-slate-200 text-[11px] sm:text-xs">
+                Telangana &amp; AP e-Panchayat Digital Suite
               </span>
               <span className="text-slate-600 hidden sm:inline">•</span>
               <span className="text-[11px] text-amber-300/90 hidden sm:inline font-medium">
@@ -604,7 +604,7 @@ export function RoyalWelcomeHeroCard({
       </div>
 
       {/* Core Feature Quick Buttons - Dynamically Managed from Admin Panel */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {heroFeatures
           .filter((f) => f.active)
           .map((item) => {
@@ -616,19 +616,19 @@ export function RoyalWelcomeHeroCard({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.target, item.tabId)}
-                className={`p-2 sm:p-2.5 bg-gradient-to-br ${theme.bg} text-white rounded-xl border ${theme.border} shadow-sm flex items-center gap-2 transition-all group cursor-pointer text-left active:scale-95`}
+                className={`p-2.5 sm:p-3 bg-gradient-to-br ${theme.bg} text-white rounded-2xl border ${theme.border} shadow-md hover:shadow-lg hover:-translate-y-0.5 flex items-center gap-2.5 transition-all duration-200 group cursor-pointer text-left active:scale-95`}
               >
                 <div
-                  className={`p-1.5 rounded-lg ${theme.iconBg} border group-hover:scale-105 transition-transform shrink-0`}
+                  className={`p-2 rounded-xl ${theme.iconBg} border group-hover:scale-105 transition-transform shrink-0`}
                 >
-                  <IconComponent size={15} />
+                  <IconComponent size={16} />
                 </div>
                 <div className="min-w-0">
-                  <div className={`text-[11px] sm:text-xs font-bold ${theme.text} truncate`}>
+                  <div className={`text-[11px] sm:text-xs font-extrabold ${theme.text} truncate`}>
                     {item.title}
                   </div>
                   {item.subtitle && (
-                    <div className="text-[9px] sm:text-[10px] text-slate-400 truncate">
+                    <div className="text-[10px] sm:text-[11px] text-slate-200/90 font-medium truncate">
                       {item.subtitle}
                     </div>
                   )}
