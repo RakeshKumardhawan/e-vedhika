@@ -206,6 +206,7 @@ import { AdminOnlineReportingPanel } from "./components/EpanchayatAdminLinks";
 import { RecentUpdatesTicker } from "./components/RecentUpdatesTicker";
 import { FeedbackSuggestionsSimple } from "./components/FeedbackSuggestionsSimple";
 import { SupportChatSimple } from "./components/SupportChatSimple";
+import { AdSenseKnowledgeGuides } from "./components/AdSenseKnowledgeGuides";
 import { SoftwareHub } from "./components/SoftwareHub";
 import { AdminSoftwareHub } from "./components/admin/AdminSoftwareHub";
 import { parseTabFromUrl, useDeepLink } from "./hooks/useDeepLink";
@@ -7171,7 +7172,7 @@ E-Vedhika Support System`;
                     { id: "pdf_compress", label: "PDF Compress (250KB)", icon: FileDown, colorTheme: "blue" },
                     { id: "farmer_registry", label: "Farmer Registry Live Verification", icon: Wheat, colorTheme: "amber" },
                     { id: "software_hub", label: "Software Hub & Drivers", icon: HardDrive, colorTheme: "purple" },
-                    { id: "online_portal", label: "Online Reporting Module", icon: Globe, colorTheme: "orange" },
+                    ...(isAdmin ? [{ id: "online_portal", label: "Online Reporting Module", icon: Globe, colorTheme: "orange" }] : []),
                   ].map((item, index) => {
                     const isActive = currentTab === item.id || (item.id === "priority_services" && (currentTab === "emergency" || currentTab === "my_activity" || currentTab === "chat" || currentTab === "union"));
                     const Icon = item.icon;
@@ -8083,6 +8084,7 @@ E-Vedhika Support System`;
                         setCurrentTab(t);
                       }}
                     />
+                    <AdSenseKnowledgeGuides />
                     {dataLoading ? (
                       <div className="space-y-4 animate-in fade-in duration-500">
                         <div className="max-w-4xl mx-auto space-y-4">
