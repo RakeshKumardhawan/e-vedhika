@@ -105,7 +105,7 @@ export function parseTabFromUrl(params: URLSearchParams, pathname: string): Pars
   let adminSubTab = "dash";
   if (mainTab === "admin") {
     if (subToolFromUrl) {
-      adminSubTab = subToolFromUrl;
+      adminSubTab = subToolFromUrl.toLowerCase();
     }
   }
 

@@ -8,7 +8,7 @@ interface FeedbackSuggestionsSimpleProps {
   user: any;
   userProfile: any;
   isAdmin: boolean;
-  mode?: "legacy" | "feedback_portal";
+  mode?: "legacy" | "feedback_portal" | "admin_feedback";
   onClose?: () => void;
   addToast: (msg: string, type?: "success" | "error" | "info") => void;
 }
@@ -96,6 +96,7 @@ export function FeedbackSuggestionsSimple({
   onClose,
   addToast,
 }: FeedbackSuggestionsSimpleProps) {
+  const isAdminFeedback = mode === "admin_feedback";
   const isFeedbackPortal = mode === "feedback_portal";
   const [activeSubTab, setActiveSubTab] = useState<"all" | "submit">(isFeedbackPortal ? "submit" : "all");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
@@ -126,7 +127,7 @@ export function FeedbackSuggestionsSimple({
   const visibleSuggestions = useMemo(() => {
     const currentUid = user?.uid || guestUid;
     const filtered = (suggestions || []).filter((s) => {
-      if (isFeedbackPortal) {
+      if (isFeedbackPortal || isAdminFeedback) {
         if (s.source !== "feedback_portal") return false;
       } else {
         if (s.source === "feedback_portal") return false;
@@ -134,7 +135,7 @@ export function FeedbackSuggestionsSimple({
       const st = String(s.status || "").toLowerCase();
       if (st === "deleted" || st === "rejected") return false;
       const hasAnyReply = Boolean(extractAdminReply(s));
-      if (!isAdmin && st === "pending" && !hasAnyReply && s.uid !== currentUid) return false;
+      if (!isAdmin && !isAdminFeedback && st === "pending" && !hasAnyReply && s.uid !== currentUid) return false;
       if (categoryFilter !== "ALL") {
         const cat = String(s.category || "General Appreciation");
         if (cat.toLowerCase() !== categoryFilter.toLowerCase()) return false;
@@ -142,7 +143,7 @@ export function FeedbackSuggestionsSimple({
       return true;
     });
     return [...filtered].sort((a, b) => Number(b.time || b.createdAt || 0) - Number(a.time || a.createdAt || 0));
-  }, [suggestions, categoryFilter, isAdmin, user?.uid, guestUid]);
+  }, [suggestions, categoryFilter, isAdmin, isAdminFeedback, isFeedbackPortal, user?.uid, guestUid]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -333,17 +334,34 @@ export function FeedbackSuggestionsSimple({
                         <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold">
                           {getCategoryIcon(cat)} {cat}
                         </span>
-                        {hasReply && (
+                        {hasReply ? (
                           <span className="px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-700 text-[10px] font-bold flex items-center gap-1">
                             <ShieldCheck size={11} />
                             <span>Replied</span>
                           </span>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold">
+                            Pending
+                          </span>
                         )}
                       </div>
                       <span className="text-[11px] font-medium text-slate-400">
-                        {formatDateTime(item.time)}
+                        {formatDateTime(item.time || item.createdAt)}
                       </span>
                     </div>
+
+                    {(isAdmin || isAdminFeedback) && (item.phone || item.mobile || item.district) && (
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-500">
+                        {(item.phone || item.mobile) && <span>📞 {item.phone || item.mobile}</span>}
+                        {item.district && <span>📍 {item.district}</span>}
+                      </div>
+                    )}
+
+                    {item.title && (
+                      <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                        {item.title}
+                      </h4>
+                    )}
 
                     {/* Message Body */}
                     <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">

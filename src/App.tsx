@@ -806,7 +806,7 @@ interface UserProfile {
 
 function isUserProfileComplete(profile: UserProfile | null | undefined): boolean {
   if (!profile) return false;
-  if (profile.profileCompleted !== true) return false;
+  if (profile.profileCompleted === true || (profile as any).profileSkipped === true) return true;
   const surname = (profile.surname || "").trim();
   const name = (profile.name || "").trim();
   const username = (profile.username || "").trim();
@@ -4960,9 +4960,16 @@ e-Vedhika Support System`;
     };
   }, [user?.uid, userRole, isAdmin, dismissedNotifIds, readNotifIds, notifClearedBefore]);
 
-  // 3. Dynamically control forced profile setup - require complete profile for all signed-in users (both new signups and returning users) before accessing the portal
+  // 3. Control forced profile setup - do not re-prompt if user already saved or skipped for now
   useEffect(() => {
     if (!user || user.isAnonymous || profileLoading) {
+      setShowForcedProfileSetup(false);
+      return;
+    }
+    const skippedLocally =
+      typeof window !== "undefined" &&
+      localStorage.getItem(`ev_profile_skipped_${user.uid}`) === "1";
+    if (skippedLocally) {
       setShowForcedProfileSetup(false);
       return;
     }
@@ -10010,7 +10017,10 @@ E-Vedhika Support System`;
                 userProfile={userProfile}
                 addToast={addToast}
                 isForced={showForcedProfileSetup}
-                onComplete={() => setShowForcedProfileSetup(false)}
+                onComplete={() => {
+                  setShowForcedProfileSetup(false);
+                  setShowProfileModal(false);
+                }}
                 onProfileSaved={(updated) => {
                   if (user) {
                     setUserProfile((prev) => ({
@@ -11420,44 +11430,68 @@ function EditProfileModal({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 mt-4 pt-2">
-            {!isForced && (
-              <button
-                aria-label="Cancel"
-                type="button"
-                onClick={onClose}
-                className="flex-1 min-w-[120px] bg-slate-100 text-slate-600 py-3 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-slate-200 transition-all active:scale-95 cursor-pointer"
-              >
-                రద్దు (Cancel)
-              </button>
-            )}
-            <button
-              aria-label="Logout"
-              type="button"
-              onClick={() => {
-                auth.signOut();
-                if (!isForced) onClose();
-              }}
-              className="flex-1 min-w-[120px] bg-red-50 text-red-600 py-3 rounded-xl font-black uppercase text-xs tracking-wider hover:bg-red-100 transition-all active:scale-95 border border-red-200 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <LogOut size={16} />
-              లాగ్ అవుట్ (Logout)
-            </button>
+          <div className="flex flex-col gap-3 mt-4 pt-3 border-t border-slate-100">
+            {/* Primary Save Button - Distinct Emerald Green */}
             <button
               aria-label="Save Profile Changes"
               type="submit"
               disabled={saving}
-              className="w-full bg-primary text-white py-3.5 rounded-xl font-black uppercase text-xs sm:text-sm tracking-wider shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all active:scale-98 disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
-              style={{ background: "#0d3b66" }}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-black uppercase text-xs sm:text-sm tracking-wider shadow-lg shadow-emerald-600/25 transition-all active:scale-98 disabled:opacity-50 flex items-center justify-center gap-2.5 cursor-pointer"
             >
               {saving ? (
                 <Loader2 className="animate-spin" size={20} />
               ) : isForced ? (
-                "✅ ప్రొఫైల్ సేవ్ చేసి పోర్టల్ యాక్సెస్ చేయండి (Save & Enter Portal)"
+                "✅ ప్రొఫైల్ సేవ్ చేసి పోర్టల్ యాక్సెస్ చేయండి (Save & Enter)"
               ) : (
-                "✅ ప్రొఫైల్ వివరాలు సేవ్ చేయండి (Save Profile Changes)"
+                "✅ ప్రొఫైల్ వివరాలు సేవ్ చేయండి (Save Profile)"
               )}
             </button>
+
+            <div className="flex flex-wrap gap-2.5">
+              {/* Skip for Now Button - Distinct Amber/Orange */}
+              <button
+                aria-label="Skip for now"
+                type="button"
+                onClick={() => {
+                  if (user?.uid) {
+                    try {
+                      localStorage.setItem(`ev_profile_skipped_${user.uid}`, "1");
+                    } catch {}
+                    setDoc(doc(db, "users", user.uid), { profileSkipped: true }, { merge: true }).catch(() => {});
+                  }
+                  onComplete?.();
+                  if (!isForced) onClose();
+                }}
+                className="flex-1 min-w-[140px] bg-amber-500 hover:bg-amber-600 text-white py-3 rounded-xl font-black uppercase text-xs tracking-wider shadow-md shadow-amber-500/20 transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                ⏭️ Skip for Now (తర్వాత)
+              </button>
+
+              {!isForced && (
+                <button
+                  aria-label="Cancel"
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 bg-slate-200 hover:bg-slate-300 text-slate-800 py-3 rounded-xl font-black uppercase text-xs tracking-wider transition-all active:scale-95 cursor-pointer"
+                >
+                  రద్దు (Cancel)
+                </button>
+              )}
+
+              {/* Logout Button - Distinct Crimson Red */}
+              <button
+                aria-label="Logout"
+                type="button"
+                onClick={() => {
+                  auth.signOut();
+                  if (!isForced) onClose();
+                }}
+                className="flex-1 min-w-[130px] bg-rose-600 hover:bg-rose-700 text-white py-3 rounded-xl font-black uppercase text-xs tracking-wider shadow-md shadow-rose-600/20 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <LogOut size={16} />
+                లాగ్ అవుట్ (Logout)
+              </button>
+            </div>
           </div>
         </form>
       </motion.div>
@@ -13529,6 +13563,11 @@ function AdminPanel({
               ...(hasViewPermission("suggestions")
                 ? [
                     {
+                      id: "feedback",
+                      label: "Feedback Portal (/feedback)",
+                      icon: <MessageSquare size={18} />,
+                    },
+                    {
                       id: "suggestions",
                       label: "Public Suggestions",
                       icon: <MessageSquare size={18} />,
@@ -14260,6 +14299,19 @@ function AdminPanel({
                   setCurrentTab("online_portal");
                 }}
               />
+            )}
+
+            {activeSubTab === "feedback" && (
+              <div className="space-y-6 pb-20">
+                <FeedbackSuggestionsSimple
+                  suggestions={suggestions}
+                  user={user}
+                  userProfile={userProfile}
+                  isAdmin={true}
+                  mode="admin_feedback"
+                  addToast={addToast}
+                />
+              </div>
             )}
 
             {(activeSubTab === "reports" || activeSubTab === "suggestions") && (

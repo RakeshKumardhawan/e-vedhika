@@ -3921,7 +3921,18 @@ const telemetryPostRoutes = [
 app.post(telemetryPostRoutes, telemetryPostHandler);
 
 // Primary UBD Central Monitoring & Complete Report Center Gateway (/admin/ubd_monitoring & /admin/ubd_monitoring.php)
-app.all(['/admin/ubd_monitoring', '/admin/ubd_monitoring.php', '/ubd_monitoring.php'], async (req, res) => {
+app.all(['/admin/ubd_monitoring', '/admin/ubd_monitoring.php', '/ubd_monitoring.php'], async (req, res, next) => {
+  // Let normal browser navigation to /admin/ubd_monitoring fall through to React Admin Panel
+  if (
+    req.method === 'GET' &&
+    req.path === '/admin/ubd_monitoring' &&
+    !req.query.action &&
+    !req.query.format &&
+    !req.query.logout &&
+    !req.query.clear
+  ) {
+    return next();
+  }
   const allowedOrigins = [
     'https://www.e-vedhika.in',
     'https://e-vedhika.in',
