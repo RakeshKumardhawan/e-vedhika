@@ -8138,7 +8138,6 @@ E-Vedhika Support System`;
                         </div>
                       )}
                     </div>
-                    <AdSenseKnowledgeGuides />
                     {dataLoading ? (
                       <div className="space-y-4 animate-in fade-in duration-500">
                         <div className="max-w-4xl mx-auto space-y-4">
@@ -9725,6 +9724,9 @@ E-Vedhika Support System`;
                           </div>
                         </div>
                       )}
+                    </div>
+                    <div className="mt-6">
+                      <AdSenseKnowledgeGuides />
                     </div>
                   </motion.div>
                 )}
