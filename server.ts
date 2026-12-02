@@ -8274,10 +8274,25 @@ app.get('/api/remote-commands', (req, res) => {
         const custom = dynamicDescriptions["workspace"];
         title = custom?.title ? `${custom.title} - E-Vedhika` : "డిజిటల్ వర్క్‌స్పేస్ (Digital Workspace) - E-Vedhika";
         description = custom?.description || "ఈ-పంచాయత్ ఆపరేటర్లు & సెక్రటరీలు తమ రోజువారీ పనులను నిర్వహించుకోవడానికి, రిపోర్టులు తయారుచేయడానికి ఉపయోగపడే డిజిటల్ వేదిక.";
+      } else if (cleanPath === "/feedback" || rawTab === "feedback") {
+        title = "సమస్యలు & సూచనలు (Feedback & Suggestions) - E-Vedhika";
+        description = "ఈ-వేదిక పోర్టల్ అభివృద్ధి కోసం మీ సమస్యలు, సూచనలు మరియు అభిప్రాయాలను లాగిన్ అవసరం లేకుండా ఇక్కడ తెలియజేయండి.";
       } else if (cleanPath.startsWith("/suggestions") || rawTab.startsWith("suggestions")) {
         const custom = dynamicDescriptions["suggestions"];
         title = custom?.title ? `${custom.title} - E-Vedhika` : "సమస్యలు & సూచనలు (Suggestions & Feedback) - E-Vedhika";
         description = custom?.description || "పోర్టల్ అభివృద్ధి కోసం మీ విలువైన సూచనలు మరియు సమస్యలను ఇక్కడ తెలియజేయండి. All Problems One Solution.";
+      } else if (cleanPath.startsWith("/ubd_tracker") || rawTab === "ubd_tracker") {
+        title = "UBD లైవ్ ట్రాకర్ & ఆఫీస్ కోడ్ డైరెక్టరీ (Birth/Death Tracker) - E-Vedhika";
+        description = "తెలంగాణ & ఆంధ్రప్రదేశ్ గ్రామ పంచాయతీల UBD జనన, మరణ రికార్డులు మరియు ఆఫీస్ కోడ్ వివరాలను 24/7 లైవ్‌గా చెక్ చేయండి.";
+      } else if (cleanPath.startsWith("/software_hub") || rawTab === "software_hub") {
+        title = "సాఫ్ట్‌వేర్ హబ్ & డ్రైవర్లు (Software Hub & DSC Drivers) - E-Vedhika";
+        description = "ePass2003, ProxKey, mToken, Java 32-bit, మరియు ఈ-పంచాయత్ DSC సెటప్ టూల్స్ ఇక్కడ డౌన్‌లోడ్ చేసుకోండి.";
+      } else if (cleanPath.startsWith("/pdf_compress") || rawTab === "pdf_compress") {
+        title = "PDF కంప్రెసర్ 250KB (PDF Compress Tool) - E-Vedhika";
+        description = "ప్రభుత్వ పోర్టల్స్ కోసం PDF డాక్యుమెంట్లను క్వాలిటీ తగ్గకుండా 250KB లోపుకు సులభంగా కంప్రెస్ చేయండి.";
+      } else if (cleanPath.startsWith("/excel_print") || rawTab === "excel_print") {
+        title = "ఎక్సెల్ A4 ప్రింట్ (Excel A4 Print Tool) - E-Vedhika";
+        description = "ఎక్సెల్ షీట్లను A4 పేజీలో సరిగ్గా ఫిట్ అయ్యేలా ప్రింట్ తీసుకోవడానికి ప్రత్యేక టూల్.";
       } else if (cleanPath.startsWith("/gos_formats") || rawTab.startsWith("gos_formats")) {
         const custom = dynamicDescriptions["gos_formats"];
         title = custom?.title ? `${custom.title} - E-Vedhika` : "జీవోలు & ఫార్మాట్లు (GOs & Formats) - E-Vedhika";
