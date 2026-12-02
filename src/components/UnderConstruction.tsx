@@ -11,6 +11,12 @@ import { Construction, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 const ADMIN_SECRET = "ev2026secure"; // Change this to your preferred secret
 
 export function checkAdminAccess(): boolean {
+  if (
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+  ) {
+    return true;
+  }
   // Check URL param
   const params = new URLSearchParams(window.location.search);
   const keyParam = params.get("admin") || params.get("key");

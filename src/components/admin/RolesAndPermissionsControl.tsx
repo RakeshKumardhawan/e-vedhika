@@ -208,6 +208,7 @@ export function RolesAndPermissionsControl({ currentUser, addToast, initialRoleF
   const [browserLocation, setBrowserLocation] = useState<string>("Ranga Reddy, Telangana");
   const [isSaving, setIsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [visibleUsersLimit, setVisibleUsersLimit] = useState(30);
 
   // Auto-detect browser location & district
   useEffect(() => {
@@ -245,23 +246,6 @@ export function RolesAndPermissionsControl({ currentUser, addToast, initialRoleF
       .catch(() => {});
   }, []);
 
-  // Automatically update Firestore if user's district is missing or "undefined"
-  useEffect(() => {
-    if (!users || users.length === 0) return;
-    users.forEach((u) => {
-      if (!u.district || u.district.trim().toLowerCase() === "undefined") {
-        const resolved = resolveUserLocation(u, browserDistrict);
-        if (resolved.district && resolved.district.toLowerCase() !== "undefined") {
-          updateDoc(doc(db, "users", u.id), {
-            district: resolved.district,
-            location: resolved.location,
-            ...(resolved.mandal && !u.mandal ? { mandal: resolved.mandal } : {})
-          }).catch(() => {});
-        }
-      }
-    });
-  }, [users, browserDistrict]);
-
   useEffect(() => {
     if (initialRoleFilter) {
       setRoleFilter(initialRoleFilter);
@@ -273,7 +257,7 @@ export function RolesAndPermissionsControl({ currentUser, addToast, initialRoleF
   useEffect(() => {
     const timer = setInterval(() => {
       setPresenceTick(Date.now());
-    }, 3000);
+    }, 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -752,7 +736,7 @@ export function RolesAndPermissionsControl({ currentUser, addToast, initialRoleF
                   if (!aToday && bToday) return 1;
 
                   return getTimestamp(b) - getTimestamp(a);
-                }).map((u) => {
+                }).slice(0, visibleUsersLimit).map((u) => {
                   const fullName = getUserFullName(u);
                   const userRole = (u.role || "user").toUpperCase();
                   const online = isUserOnline(u);
@@ -999,6 +983,17 @@ export function RolesAndPermissionsControl({ currentUser, addToast, initialRoleF
                 })
               )}
             </div>
+            {filteredUsers.length > visibleUsersLimit && (
+              <div className="pt-4 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleUsersLimit((prev) => prev + 30)}
+                  className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black tracking-wide shadow-sm cursor-pointer transition-all"
+                >
+                  Load More Users ({filteredUsers.length - visibleUsersLimit} remaining)
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Detailed User Modal Popup (Reference Card Style) */}

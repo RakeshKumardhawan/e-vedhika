@@ -38,7 +38,10 @@ interface SchemeAccountRow {
 
 export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSuperAdmin = false }: OnlinePortalSuiteProps) {
   // Modal Steps: 1 ('creds') -> 2 ('otp') -> 3 ('success') -> 'console'
-  const [modalStep, setModalStep] = useState<1 | 2 | 3 | 'console'>(1);
+  const isLocalHost =
+    typeof window !== "undefined" &&
+    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+  const [modalStep, setModalStep] = useState<1 | 2 | 3 | 'console'>(isLocalHost ? 'console' : 1);
 
   // Step 1: Credentials & Live Captcha
   const [userId, setUserId] = useState("");

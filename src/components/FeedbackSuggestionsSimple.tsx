@@ -8,30 +8,47 @@ interface FeedbackSuggestionsSimpleProps {
   user: any;
   userProfile: any;
   isAdmin: boolean;
+  mode?: "legacy" | "feedback_portal";
   onClose?: () => void;
   addToast: (msg: string, type?: "success" | "error" | "info") => void;
 }
 
 const DESIGNATION_OPTIONS = [
+  "e-Panchayth Operator",
   "PS (Panchayat Secretary)",
   "MPO",
-  "DPO",
   "DPM",
-  "DEO",
-  "EOPRRD",
-  "GP Operator",
-  "Admin",
-  "Citizen",
+  "DPO",
 ];
 
 const CATEGORY_OPTIONS = [
-  "General Appreciation",
-  "Feature Request",
-  "Bug Report",
+  "Problem / Issue Report",
+  "UBD / Birth & Death Issue",
+  "DSC / DSK / Token Issue",
+  "eGramSwaraj / PFMS Issue",
+  "DSR / Attendance / Sanitation",
+  "House Tax / DCB / GM-R",
   "Portal Issue",
-  "Software Hub",
+  "Software Hub & Drivers",
+  "GOs & Formats Request",
+  "Feature Request",
+  "General Appreciation",
   "Other",
 ];
+
+function getGuestUid(): string {
+  try {
+    const key = "ev_guest_suggestion_uid";
+    let gid = localStorage.getItem(key);
+    if (!gid) {
+      gid = "guest_" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(key, gid);
+    }
+    return gid;
+  } catch {
+    return "anonymous";
+  }
+}
 
 function formatDateTime(ts: any): string {
   if (!ts) return "";
@@ -75,22 +92,31 @@ export function FeedbackSuggestionsSimple({
   user,
   userProfile,
   isAdmin,
+  mode = "legacy",
   onClose,
   addToast,
 }: FeedbackSuggestionsSimpleProps) {
-  const [activeSubTab, setActiveSubTab] = useState<"all" | "submit">("all");
+  const isFeedbackPortal = mode === "feedback_portal";
+  const [activeSubTab, setActiveSubTab] = useState<"all" | "submit">(isFeedbackPortal ? "submit" : "all");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
 
-  // Submit form state
+  // Submit form state (No Login Required)
   const defaultName =
     userProfile?.name || userProfile?.username || user?.displayName || "";
   const defaultDesignation =
-    userProfile?.designation || (isAdmin ? "Admin" : "PS (Panchayat Secretary)");
+    userProfile?.designation && DESIGNATION_OPTIONS.includes(userProfile.designation)
+      ? userProfile.designation
+      : "PS (Panchayat Secretary)";
   const [name, setName] = useState(defaultName);
   const [designation, setDesignation] = useState(defaultDesignation);
-  const [category, setCategory] = useState("General Appreciation");
+  const [phone, setPhone] = useState(userProfile?.mobile || userProfile?.phone || "");
+  const [district, setDistrict] = useState(userProfile?.district || "");
+  const [category, setCategory] = useState("Problem / Issue Report");
+  const [customCategory, setCustomCategory] = useState("");
+  const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const guestUid = useMemo(() => getGuestUid(), []);
 
   // Admin inline reply state
   const [replyingId, setReplyingId] = useState<string | null>(null);
@@ -98,40 +124,67 @@ export function FeedbackSuggestionsSimple({
   const [isSavingReply, setIsSavingReply] = useState(false);
 
   const visibleSuggestions = useMemo(() => {
+    const currentUid = user?.uid || guestUid;
     const filtered = (suggestions || []).filter((s) => {
+      if (isFeedbackPortal) {
+        if (s.source !== "feedback_portal") return false;
+      } else {
+        if (s.source === "feedback_portal") return false;
+      }
       const st = String(s.status || "").toLowerCase();
       if (st === "deleted" || st === "rejected") return false;
       const hasAnyReply = Boolean(extractAdminReply(s));
-      if (!isAdmin && st === "pending" && !hasAnyReply && s.uid !== user?.uid) return false;
+      if (!isAdmin && st === "pending" && !hasAnyReply && s.uid !== currentUid) return false;
       if (categoryFilter !== "ALL") {
         const cat = String(s.category || "General Appreciation");
         if (cat.toLowerCase() !== categoryFilter.toLowerCase()) return false;
       }
       return true;
     });
-    return [...filtered].sort((a, b) => Number(b.time || 0) - Number(a.time || 0));
-  }, [suggestions, categoryFilter, isAdmin, user?.uid]);
+    return [...filtered].sort((a, b) => Number(b.time || b.createdAt || 0) - Number(a.time || a.createdAt || 0));
+  }, [suggestions, categoryFilter, isAdmin, user?.uid, guestUid]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !message.trim()) {
-      addToast("దయచేసి పేరు మరియు మీ సూచనను నమోదు చేయండి.", "error");
+      addToast("దయచేసి మీ పేరు మరియు సమస్య / సూచన వివరాలను నమోదు చేయండి.", "error");
       return;
     }
     setIsSubmitting(true);
     try {
+      const now = Date.now();
+      const cleanName = name.trim();
+      const cleanDesig = designation.trim() || "Citizen";
+      const resolvedCategory =
+        category === "Other" && customCategory.trim() ? customCategory.trim() : category;
+      const cleanTitle = title.trim() || `${resolvedCategory} — ${cleanName}`;
+      const cleanMsg = message.trim();
+
       await addDoc(collection(db, "suggestions"), {
-        name: name.trim(),
-        designation: designation.trim() || "Officer",
-        category,
-        suggestion: message.trim(),
-        time: Date.now(),
-        status: "approved",
-        uid: user?.uid || "anonymous",
+        name: cleanName,
+        authorName: cleanName,
+        designation: cleanDesig,
+        phone: phone.trim(),
+        mobile: phone.trim(),
+        district: district.trim(),
+        category: resolvedCategory,
+        type: resolvedCategory,
+        title: cleanTitle,
+        suggestion: cleanMsg,
+        text: cleanMsg,
+        desc: cleanMsg,
+        time: now,
+        createdAt: now,
+        status: "pending",
+        uid: user?.uid || guestUid,
+        isGuestSubmission: !user?.uid,
+        source: isFeedbackPortal ? "feedback_portal" : "legacy_suggestions",
       });
+      setCustomCategory("");
+      setTitle("");
       setMessage("");
       setActiveSubTab("all");
-      addToast("మీ Feedback & Suggestion విజయవంతంగా సమర్పించబడింది!", "success");
+      addToast("మీ సమస్య / సూచన విజయవంతంగా Admin Panel కు పంపబడింది!", "success");
     } catch (err: any) {
       addToast(`సమర్పణ విఫలమైంది: ${err?.message || "Error"}`, "error");
     } finally {
@@ -175,11 +228,16 @@ export function FeedbackSuggestionsSimple({
             <MessageSquare size={18} className="text-slate-200" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-black leading-tight">
-              Feedback &amp; Suggestions
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base sm:text-lg font-black leading-tight">
+                Problems, Feedback &amp; Suggestions
+              </h2>
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">
+                ✓ No Login Required
+              </span>
+            </div>
             <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5">
-              Community ideas, officer suggestions &amp; official administrator responses
+              Submit issues or suggestions directly to Admin Panel &amp; track official responses
             </p>
           </div>
         </div>
@@ -380,7 +438,7 @@ export function FeedbackSuggestionsSimple({
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Official Designation *
+                  Official Designation / Role *
                 </label>
                 <select
                   value={designation}
@@ -396,33 +454,90 @@ export function FeedbackSuggestionsSimple({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Category *
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 bg-white outline-none focus:border-slate-900"
-              >
-                {CATEGORY_OPTIONS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Mobile Number (Optional)
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="ఉదా: 9876543210 (సంప్రదించడానికి)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  District / Mandal (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={district}
+                  onChange={(e) => setDistrict(e.target.value)}
+                  placeholder="ఉదా: Mancherial / Bellampalle"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
+                />
+              </div>
             </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Category *
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 bg-white outline-none focus:border-slate-900"
+                >
+                  {CATEGORY_OPTIONS.map((c) => (
+                    <option key={c} value={c}>
+                      {c === "Other" ? "Other (వేరే అంశం / Custom)" : c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Subject / Problem Title
+                </label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="సమస్య / సూచన శీర్షిక"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
+                />
+              </div>
+            </div>
+
+            {category === "Other" && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Specify Other Category / Topic *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={customCategory}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                  placeholder="మీ స్వంత అంశాన్ని ఇక్కడ రాయండి (ఉదా: Water Supply, Street Lights, Software)..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-xs font-bold text-slate-800 outline-none focus:border-blue-600"
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Your Suggestion / Feedback *
+                Problem / Suggestion Details *
               </label>
               <textarea
                 required
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="మీ సూచన, సమస్య లేదా అభిప్రాయాన్ని ఇక్కడ రాయండి..."
+                placeholder="మీ సమస్య, సూచన లేదా అభిప్రాయాన్ని ఇక్కడ వివరంగా రాయండి..."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 outline-none focus:border-slate-900"
               />
             </div>
@@ -430,10 +545,10 @@ export function FeedbackSuggestionsSimple({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shadow-sm"
             >
               <Send size={13} />
-              <span>{isSubmitting ? "Submitting..." : "Submit Feedback"}</span>
+              <span>{isSubmitting ? "Submitting..." : "Submit to Admin Panel"}</span>
             </button>
           </form>
         )}

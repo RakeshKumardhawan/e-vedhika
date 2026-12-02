@@ -3252,6 +3252,7 @@ export default function App() {
   );
   const [gosActiveSubTab, setGosActiveSubTab] = useState<'Application' | 'GO'>(initialUrlData.gosSubTab);
   const [suggestionsActiveSubTab, setSuggestionsActiveSubTab] = useState<'problems' | 'suggestions'>(initialUrlData.suggestionsSubTab);
+  const [dismissFeedbackPrompt, setDismissFeedbackPrompt] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const dropdownTimeoutRef = useRef<any>(null);
@@ -6456,7 +6457,7 @@ E-Vedhika Support System`;
               <button
                 type="button"
                 onClick={() => {
-                  window.history.pushState({}, "", "/suggestions");
+                  window.history.pushState({}, "", "/suggestions/problems");
                   setCurrentTab("suggestions");
                 }}
                 className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 border border-slate-200 shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer shrink-0"
@@ -8073,17 +8074,70 @@ E-Vedhika Support System`;
                       setCurrentTab={setCurrentTab}
                       dataLoading={dataLoading}
                     />
-                    <RecentUpdatesTicker
-                      posts={posts}
-                      onNavigateTab={(t) => {
-                        if (t === "software_hub") {
-                          window.history.pushState({}, "", "/software_hub");
-                        } else if (t === "online_portal") {
-                          window.history.pushState({}, "", "/online_portal");
-                        }
-                        setCurrentTab(t);
-                      }}
-                    />
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                      <div className={dismissFeedbackPrompt ? "lg:col-span-12" : "lg:col-span-8"}>
+                        <RecentUpdatesTicker
+                          posts={posts}
+                          onNavigateTab={(t) => {
+                            if (t === "software_hub") {
+                              window.history.pushState({}, "", "/software_hub");
+                            } else if (t === "online_portal") {
+                              window.history.pushState({}, "", "/online_portal");
+                            }
+                            setCurrentTab(t);
+                          }}
+                        />
+                      </div>
+
+                      {!dismissFeedbackPrompt && (
+                        <div className="lg:col-span-4 flex">
+                          <div className="w-full bg-white rounded-2xl border border-slate-200/90 shadow-lg p-5 relative flex flex-col justify-between gap-4">
+                            <button
+                              type="button"
+                              aria-label="Close feedback prompt"
+                              onClick={() => setDismissFeedbackPrompt(true)}
+                              className="absolute top-3.5 right-3.5 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                              <X size={16} />
+                            </button>
+
+                            <div className="flex items-start gap-3.5 pr-6">
+                              <div className="w-10 h-10 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0 shadow-xs">
+                                <span className="text-lg" aria-hidden="true">💬</span>
+                              </div>
+                              <div className="space-y-1.5 text-left">
+                                <h3 className="text-[15px] font-extrabold text-slate-900 leading-snug">
+                                  How is E-Vedhika working for you?
+                                </h3>
+                                <p className="text-xs sm:text-[13px] text-slate-500 leading-relaxed">
+                                  Tell us what works, what doesn&apos;t, and what you need next. It takes one minute.
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2.5 pl-[54px]">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  window.history.pushState({}, "", "/feedback");
+                                  setCurrentTab("feedback");
+                                }}
+                                className="px-4 py-2 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer active:scale-95"
+                              >
+                                Give feedback
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDismissFeedbackPrompt(true)}
+                                className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold transition-all cursor-pointer active:scale-95"
+                              >
+                                Later
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                     <AdSenseKnowledgeGuides />
                     {dataLoading ? (
                       <div className="space-y-4 animate-in fade-in duration-500">
@@ -9485,9 +9539,9 @@ E-Vedhika Support System`;
                   </motion.div>
                 )}
 
-                {currentTab === "suggestions" && (
+                {(currentTab === "suggestions" || currentTab === "feedback") && (
                   <motion.div
-                    key="suggestions"
+                    key={currentTab}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
@@ -9498,6 +9552,7 @@ E-Vedhika Support System`;
                       user={user}
                       userProfile={userProfile}
                       isAdmin={isAdmin}
+                      mode={currentTab === "feedback" ? "feedback_portal" : "legacy"}
                       onClose={() => {
                         window.history.pushState({}, "", "/");
                         setCurrentTab("home");
@@ -13643,7 +13698,7 @@ function AdminPanel({
       builderElements.map((el) => (el.id === id ? { ...el, ...props } : el)),
     );
   };
-  const [visibleUsersCount, setVisibleUsersCount] = useState(500);
+  const [visibleUsersCount, setVisibleUsersCount] = useState(30);
   const [usersFilter, setUsersFilter] = useState<"All" | "Deleted">("All");
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [trashTab, setTrashTab] = useState<
@@ -14173,7 +14228,7 @@ function AdminPanel({
             
             
             
-            {["dash", "super_admin", "overview", "adsense", "cms", "live_websites", "ci_cd", "ai_copilot", "seo", "theme", "db_backup", "newsletter", "moderation", "broadcast", "ai_seo", "ssl", "localization", "exe_release", "ubd_monitoring", "health", "ddos", "cdn", "errors", "timeline", "monitoring", "security", "admin_inbox", "chat_mgmt", "support", "notifications", "roles", "users", "staff_management", "google_auth_report"].includes(activeSubTab) && (
+            {["dash", "super_admin", "overview", "adsense", "cms", "live_websites", "ci_cd", "ai_copilot", "seo", "theme", "db_backup", "newsletter", "moderation", "broadcast", "ai_seo", "ssl", "localization", "exe_release", "ubd_monitoring", "health", "ddos", "cdn", "errors", "timeline", "monitoring", "security", "admin_inbox", "chat_mgmt", "support", "notifications", "roles", "staff_management", "google_auth_report"].includes(activeSubTab) && (
               <SuperAdminDashboard 
                 user={userProfile || user} 
                 stats={stats} 
@@ -15076,8 +15131,7 @@ function AdminPanel({
                       .sort((a, b) => (b.time || 0) - (a.time || 0))
                       .slice(0, visibleUsersCount)
                       .map((u) => (
-                        <motion.div
-                          layout
+                        <div
                           key={u.id}
                           className="bg-white p-6 rounded-3xl border border-slate-100 shadow-xl shadow-slate-100/40 relative overflow-hidden group"
                         >
@@ -15484,7 +15538,7 @@ function AdminPanel({
                               </div>
                             )}
                           </div>
-                        </motion.div>
+                        </div>
                       ))}
                   </div>
 
@@ -15508,7 +15562,7 @@ function AdminPanel({
                   }).length > visibleUsersCount && (
                     <div className="mt-8 flex justify-center">
                       <button
-                        onClick={() => setVisibleUsersCount((prev) => prev + 500)}
+                        onClick={() => setVisibleUsersCount((prev) => prev + 30)}
                         className="px-6 py-3 bg-white text-blue-600 rounded-2xl font-black text-[10px] uppercase tracking-widest border border-slate-100 shadow-[0_8px_16px_rgba(0,0,0,0.05)] hover:scale-105 hover:border-blue-200 hover:bg-blue-50 transition-all flex items-center gap-2"
                       >
                         Load More ( మరింత లోడ్ చేయండి)

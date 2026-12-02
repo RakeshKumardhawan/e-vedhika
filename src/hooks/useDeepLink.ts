@@ -61,6 +61,10 @@ export function parseTabFromUrl(params: URLSearchParams, pathname: string): Pars
     mainTab = "useful_links";
   } else if (normMain === "onlineportal" || normMain === "online_portal" || normMain === "online-portal" || normMain === "online_portal_at_our_line") {
     mainTab = "online_portal";
+  } else if (normMain === "feedback") {
+    mainTab = "feedback";
+  } else if (normMain === "suggestions") {
+    mainTab = "suggestions";
   }
 
   let workspaceTool: string | null = null;
