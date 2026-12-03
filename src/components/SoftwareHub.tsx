@@ -254,6 +254,23 @@ export const DEFAULT_SOFTWARE_LIST: SoftwareItem[] = [
     lastUpdated: "2024",
   },
   {
+    id: "signature-demolib-dll",
+    name: "SignatureDemoLib.dll (DSC USB Token Signing Library)",
+    category: "portal",
+    folderId: "folder-dsc",
+    itemType: "file",
+    fileFormat: "DLL",
+    version: "v1.0.0",
+    fileSize: "45 KB",
+    supportedOS: "Windows 7/8/10/11 (.NET 4.8 / Win32)",
+    descriptionTelugu: "Digital Signature Certificate (DSC) USB crypto token signing library DLL for e-Panchayat UBD, DSC signing, and eGramSwaraj desktop integration.",
+    downloadUrl: "/downloads/SignatureDemoLib.dll",
+    installationGuide: "1. Click Download to get SignatureDemoLib.dll.\n2. Place the DLL in your application folder or C:\\Windows\\System32 (or SysWOW64).\n3. Reference in your C# / .NET project or UBD automation tool for USB crypto token signing.",
+    isOfficial: true,
+    tags: ["DSC", "DLL", "SignatureDemoLib", "Digital Signature", "Token", "UBD"],
+    lastUpdated: "2026",
+  },
+  {
     id: "epass2003-dsc-driver",
     name: "ePass 2003 Auto DSC Token Driver (PKI)",
     category: "portal",
@@ -566,6 +583,7 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
       url.endsWith(".msi") ||
       url.endsWith(".rar") ||
       url.endsWith(".pdf") ||
+      url.endsWith(".dll") ||
       url.includes("firebasestorage") ||
       url.includes("r2.cloudflarestorage") ||
       url.includes("r2.dev")
