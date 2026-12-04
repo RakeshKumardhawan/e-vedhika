@@ -356,6 +356,9 @@ export function SuperAdminDashboard({
   }, []);
 
   const navigateToTab = (id: string, filter: string = "all") => {
+    try {
+      sessionStorage.setItem("ev_admin_users_filter", filter === "online" ? "Online" : "All");
+    } catch {}
     if (setActiveSubTab) {
       setActiveSubTab(id);
     } else {
@@ -677,7 +680,7 @@ export function SuperAdminDashboard({
   const effectiveTab = localActiveTab;
 
   return (
-    <div className="w-full text-left">
+    <div className="w-full max-w-full min-w-0 overflow-x-hidden text-left">
       {/* Route to specific sub-tool or default to Analytics Hub Overview */}
       {effectiveTab === "cms" ? (
         <VisualCMS />
@@ -1196,8 +1199,8 @@ export function SuperAdminDashboard({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto w-full">
+              <table className="w-full min-w-[640px] text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-100 bg-slate-50/70 text-[10px] font-black uppercase tracking-wider text-slate-500">
                     <th className="p-3.5">Post Content / Subject</th>

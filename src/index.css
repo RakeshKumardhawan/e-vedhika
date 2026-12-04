@@ -52,6 +52,11 @@ button {
   --transition-spring: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
+html {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
 body {
   margin: 0;
   font-family: 'Inter', 'Noto Sans Telugu', ui-sans-serif, system-ui, -apple-system, sans-serif;

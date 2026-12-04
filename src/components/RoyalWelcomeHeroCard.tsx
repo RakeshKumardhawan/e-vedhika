@@ -204,8 +204,7 @@ export function RoyalWelcomeHeroCard({
   const userEmail = (effectiveUser?.email || userProfile?.email || "").toLowerCase();
   const isAdmin = Boolean(
     ["admin", "super_admin", "editor", "moderator"].includes(userRole) ||
-    userEmail === "rakeshkumardhawan123@gmail.com" ||
-    userEmail.includes("evedhikasupport@gmail.com")
+    userEmail === "rakeshkumardhawan123@gmail.com"
   );
 
   // Live Websites & Hero Features state loaded in real-time from Firestore
@@ -302,8 +301,10 @@ export function RoyalWelcomeHeroCard({
                     ...site,
                     healthStatus: site.manualOverrideDown ? "offline" : match.status,
                     latencyMs: match.latencyMs,
-                    lastChecked: match.lastChecked
-                  };
+                    lastChecked: match.lastChecked,
+                    downReason: site.manualOverrideDown ? "Manual Override" : (match.error || match.shortReason || ""),
+                    shortReason: site.manualOverrideDown ? "Manual" : (match.shortReason || "")
+                  } as any;
                 }
                 return site;
               })
@@ -321,12 +322,22 @@ export function RoyalWelcomeHeroCard({
   }, [liveWebsites.length]);
 
   const handleNav = (target: string, tabId?: string) => {
+    const rawTarget = (target || "").trim();
+    if (rawTarget.startsWith("http://") || rawTarget.startsWith("https://")) {
+      window.open(rawTarget, "_blank", "noopener,noreferrer");
+      return;
+    }
+    const resolvedTarget = rawTarget
+      ? rawTarget.startsWith("/") ? rawTarget : `/${rawTarget}`
+      : tabId
+      ? `/${tabId}`
+      : "/";
     if (tabId) {
       setCurrentTab(tabId);
     }
-    if (target.startsWith("/")) {
-      navigate(target);
-    }
+    navigate(resolvedTarget);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -377,13 +388,6 @@ export function RoyalWelcomeHeroCard({
 
               {/* Micro Badges */}
               <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-950/60 border border-blue-500/25 text-blue-200">
-                  <ShieldCheck size={12} className="text-cyan-400" />
-                  Official Verified Portal
-                </span>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-purple-950/60 border border-purple-500/25 text-purple-200">
-                  ⚡ 17-Step Auto Configuration
-                </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-500/25 text-emerald-200">
                   🏛️ All Problems One Solution
                 </span>
@@ -446,16 +450,19 @@ export function RoyalWelcomeHeroCard({
                           {site.name}
                         </span>
                         {isDown ? (
-                          <span className="text-[9px] px-1 py-0.2 rounded bg-rose-500/30 text-rose-300 font-black border border-rose-500/50">
-                            🔴 డౌన్
+                          <span
+                            className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/30 text-rose-200 font-black border border-rose-500/50"
+                            title={(site as any).downReason || "సర్వర్ రెస్పాండ్ కావడం లేదు"}
+                          >
+                            🔴 డౌన్{(site as any).shortReason ? ` · ${(site as any).shortReason}` : ""}
                           </span>
                         ) : isSlow ? (
                           <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/30 text-amber-200 font-bold">
-                            🟡 Slow
+                            🟡 Slow{site.latencyMs ? ` (${site.latencyMs}ms)` : ""}
                           </span>
                         ) : (
                           <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/25 text-emerald-300 font-black">
-                            Live
+                            Live{site.latencyMs ? ` · ${site.latencyMs}ms` : ""}
                           </span>
                         )}
                         <ExternalLink

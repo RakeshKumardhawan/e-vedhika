@@ -6225,7 +6225,7 @@ E-Vedhika Support System`;
                         >
                           <Mail size={24} className="text-rose-500" />
                           <span className="font-bold text-slate-800 text-xs text-center">
-                            Admin Email<br/><span className="text-rose-600 font-mono text-[11px]">evedhikasupport@gmail.com</span>
+                            Support Email<br/><span className="text-rose-600 font-mono text-[11px]">evedhikasupport@gmail.com</span>
                           </span>
                         </a>
                         <a
@@ -6344,8 +6344,8 @@ E-Vedhika Support System`;
         )}
       </AnimatePresence>
 
-      <header className="sticky top-0 z-[1001] shadow-lg bg-[#0d2a4a] border-b border-[#fbe947]/40 backdrop-blur-md">
-        <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <header className="sticky top-0 z-[1001] shadow-lg bg-[#0d2a4a] border-b border-[#fbe947]/40 backdrop-blur-md w-full max-w-full overflow-x-clip">
+        <div className="w-full max-w-[1600px] mx-auto px-2 sm:px-4 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Left Brand Area */}
           <div
             className="brand-wrapper cursor-pointer flex items-center gap-2 sm:gap-3 shrink-0"
@@ -6418,7 +6418,7 @@ E-Vedhika Support System`;
             {/* Website Name Section */}
             <div className="flex flex-col justify-center translate-y-[-1px] shrink min-w-0">
               <h2
-                className="brand-title text-[14px] min-[360px]:text-[15px] sm:text-[18px] md:text-[20px] leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[110px] min-[380px]:max-w-[150px] min-[480px]:max-w-none"
+                className="brand-title text-[13px] min-[400px]:text-[15px] sm:text-[18px] md:text-[20px] leading-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[95px] min-[400px]:max-w-[140px] min-[480px]:max-w-none"
                 style={{
                   color: "#fbe947",
                   background: "none",
@@ -6433,9 +6433,9 @@ E-Vedhika Support System`;
               >
                 E<span style={{ color: "#facc15" }}>-</span>VEDHIKA
               </h2>
-              <div className="flex items-center">
+              <div className="hidden min-[480px]:flex items-center">
                 <span
-                  className="whitespace-nowrap overflow-hidden text-ellipsis text-[8px] sm:text-[9px] font-extrabold tracking-wider text-slate-300 uppercase max-w-[110px] min-[380px]:max-w-[150px] min-[480px]:max-w-none"
+                  className="whitespace-nowrap overflow-hidden text-ellipsis text-[8px] sm:text-[9px] font-extrabold tracking-wider text-slate-300 uppercase max-w-[120px] md:max-w-none"
                 >
                   all problems one solution
                 </span>
@@ -6444,12 +6444,12 @@ E-Vedhika Support System`;
           </div>
 
           {/* Right Action Icons & User Profile */}
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          <div className="flex items-center justify-end gap-1 sm:gap-1.5 lg:gap-2.5 min-w-0">
             {/* Language Selector Toggle (ENG | తెలుగు) */}
-            <div className="relative shrink-0 mr-0.5 sm:mr-1.5">
+            <div className="relative shrink-0">
               <button
                 onClick={() => setLang(lang === "en" ? "te" : "en")}
-                className="flex items-center gap-1 sm:gap-1.5 px-2 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-white transition-all text-xs font-black cursor-pointer shadow-sm active:scale-95 hover:border-amber-400 group"
+                className="flex items-center gap-1 sm:gap-1.5 px-1.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-white transition-all text-xs font-black cursor-pointer shadow-sm active:scale-95 hover:border-amber-400 group"
                 title={lang === "en" ? "తెలుగు భాషకి మార్చండి (Switch to Telugu)" : "Switch to English"}
               >
                 <Globe size={14} className="text-amber-300 shrink-0 group-hover:rotate-12 transition-transform" />
@@ -6460,18 +6460,18 @@ E-Vedhika Support System`;
             </div>
 
             {/* Header Pill Buttons: Suggestions (Left) + Support Chat (Right) */}
-            <div className="flex items-center gap-1.5 mr-1 sm:mr-2">
+            <div className="flex items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   window.history.pushState({}, "", "/suggestions/problems");
                   setCurrentTab("suggestions");
                 }}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 border border-slate-200 shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-2 lg:px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 border border-slate-200 shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer shrink-0"
                 title="Feedback & Suggestions"
               >
                 <Lightbulb size={13} className="text-amber-500 shrink-0" />
-                <span className="hidden sm:inline">Suggestions</span>
+                <span className="hidden lg:inline">Suggestions</span>
               </button>
 
               <button
@@ -6480,11 +6480,11 @@ E-Vedhika Support System`;
                   window.history.pushState({}, "", "/chat");
                   setCurrentTab("chat");
                 }}
-                className="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 border border-slate-200 shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer relative shrink-0"
+                className="flex items-center gap-1.5 px-2 lg:px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 border border-slate-200 shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer relative shrink-0"
                 title="Support Chat"
               >
                 <MessageCircle size={13} className="text-indigo-500 shrink-0" />
-                <span className="hidden sm:inline">Support Chat</span>
+                <span className="hidden lg:inline">Support Chat</span>
                 {allDmMessages.filter(m => m.receiverId === user?.uid && !m.read).length > 0 && (
                   <span className="w-4 h-4 bg-blue-500 text-white text-[9px] font-black rounded-full flex items-center justify-center">
                     {allDmMessages.filter(m => m.receiverId === user?.uid && !m.read).length}
@@ -6493,14 +6493,14 @@ E-Vedhika Support System`;
               </button>
             </div>
 
-          <div className="relative" ref={notifDropdownRef}>
+          <div className="relative shrink-0" ref={notifDropdownRef}>
             <div
-              className="p-1 sm:p-2 cursor-pointer text-white/80 hover:text-white transition-colors mr-0.5 sm:mr-2 rounded-full hover:bg-white/10"
+              className="p-1.5 sm:p-2 cursor-pointer text-white/80 hover:text-white transition-colors rounded-full hover:bg-white/10 shrink-0"
               onClick={() => setShowNotifications(!showNotifications)}
             >
               <Bell
                 size={18}
-                className="w-[17px] h-[17px] sm:w-[20px] sm:h-[20px]"
+                className="w-[17px] h-[17px] sm:w-[20px] sm:h-[20px] shrink-0"
               />
               {user && unreadCount > 0 && (
                 <span
@@ -6973,12 +6973,11 @@ E-Vedhika Support System`;
                 navigate("/Evdka");
                 setCurrentTab("admin");
               }}
-              className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-[12px] font-bold text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] shrink-0"
+              className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 px-2 py-1.5 md:px-3.5 md:py-2 rounded-[12px] font-bold text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] shrink-0"
               title="అడ్మిన్ ప్యానెల్ లోకి వెళ్లండి"
             >
               <Shield size={15} className="text-amber-400" />
-              <span className="hidden sm:inline">{lang === "te" ? "అడ్మిన్ ప్యానెల్" : "Admin Panel"}</span>
-              <span className="sm:hidden">Admin</span>
+              <span className="hidden md:inline">{lang === "te" ? "అడ్మిన్ ప్యానెల్" : "Admin Panel"}</span>
             </button>
           )}
 
@@ -6990,7 +6989,7 @@ E-Vedhika Support System`;
             >
               <div
                 onClick={() => setShowProfileDropdown(!showProfileDropdown)}
-                className="flex items-center gap-1.5 sm:gap-3 bg-gradient-to-r from-[#174b7c] to-transparent pl-1.5 pr-1.5 sm:pr-5 py-1 sm:py-1.5 rounded-[12px] sm:rounded-[16px] border border-accent/30 shadow-[0_4px_20px_rgba(0,0,0,0.2)] hover:shadow-[0_0_20px_rgba(250,204,21,0.25)] hover:border-accent/60 transition-all duration-300 relative overflow-hidden group cursor-pointer"
+                className="flex items-center gap-1.5 lg:gap-3 bg-gradient-to-r from-[#174b7c] to-transparent pl-1 pr-1 lg:pr-4 py-1 rounded-[12px] sm:rounded-[16px] border border-accent/30 shadow-[0_4px_20px_rgba(0,0,0,0.2)] hover:shadow-[0_0_20px_rgba(250,204,21,0.25)] hover:border-accent/60 transition-all duration-300 relative overflow-hidden group cursor-pointer"
               >
                 <div className="absolute inset-0 bg-gradient-to-r from-accent/0 via-accent/10 to-accent/0 -translate-x-[100%] group-hover:translate-x-[100%] transition-transform duration-1000 ease-out"></div>
                 <div className="w-8 h-8 sm:w-10 sm:h-10 shrink-0 rounded-full bg-gradient-to-br from-accent to-[#d97706] flex items-center justify-center text-primary font-black text-lg shadow-inner border-[2px] border-white/20 relative z-10 shadow-[0_0_10px_rgba(250,204,21,0.5)] overflow-hidden">
@@ -7009,7 +7008,7 @@ E-Vedhika Support System`;
                     />
                   )}
                 </div>
-                <div className="hidden sm:flex flex-col justify-center relative z-10">
+                <div className="hidden lg:flex flex-col justify-center relative z-10">
                   <span className="text-white text-[12px] font-black tracking-wide leading-tight drop-shadow-sm">
                     {userProfile?.name 
                       ? `${userProfile.name} ${userProfile.surname || ""}`.trim() 
@@ -7028,7 +7027,7 @@ E-Vedhika Support System`;
                 </div>
                 <ChevronDown
                   size={14}
-                  className={`hidden sm:block text-accent/50 group-hover:text-accent transition-transform duration-300 relative z-10 ${showProfileDropdown ? "rotate-180" : ""}`}
+                  className={`hidden lg:block text-accent/50 group-hover:text-accent transition-transform duration-300 relative z-10 ${showProfileDropdown ? "rotate-180" : ""}`}
                 />
               </div>
 
@@ -7256,9 +7255,15 @@ E-Vedhika Support System`;
                               window.history.pushState({}, "", "/online_portal");
                               setCurrentTab("online_portal");
                             } else {
-                              setCurrentTab(item.id);
                               if (item.id === "home") {
+                                setCurrentTab("home");
                                 setCurrentFilter("All");
+                                navigate("/");
+                                window.scrollTo({ top: 0, behavior: "smooth" });
+                                document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+                              } else {
+                                setCurrentTab(item.id);
+                                navigate(`/${item.id}`);
                               }
                               if (searchParams.has("postId")) {
                                 setSearchParams(prev => {
@@ -12541,6 +12546,11 @@ export function SmartImage({
 
   const handleError = () => {
     if (attempt === 0) {
+      if (src && src.startsWith("/uploads/") && typeof window !== "undefined" && !window.location.hostname.includes("e-vedhika.in")) {
+        setCurrentSrc(`https://www.e-vedhika.in${src}`);
+        setAttempt(1);
+        return;
+      }
       if (src && src.includes("drive.google.com")) {
         const match = src.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || src.match(/[?&]id=([a-zA-Z0-9_-]+)/);
         if (match && match[1]) {
@@ -13740,7 +13750,18 @@ function AdminPanel({
     );
   };
   const [visibleUsersCount, setVisibleUsersCount] = useState(30);
-  const [usersFilter, setUsersFilter] = useState<"All" | "Deleted">("All");
+  const [usersFilter, setUsersFilter] = useState<"All" | "Online" | "Deleted">("All");
+  useEffect(() => {
+    if (activeSubTab === "users") {
+      try {
+        const requested = sessionStorage.getItem("ev_admin_users_filter");
+        if (requested === "Online" || requested === "All" || requested === "Deleted") {
+          setUsersFilter(requested);
+          sessionStorage.removeItem("ev_admin_users_filter");
+        }
+      } catch {}
+    }
+  }, [activeSubTab]);
   const [userSearchTerm, setUserSearchTerm] = useState("");
   const [trashTab, setTrashTab] = useState<
     "posts" | "problems" | "suggestions" | "users" | "updates" | "gos_formats"
@@ -14138,9 +14159,9 @@ function AdminPanel({
   }
 
   return (
-    <div className="flex bg-[#f8fafc] font-sans selection:bg-blue-100 selection:text-blue-900 overflow-hidden w-full relative">
+    <div className="flex bg-[#f8fafc] font-sans selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden w-full max-w-full relative">
       {/* Main Framework Container - sidebar removed as it is now unified in App.tsx */}
-      <main className="flex-1 min-w-0 bg-[#f8fafc] flex flex-col relative">
+      <main className="flex-1 min-w-0 max-w-full overflow-x-hidden bg-[#f8fafc] flex flex-col relative">
         {/* Dynamic Header */}
         <div
           role="banner"
@@ -14176,12 +14197,13 @@ function AdminPanel({
                 </span>
               </div>
               {isAdmin && (
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-0.5 flex items-center gap-2">
-                  System Registry •{" "}
+                <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] sm:tracking-[0.25em] ml-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>System Registry •</span>
                   <span className="text-blue-500">
-                    v{SYSTEM_UPDATES[0]?.version || "2.1.0"}
-                  </span>{" "}
-                  • <ClockWidget />
+                    {String(SYSTEM_UPDATES[0]?.version || "v1.0.9").replace(/^v+/i, "v")}
+                  </span>
+                  <span>•</span>
+                  <ClockWidget />
                 </div>
               )}
               {!isAdmin && (
@@ -15116,6 +15138,13 @@ function AdminPanel({
                           All Users
                         </button>
                         <button
+                          aria-label="Online Users Only"
+                          onClick={() => setUsersFilter("Online")}
+                          className={`px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${usersFilter === "Online" ? "bg-emerald-600 border-emerald-600 text-white shadow-lg shadow-emerald-600/20 scale-105" : "bg-emerald-50 border-emerald-100 text-emerald-700 hover:bg-emerald-100"}`}
+                        >
+                          🟢 Online Only
+                        </button>
+                        <button
                           aria-label="Deleted Users"
                           onClick={() => setUsersFilter("Deleted")}
                           className={`px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${usersFilter === "Deleted" ? "bg-red-500 border-red-500 text-white shadow-lg shadow-red-500/20 scale-105" : "bg-rose-50 border-rose-100 text-rose-500 hover:bg-rose-100 hover:border-rose-200"}`}
@@ -15164,11 +15193,21 @@ function AdminPanel({
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {users
                       .filter((u) => {
-                        const isMatchFilter =
-                          usersFilter === "Deleted"
-                            ? u.isDeleted || u.role === "deleted"
-                            : !u.isDeleted && u.role !== "deleted";
-                        if (!isMatchFilter) return false;
+                        const isDeletedUser = Boolean(u.isDeleted || u.role === "deleted");
+                        if (usersFilter === "Deleted") {
+                          if (!isDeletedUser) return false;
+                        } else if (usersFilter === "Online") {
+                          if (isDeletedUser || u.banned) return false;
+                          const now = Date.now();
+                          const lastActiveRaw = u.lastActive || u.lastSeen || u.updatedAt;
+                          const lastMs = typeof lastActiveRaw === "number" ? (lastActiveRaw > 1e12 ? lastActiveRaw : lastActiveRaw * 1000) : (Date.parse(String(lastActiveRaw || "")) || 0);
+                          const isSelf = Boolean(user?.uid && (u.id === user.uid || u.uid === user.uid));
+                          const isRecent = lastMs > 0 && (now - lastMs < 5 * 60 * 1000);
+                          const isMarkedOnline = (u.isOnline === true || u.status === "online") && lastMs > 0 && (now - lastMs < 15 * 60 * 1000);
+                          if (!isSelf && !isRecent && !isMarkedOnline) return false;
+                        } else {
+                          if (isDeletedUser) return false;
+                        }
                         if (!userSearchTerm) return true;
                         const term = userSearchTerm.toLowerCase();
                         return (
@@ -24651,28 +24690,12 @@ function PostCard({
                 Downloads
               </span>
               <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                {(post.attachments?.filter((att: any) =>
-                  isAdmin || (userProfile?.role || "").toLowerCase() === "editor"
-                    ? true
-                    : att.isHidden !== true &&
-                      !(
-                        (att.status || "Old").toLowerCase() === "old" &&
-                        att.isHidden !== false
-                      ),
-                ).length || 0) + extractedLinksFromContent.length}{" "}
-                {(post.attachments?.filter((att: any) =>
-                  isAdmin || (userProfile?.role || "").toLowerCase() === "editor"
-                    ? true
-                    : att.isHidden !== true &&
-                      !(
-                        (att.status || "Old").toLowerCase() === "old" &&
-                        att.isHidden !== false
-                      ),
-                ).length || 0) +
-                  extractedLinksFromContent.length ===
-                1
-                  ? "File"
-                  : "Files"}
+                {(() => {
+                  const allAtts = post.attachments || [];
+                  const newAtts = allAtts.filter((att: any) => att.isHidden !== true && (att.status || "").toLowerCase() === "new");
+                  const visibleCount = (newAtts.length > 0 ? newAtts.length : Math.min(allAtts.filter((att: any) => att.isHidden !== true).length, 1)) + extractedLinksFromContent.length;
+                  return `${visibleCount} ${visibleCount === 1 ? "File" : "Files"}`;
+                })()}
               </span>
             </div>
 
@@ -24709,7 +24732,12 @@ function PostCard({
                   </a>
                 )}
 
-              {post.attachments?.filter((att: any) => (isAdmin || (userProfile?.role || "").toLowerCase() === "editor") ? true : (att.isHidden !== true && !((att.status || "Old").toLowerCase() === "old" && att.isHidden !== false))).map((att, idx) => {
+              {(() => {
+                const allAtts = (post.attachments || []).filter((att: any) => att.isHidden !== true);
+                const newAtts = allAtts.filter((att: any) => (att.status || "").toLowerCase() === "new");
+                const visibleAtts = newAtts.length > 0 ? newAtts : allAtts.slice(-1);
+                return visibleAtts;
+              })().map((att, idx) => {
                 const fileInfo = getFileTypeInfo(att.name || att.url || "");
                 const statusTag = (att.status || "Old").toUpperCase();
                 let statusColor = "bg-[#ff1744]"; // Default OLD

@@ -104,7 +104,7 @@ export const DEFAULT_STATIC_CONTENT = {
   contact: `**ఈ-వేదిక (E-Vedhika)** పోర్టల్‌లోని ఆన్‌లైన్ టూల్స్, UBD/DSC టెక్నికల్ గైడ్‌లు, లేదా కంటెంట్‌కు సంబంధించి మీకు ఏవైనా సందేహాలు, సూచనలు లేదా ఫిర్యాదులు ఉంటే క్రింది అధికారిక మార్గాల ద్వారా లేదా దిగువ ఉన్న **Contact Form** ద్వారా మమ్మల్ని సంప్రదించవచ్చు:
 
 * **অధికారిక సపోర్ట్ ఇమెయిల్ (Support Helpdesk):** [support@e-vedhika.in](mailto:support@e-vedhika.in)
-* **అడ్మినిస్ట్రేషన్ ఇమెయిల్ (Admin Email):** [evedhikasupport@gmail.com](mailto:evedhikasupport@gmail.com)
+* **సపోర్ట్ ఇమెయిల్ (Support Email):** [evedhikasupport@gmail.com](mailto:evedhikasupport@gmail.com)
 * **వాట్సాప్ / ఫోన్ హెల్ప్‌డెస్క్:** +91 99854 02310
 * **టెలిగ్రామ్ సపోర్ట్ బోట్:** [@e_vedhika_alerts_bot](https://t.me/e_vedhika_alerts_bot)
 * **పని వేళలు (Working Hours):** సోమవారం నుండి శనివారం వరకు (ఉదయం 09:30 AM – సాయంత్రం 06:30 PM IST)`
