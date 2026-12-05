@@ -24,6 +24,10 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
   const [viewMode, setViewMode] = useState<'table' | 'preview'>('table');
   const [isLoading, setIsLoading] = useState(false);
   const [autoClearSeconds, setAutoClearSeconds] = useState<number | null>(null);
+  const [fetchError, setFetchError] = useState<{
+    reasonCode: string;
+    detail: string;
+  } | null>(null);
   const [liveServerData, setLiveServerData] = useState<{
     unitId: string;
     gpName: string;
@@ -116,6 +120,7 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
     setActiveUnitId(clean);
     setTableSearch('');
     setCurrentPage(1);
+    setFetchError(null);
     setIsLoading(true);
 
     const dirEntry = (TS_GP_DIRECTORY as Record<string, string[]>)[clean];
@@ -123,10 +128,13 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
     const dirMandal = dirEntry ? dirEntry[1] : '';
     const dirDist = dirEntry ? dirEntry[2] : (selectedState === 'TS' ? 'TELANGANA' : 'ANDHRA PRADESH');
 
-    // 1. Primary Live Fetch via Same-Origin Node Proxy (/api/ubd/search) which supports NIC SSL chains
+    let primaryReason = "";
+    let primaryCode = "";
+
+    // 1. Primary Live Fetch via Same-Origin Node Proxy (/api/ubd/search)
     try {
       const apiCtrl = new AbortController();
-      const apiTimer = setTimeout(() => apiCtrl.abort(), 20000);
+      const apiTimer = setTimeout(() => apiCtrl.abort(), 14000);
       const apiResp = await fetch('/api/ubd/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -139,54 +147,106 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
       });
       clearTimeout(apiTimer);
 
-      if (apiResp.ok) {
-        const apiData = await apiResp.json();
-        if (apiData.success && Array.isArray(apiData.records)) {
-          const resolvedGp = apiData.gpName || dirGp;
+      const apiData = await apiResp.json().catch(() => null);
+      if (apiResp.ok && apiData?.success && Array.isArray(apiData.records)) {
+        const resolvedGp = apiData.gpName || dirGp;
+        setLiveServerData({
+          unitId: clean,
+          gpName: resolvedGp,
+          district: (apiData.district && apiData.district !== 'TELANGANA') ? apiData.district : dirDist,
+          mandal: apiData.mandal || dirMandal,
+          records: apiData.records,
+          isLive: true
+        });
+        setFetchError(null);
+        if (addToast) addToast(`Live NIC Server: Loaded ${apiData.records.length} ${registerType === 'DEA' ? 'Death' : 'Birth'} records for ${resolvedGp}!`);
+        setIsLoading(false);
+        return;
+      }
+      primaryCode = apiData?.reasonCode || `HTTP_${apiResp.status}`;
+      primaryReason = apiData?.error || `Server returned HTTP ${apiResp.status}`;
+    } catch (primaryErr: any) {
+      primaryCode = primaryErr?.name === 'AbortError' ? 'PROXY_TIMEOUT' : 'NETWORK_ERROR';
+      primaryReason = primaryErr?.name === 'AbortError'
+        ? "ప్రైమరీ బ్యాకెండ్ 14 సెకన్లలో స్పందించలేదు (NIC Geo-Firewall / Timeout)."
+        : (primaryErr?.message || "Primary server connection failed");
+      console.warn("Primary NIC proxy failed/timed out, trying Cloudflare edge gateway:", primaryErr);
+    }
+
+    let edgeReason = "";
+    // 1b. Mumbai (bom1) Vercel India Relay (built-in default e-vedhika.vercel.app, skipped if already on vercel.app)
+    const isVercelHost = typeof window !== "undefined" && window.location.hostname.includes("vercel.app");
+    const envIndiaRelay = (
+      (import.meta as any).env?.VITE_UBD_INDIA_PROXY_URL ||
+      (isVercelHost ? "" : "https://e-vedhika.vercel.app")
+    ).trim().replace(/\/+$/, "");
+    if (envIndiaRelay) {
+      try {
+        const relayEndpoint = envIndiaRelay.includes("/api/ubd")
+          ? envIndiaRelay
+          : `${envIndiaRelay}/api/ubd/search`;
+        const relayCtrl = new AbortController();
+        const relayTimer = setTimeout(() => relayCtrl.abort(), 14000);
+        const relayResp = await fetch(relayEndpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            section: registerType === "DEA" ? "Death" : "Birth",
+            unitId: clean,
+            state: selectedState
+          }),
+          signal: relayCtrl.signal
+        });
+        clearTimeout(relayTimer);
+        const relayData = await relayResp.json().catch(() => null);
+        if (relayResp.ok && relayData?.success && Array.isArray(relayData.records)) {
+          const resolvedGp = relayData.gpName || dirGp;
           setLiveServerData({
             unitId: clean,
             gpName: resolvedGp,
-            district: (apiData.district && apiData.district !== 'TELANGANA') ? apiData.district : dirDist,
-            mandal: apiData.mandal || dirMandal,
-            records: apiData.records,
+            district: (relayData.district && relayData.district !== "TELANGANA") ? relayData.district : dirDist,
+            mandal: relayData.mandal || dirMandal,
+            records: relayData.records,
             isLive: true
           });
-          if (addToast) addToast(`Live NIC Server: Loaded ${apiData.records.length} ${registerType === 'DEA' ? 'Death' : 'Birth'} records for ${resolvedGp}!`);
+          setFetchError(null);
+          if (addToast) addToast(`India Relay: Loaded ${relayData.records.length} ${registerType === "DEA" ? "Death" : "Birth"} records for ${resolvedGp}!`);
           setIsLoading(false);
           return;
         }
+      } catch (relayErr) {
+        console.warn("India relay fallback failed:", relayErr);
       }
-    } catch (primaryErr) {
-      console.warn("Primary NIC proxy failed/timed out, trying Cloudflare edge gateway:", primaryErr);
     }
 
     // 2. Secondary Live Fallback via Cloudflare Worker Edge Gateway
     try {
       const workerUrl = `https://e-vedhika.rakeshkumardhawan123.workers.dev/api/ubd/search?unitId=${clean}&type=${registerType}`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 18000);
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
 
       const resp = await fetch(workerUrl, { signal: controller.signal });
       clearTimeout(timeoutId);
 
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data.success && Array.isArray(data.records)) {
-          const resolvedGp = data.gpName || dirGp;
-          setLiveServerData({
-            unitId: clean,
-            gpName: resolvedGp,
-            district: (data.district && data.district !== 'TELANGANA') ? data.district : dirDist,
-            mandal: data.mandal || dirMandal,
-            records: data.records,
-            isLive: true
-          });
-          if (addToast) addToast(`Live Edge Gateway: Loaded ${data.records.length} records for ${resolvedGp}!`);
-          setIsLoading(false);
-          return;
-        }
+      const data = await resp.json().catch(() => null);
+      if (resp.ok && data?.success && Array.isArray(data.records)) {
+        const resolvedGp = data.gpName || dirGp;
+        setLiveServerData({
+          unitId: clean,
+          gpName: resolvedGp,
+          district: (data.district && data.district !== 'TELANGANA') ? data.district : dirDist,
+          mandal: data.mandal || dirMandal,
+          records: data.records,
+          isLive: true
+        });
+        setFetchError(null);
+        if (addToast) addToast(`Live Edge Gateway: Loaded ${data.records.length} records for ${resolvedGp}!`);
+        setIsLoading(false);
+        return;
       }
-    } catch (err) {
+      edgeReason = data?.error || `Edge HTTP ${resp.status}`;
+    } catch (err: any) {
+      edgeReason = err?.name === 'AbortError' ? "Edge Timeout (>10s)" : (err?.message || "Edge request failed");
       console.warn("Secondary edge query failed:", err);
     }
 
@@ -208,9 +268,15 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
     });
 
     if (records.length > 0) {
+      setFetchError(null);
       if (addToast) addToast(`Loaded ${records.length} cached official records for ${UBD_REAL_RECORDS[clean]?.gpName || dirGp}.`);
     } else {
-      if (addToast) addToast("NIC UBDMIS సర్వర్ స్పందించలేదు — నేరుగా అధికారిక పోర్టల్ లింక్ ద్వారా చూడగలరు.");
+      const combinedDetail = [primaryReason, edgeReason ? `Edge Gateway: ${edgeReason}` : ""].filter(Boolean).join(" | ");
+      setFetchError({
+        reasonCode: primaryCode || "NIC_UNREACHABLE",
+        detail: combinedDetail || "NIC UBDMIS సర్వర్ నుండి డేటా లోడ్ కాలేదు."
+      });
+      if (addToast) addToast("NIC లైవ్ సర్వర్ స్పందించలేదు — కారణం స్క్రీన్‌పై చూడండి.");
     }
 
     setIsLoading(false);
@@ -239,6 +305,7 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
           // Timer reached 0: clear all old records
           setActiveUnitId('');
           setLiveServerData(null);
+          setFetchError(null);
           setUnitIdInput('');
           setTableSearch('');
           setCurrentPage(1);
@@ -258,6 +325,7 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
     setTableSearch('');
     setCurrentPage(1);
     setLiveServerData(null);
+    setFetchError(null);
     setAutoClearSeconds(null);
     if (addToast) addToast("Records reset successfully.");
   };
@@ -724,8 +792,56 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
               Please enter a Reg.Unit ID or Office ID above to load official records
             </h3>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Type your Gram Panchayat's Reg.Unit ID in the search box and click "Search Data" to view signed register records.
+              Type your Gram Panchayat&apos;s Reg.Unit ID in the search box and click &ldquo;Search Data&rdquo; to view signed register records.
             </p>
+          </div>
+        ) : fetchError && currentRecords.length === 0 ? (
+          <div className="p-5 sm:p-8 bg-rose-50/70 border-2 border-rose-200 rounded-2xl space-y-4 text-left">
+            <div className="flex items-start gap-3">
+              <div className="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center shrink-0">
+                <AlertCircle size={22} />
+              </div>
+              <div className="space-y-1 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-black text-rose-950">
+                    లైవ్ NIC సర్వర్ నుండి డేటా రాలేదు (Unable to Fetch from Cloud Server)
+                  </h3>
+                  <span className="px-2 py-0.5 rounded bg-rose-200/80 text-rose-900 font-mono text-[10px] font-black">
+                    {fetchError.reasonCode}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-[13px] text-rose-900/90 leading-relaxed font-medium">
+                  {selectedState === 'AP' ? 'ఆంధ్రప్రదేశ్ UBDMIS' : 'తెలంగాణ NIC'} (<code className="px-1 py-0.5 bg-white/80 rounded border border-rose-200 font-mono text-[11px]">{selectedState === 'AP' ? 'epanchayat.ap.gov.in' : 'ubdmis.telangana.gov.in'}</code>) సర్వర్ క్లౌడ్/విదేశీ సర్వర్ ఐపీల నుండి వచ్చే కనెక్షన్లను Geo-Firewall ద్వారా బ్లాక్ చేస్తుంది (లోకల్ ఇండియన్ ఇంటర్నెట్ నుండి డైరెక్ట్‌గా పనిచేస్తుంది).
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-white border border-rose-200/80 text-xs text-slate-700 space-y-1">
+              <div className="font-black text-slate-900">🔍 సాంకేతిక కారణం (Technical Reason):</div>
+              <p className="font-mono text-[11px] text-rose-700 break-words leading-relaxed">
+                {fetchError.detail}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <a
+                href={getDirectPortalUrl(activeUnitId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-black shadow-sm transition-all active:scale-95"
+              >
+                <ExternalLink size={15} />
+                <span>మీ బ్రౌజర్‌లో నేరుగా NIC రిజిస్టర్ చూడండి (Open Direct NIC Portal)</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => handleSearchSubmit()}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer transition-all"
+              >
+                <RotateCcw size={14} />
+                <span>మళ్ళీ ప్రయత్నించండి (Retry)</span>
+              </button>
+            </div>
           </div>
         ) : (
           <>

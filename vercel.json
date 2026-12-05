@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "regions": ["bom1"],
+  "functions": {
+    "api/ubd-search.ts": {
+      "maxDuration": 25
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/ubd/search",
+      "destination": "/api/ubd-search"
+    }
+  ]
+}
