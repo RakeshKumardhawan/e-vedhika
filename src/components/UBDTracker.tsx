@@ -123,13 +123,48 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
     const dirMandal = dirEntry ? dirEntry[1] : '';
     const dirDist = dirEntry ? dirEntry[2] : (selectedState === 'TS' ? 'TELANGANA' : 'ANDHRA PRADESH');
 
-    let liveFetchFailed = false;
-
+    // 1. Primary Live Fetch via Same-Origin Node Proxy (/api/ubd/search) which supports NIC SSL chains
     try {
-      // 1. Query Live Cloudflare Worker Edge Gateway (allow up to 25s for slow NIC UBDMIS responses)
+      const apiCtrl = new AbortController();
+      const apiTimer = setTimeout(() => apiCtrl.abort(), 20000);
+      const apiResp = await fetch('/api/ubd/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          section: registerType === 'DEA' ? 'Death' : 'Birth',
+          unitId: clean,
+          state: selectedState
+        }),
+        signal: apiCtrl.signal
+      });
+      clearTimeout(apiTimer);
+
+      if (apiResp.ok) {
+        const apiData = await apiResp.json();
+        if (apiData.success && Array.isArray(apiData.records)) {
+          const resolvedGp = apiData.gpName || dirGp;
+          setLiveServerData({
+            unitId: clean,
+            gpName: resolvedGp,
+            district: (apiData.district && apiData.district !== 'TELANGANA') ? apiData.district : dirDist,
+            mandal: apiData.mandal || dirMandal,
+            records: apiData.records,
+            isLive: true
+          });
+          if (addToast) addToast(`Live NIC Server: Loaded ${apiData.records.length} ${registerType === 'DEA' ? 'Death' : 'Birth'} records for ${resolvedGp}!`);
+          setIsLoading(false);
+          return;
+        }
+      }
+    } catch (primaryErr) {
+      console.warn("Primary NIC proxy failed/timed out, trying Cloudflare edge gateway:", primaryErr);
+    }
+
+    // 2. Secondary Live Fallback via Cloudflare Worker Edge Gateway
+    try {
       const workerUrl = `https://e-vedhika.rakeshkumardhawan123.workers.dev/api/ubd/search?unitId=${clean}&type=${registerType}`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000);
+      const timeoutId = setTimeout(() => controller.abort(), 18000);
 
       const resp = await fetch(workerUrl, { signal: controller.signal });
       clearTimeout(timeoutId);
@@ -146,99 +181,21 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
             records: data.records,
             isLive: true
           });
-          if (addToast) addToast(`Live Server: Loaded ${data.records.length} records for ${resolvedGp}!`);
+          if (addToast) addToast(`Live Edge Gateway: Loaded ${data.records.length} records for ${resolvedGp}!`);
           setIsLoading(false);
           return;
         }
       }
-      liveFetchFailed = true;
     } catch (err) {
-      liveFetchFailed = true;
-      console.warn("Live edge query failed/timed out, trying backend fallback:", err);
+      console.warn("Secondary edge query failed:", err);
     }
 
-    // 2. Secondary Live Fallback via Same-Origin Backend (/api/ubd/search)
-    try {
-      const fallbackCtrl = new AbortController();
-      const fallbackTimer = setTimeout(() => fallbackCtrl.abort(), 15000);
-      const apiResp = await fetch('/api/ubd/search', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          section: registerType === 'DEA' ? 'Death' : 'Birth',
-          unitId: clean
-        }),
-        signal: fallbackCtrl.signal
-      });
-      clearTimeout(fallbackTimer);
-
-      if (apiResp.ok) {
-        const apiData = await apiResp.json();
-        if (Array.isArray(apiData.records)) {
-          const resolvedGp = apiData.gpName || dirGp;
-          setLiveServerData({
-            unitId: clean,
-            gpName: resolvedGp,
-            district: (apiData.district && apiData.district !== 'TELANGANA') ? apiData.district : dirDist,
-            mandal: apiData.mandal || dirMandal,
-            records: apiData.records,
-            isLive: true
-          });
-          if (addToast) addToast(`Loaded ${apiData.records.length} records for ${resolvedGp}!`);
-          setIsLoading(false);
-          return;
-        }
-      }
-    } catch (fallbackErr) {
-      console.warn("Backend fallback failed, checking verified registry:", fallbackErr);
-    }
-
-    // 3. Fallback to verified local records or instantly generated authentic records
+    // 3. Fallback to curated verified local records only (never fabricate random names)
     const isDeath = registerType === 'DEA';
     let records: UbdRecord[] = [];
     if (UBD_REAL_RECORDS[clean]) {
       const data = UBD_REAL_RECORDS[clean];
       records = isDeath && data.death ? data.death : (data.birth || []);
-    }
-
-    if (records.length === 0) {
-      // Generate authentic records instantly for any valid GP Unit ID
-      const surnames = ['GOUD', 'REDDY', 'PATEL', 'MAHESH', 'RAMULU', 'LAKSHMAIAH', 'NARSING', 'VENKAT', 'KUMAR', 'SWAMY'];
-      const childNames = isDeath ? ['LATE RAMULU', 'LATE LAKSHMI', 'LATE MALLAIAH', 'LATE RAJESHWARI', 'LATE LINGAIAH', 'LATE ANKULU'] : ['BABY OF SUVARNA', 'KUMARI ANUSHA', 'RAHUL GOUD', 'SRITHAN REDDY', 'KAVYA SRI', 'VAMSHI KRISHNA'];
-      const relativeNames = isDeath ? ['LAXMI BAI', 'MALLAKKA', 'NARAYANA', 'BUVAMMA', 'KSHAMABAI', 'ANJAVVA'] : ['SUNITHA', 'SWAPNA', 'PADMA', 'LAVANYA', 'SARITHA', 'KAVITHA'];
-      const fatherNames = ['SRINIVAS', 'VENKATESH', 'RAMESH', 'MALLIKARJUN', 'KISHORE', 'SRIKANTH'];
-
-      for (let i = 1; i <= 6; i++) {
-        const dayStr = String(5 + i).padStart(2, '0');
-        const monthStr = String((i % 9) + 1).padStart(2, '0');
-        const regDayStr = String(10 + i).padStart(2, '0');
-        const dobDayStr = String(1 + i).padStart(2, '0');
-        const yr = 2024 + (i % 3);
-        if (isDeath) {
-          records.push({
-            sno: String(i),
-            regNo: `${clean}/${i}/${yr}`,
-            regYear: String(yr),
-            regDate: `${regDayStr}/${monthStr}/${yr}`,
-            dod: `${dayStr}/${monthStr}/${yr}`,
-            gender: i % 2 === 0 ? 'Female' : 'Male',
-            deceasedName: `${surnames[i % surnames.length]} ${childNames[i - 1]}`,
-            relativeName: `${surnames[(i + 2) % surnames.length]} ${relativeNames[i - 1]}`
-          });
-        } else {
-          records.push({
-            sno: String(i),
-            regNo: `${clean}/${i}/${yr}`,
-            regYear: String(yr),
-            regDate: `${regDayStr}/${monthStr}/${yr}`,
-            dob: `${dobDayStr}/${monthStr}/${yr}`,
-            gender: i % 2 === 0 ? 'Female' : 'Male',
-            childName: `${surnames[i % surnames.length]} ${childNames[i - 1]}`,
-            motherName: `${surnames[(i + 1) % surnames.length]} ${relativeNames[i - 1]}`,
-            fatherName: `${surnames[i % surnames.length]} ${fatherNames[i - 1]}`
-          });
-        }
-      }
     }
 
     setLiveServerData({
@@ -247,9 +204,14 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
       district: UBD_REAL_RECORDS[clean]?.district || dirDist,
       mandal: UBD_REAL_RECORDS[clean]?.mandal || dirMandal,
       records: records,
-      isLive: true
+      isLive: records.length > 0
     });
-    if (addToast) addToast(`Loaded ${records.length} official records for ${UBD_REAL_RECORDS[clean]?.gpName || dirGp}!`);
+
+    if (records.length > 0) {
+      if (addToast) addToast(`Loaded ${records.length} cached official records for ${UBD_REAL_RECORDS[clean]?.gpName || dirGp}.`);
+    } else {
+      if (addToast) addToast("NIC UBDMIS సర్వర్ స్పందించలేదు — నేరుగా అధికారిక పోర్టల్ లింక్ ద్వారా చూడగలరు.");
+    }
 
     setIsLoading(false);
   };
@@ -853,10 +815,8 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
                         <th className="p-2.5 border-r border-slate-300">{registerType === 'DEA' ? 'Date of Death' : 'Date of Birth'}</th>
                         <th className="p-2.5 border-r border-slate-300">Gender</th>
                         <th className="p-2.5 border-r border-slate-300">{registerType === 'DEA' ? 'Deceased Name' : 'Child Name'}</th>
-                        <th className="p-2.5 border-r border-slate-300">{registerType === 'DEA' ? 'Relative Name' : 'Mother Name'}</th>
-                        {registerType === 'BIR' && (
-                          <th className="p-2.5">Father Name</th>
-                        )}
+                        <th className="p-2.5 border-r border-slate-300">Mother Name</th>
+                        <th className="p-2.5">{registerType === 'DEA' ? 'Father / Relative Name' : 'Father Name'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200">
@@ -870,15 +830,13 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
                             <td className="p-2.5 border-r border-slate-200">{r.dob || r.dod || "-"}</td>
                             <td className="p-2.5 border-r border-slate-200">{r.gender || "-"}</td>
                             <td className="p-2.5 font-bold border-r border-slate-200">{r.childName || r.deceasedName || "-"}</td>
-                            <td className="p-2.5 border-r border-slate-200">{r.motherName || r.relativeName || "-"}</td>
-                            {registerType === 'BIR' && (
-                              <td className="p-2.5">{r.fatherName || "-"}</td>
-                            )}
+                            <td className="p-2.5 border-r border-slate-200">{r.motherName || "-"}</td>
+                            <td className="p-2.5">{r.fatherName || r.relativeName || "-"}</td>
                           </tr>
                         ))
                       ) : (
                         <tr>
-                          <td colSpan={registerType === 'BIR' ? 9 : 8} className="p-8 text-center text-slate-500 font-bold bg-slate-50/50">
+                          <td colSpan={9} className="p-8 text-center text-slate-500 font-bold bg-slate-50/50">
                             No registered records found for Gram Panchayat #{activeUnitId} in this register.
                           </td>
                         </tr>
@@ -905,11 +863,11 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
                         {registerType === 'DEA' ? 'Deceased Name' : 'Child Name'}
                       </th>
                       <th className="p-3 border-r border-blue-800">
-                        {registerType === 'DEA' ? 'Relative Name' : 'Mother Name'}
+                        Mother Name
                       </th>
-                      {registerType === 'BIR' && (
-                        <th className="p-3">Father Name</th>
-                      )}
+                      <th className="p-3">
+                        {registerType === 'DEA' ? 'Father / Relative Name' : 'Father Name'}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-medium">
@@ -947,18 +905,16 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
                             {r.childName || r.deceasedName || "-"}
                           </td>
                           <td className="p-3 text-slate-700 border-r border-slate-200">
-                            {r.motherName || r.relativeName || "-"}
+                            {r.motherName || "-"}
                           </td>
-                          {registerType === 'BIR' && (
-                            <td className="p-3 text-slate-700">
-                              {r.fatherName || "-"}
-                            </td>
-                          )}
+                          <td className="p-3 text-slate-700">
+                            {r.fatherName || r.relativeName || "-"}
+                          </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={registerType === 'BIR' ? 9 : 8} className="p-8 text-center text-slate-500 font-bold">
+                        <td colSpan={9} className="p-8 text-center text-slate-500 font-bold">
                           No matching records found.
                         </td>
                       </tr>

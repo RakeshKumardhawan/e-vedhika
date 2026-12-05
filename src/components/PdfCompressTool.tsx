@@ -372,6 +372,39 @@ export const PdfCompressTool: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Editorial Guide: Portal Upload Size Limits & Local Browser Privacy */}
+      <section className="mt-8 bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-4 text-left">
+        <div className="space-y-1">
+          <h3 className="text-lg font-black text-slate-900">
+            Government Portal PDF Size Limits &amp; 100% Client-Side Privacy Guide
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            This utility compresses scanned certificates, affidavits, Gram Sabha resolutions, and audit vouchers strictly inside your browser memory using PDF.js and jsPDF—no file is ever uploaded to any external server.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <h4 className="font-black text-slate-900">Recommended Portal Targets</h4>
+            <p className="text-slate-600 leading-relaxed">
+              MeeSeva &amp; Telangana UBD generally accept attachments up to 200 KB–500 KB, while eGramSwaraj &amp; Dharani land scans typically require documents under 1 MB. Set the slider between 55% and 75% for sharp readable text at compact size.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <h4 className="font-black text-slate-900">Maintaining Stamp &amp; Signature Clarity</h4>
+            <p className="text-slate-600 leading-relaxed">
+              If your document contains small revenue stamps, Aadhaar QR codes, or Panchayat Secretary signatures, start at 45% compression first and preview the downloaded PDF before portal submission.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <h4 className="font-black text-slate-900">Zero Server Storage Guarantee</h4>
+            <p className="text-slate-600 leading-relaxed">
+              Sensitive citizen records, bank passbooks, and land patta documents remain exclusively on your office workstation, ensuring complete compliance with Panchayat office data protection rules.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 };

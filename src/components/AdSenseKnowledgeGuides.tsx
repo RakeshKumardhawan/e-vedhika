@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { BookOpen, ChevronDown, ChevronUp, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { BookOpen, ChevronDown, ChevronUp, ShieldCheck, CheckCircle2, ArrowRight, FileText, HardDrive, Scale } from "lucide-react";
 
 interface GuideArticle {
   id: string;
@@ -174,6 +175,144 @@ export function AdSenseKnowledgeGuides() {
             </article>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Compact visible editorial summary strip displayed at the bottom of Home (/)
+ * to provide clear publisher identity, topic authority, and direct navigation
+ * to in-depth technical guides & policy pages.
+ */
+export function HomeEditorialStrip({
+  onNavigateTab,
+}: {
+  onNavigateTab?: (tab: string) => void;
+}) {
+  const featuredGuides = [
+    {
+      title: "UBD Portal DSC / DSK Setup & Windows 11 Fixes",
+      tag: "Step-by-Step Guide",
+      summary:
+        "Resolve Token Not Detected, TAMPERED, Java 32-bit security blocks, and Edge IE5 Mode for Telangana & AP Birth/Death signing.",
+      to: "/ubd-settings-dsk-issues",
+      tab: "ubd-settings-dsk-issues",
+      icon: ShieldCheck,
+      accent: "text-blue-600 bg-blue-50 border-blue-100",
+    },
+    {
+      title: "DSR Attendance & Mana Panchayati Workflow",
+      tag: "Field Operations",
+      summary:
+        "Learn GM-R 1.2.7 Daily Status Report reconciliation, absentee flagging, and 15th Finance Commission GPDP Tied/Untied rules.",
+      to: "/useful_links",
+      tab: "useful_links",
+      icon: BookOpen,
+      accent: "text-emerald-600 bg-emerald-50 border-emerald-100",
+    },
+    {
+      title: "DSC Crypto Token Drivers & Java Utilities",
+      tag: "Software Reference",
+      summary:
+        "Verified setup sequence for WatchData ProxKey, ePass2003, mToken CryptoID, NICDSign Service, and Legacy Windows 7–11.",
+      to: "/software_hub",
+      tab: "software_hub",
+      icon: HardDrive,
+      accent: "text-indigo-600 bg-indigo-50 border-indigo-100",
+    },
+    {
+      title: "Panchayat Raj GOs, Forms & Legal Formats",
+      tag: "Templates & Circulars",
+      summary:
+        "Reference archive for Form-1/2 Birth & Death templates, House Tax DCB registers, continuation GOs, and citizen applications.",
+      to: "/gos_formats",
+      tab: "gos_formats",
+      icon: FileText,
+      accent: "text-amber-700 bg-amber-50 border-amber-100",
+    },
+  ];
+
+  return (
+    <section
+      aria-label="E-Vedhika e-Governance Resource Center"
+      className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 sm:p-7 space-y-5 text-left"
+    >
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div className="space-y-1.5 max-w-3xl">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-black uppercase tracking-wider">
+            <Scale size={12} className="text-indigo-600" />
+            <span>Independent e-Governance Knowledge Hub</span>
+          </div>
+          <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-snug">
+            About E-Vedhika — Digital Guidance for Gram Panchayats &amp; Citizens
+          </h2>
+          <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
+            <strong>E-Vedhika (e-vedhika.in)</strong> is an independent educational and technical assistance portal maintained for Panchayat Secretaries, Computer Operators, and Citizens in Telangana &amp; Andhra Pradesh. We publish verified bilingual tutorials on Birth &amp; Death (UBD) digital signature configuration, Daily Status Report (DSR) analysis, House Tax DCB accounting, GPDP planning, and 100% browser-side PDF/Excel productivity tools—with zero affiliation to any government department.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link
+            to="/about"
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors"
+          >
+            About Portal
+          </Link>
+          <Link
+            to="/editorial-policy"
+            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors"
+          >
+            Editorial Standards
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {featuredGuides.map((g) => {
+          const IconComp = g.icon;
+          return (
+            <Link
+              key={g.to}
+              to={g.to}
+              onClick={() => onNavigateTab && onNavigateTab(g.tab)}
+              className="group p-4 rounded-2xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-indigo-300 hover:shadow-md transition-all flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ${g.accent}`}>
+                    <IconComp size={11} />
+                    {g.tag}
+                  </span>
+                </div>
+                <h3 className="text-sm font-black text-slate-900 group-hover:text-indigo-700 leading-snug">
+                  {g.title}
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {g.summary}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-indigo-600 group-hover:translate-x-0.5 transition-transform">
+                Read full guide <ArrowRight size={12} />
+              </span>
+            </Link>
+          );
+        })}
+      </div>
+
+      <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+        <span>
+          <strong>Chief Editor &amp; Maintainer:</strong> Rakesh Kumar Dhawan •{" "}
+          <Link to="/contact" className="text-indigo-600 hover:underline font-semibold">
+            support@e-vedhika.in
+          </Link>
+        </span>
+        <div className="flex flex-wrap items-center gap-3 font-semibold">
+          <Link to="/privacy" className="hover:text-slate-900 hover:underline">Privacy Policy</Link>
+          <Link to="/terms" className="hover:text-slate-900 hover:underline">Terms</Link>
+          <Link to="/disclaimer" className="hover:text-slate-900 hover:underline">Disclaimer</Link>
+          <Link to="/cookie-policy" className="hover:text-slate-900 hover:underline">Cookie Policy</Link>
+        </div>
       </div>
     </section>
   );

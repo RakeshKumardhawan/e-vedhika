@@ -120,6 +120,38 @@ export function ExcelPrinterTool({ user, addToast }: { user?: any; addToast?: (s
       )}
 
       {/* Actual elements used ONLY during printing (rendered outside usual layout via CSS logic if needed, but here we just rely on @media print modifying the above) */}
+
+      {/* Editorial Formatting Guide (hidden in print) */}
+      <section className="no-print mt-8 bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-4 text-left">
+        <div className="space-y-1">
+          <h3 className="text-lg font-black text-slate-900">
+            Printing Wide e-Panchayat &amp; DSR Excel Reports Cleanly on A4 Paper
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Portal exports from Mana Panchayati (GM-R 1.2.7 DSR), House Tax DCB registers, and eGramSwaraj frequently clip right-side columns in Microsoft Excel. Use the steps below for crisp single-width A4 output without manual column resizing.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <h4 className="font-black text-slate-900">1. Choose Orientation by Columns</h4>
+            <p className="text-slate-600 leading-relaxed">
+              Reports with up to 6 columns fit comfortably in Portrait A4. Wide tax demand sheets or multi-day attendance logs (8–15 columns) should be switched to Landscape mode for maximum legibility.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <h4 className="font-black text-slate-900">2. Export Directly as Official PDF</h4>
+            <p className="text-slate-600 leading-relaxed">
+              In the browser Print dialog, select &ldquo;Save as PDF&rdquo; and enable Background Graphics if header shading is required for Mandal review submissions or audit files.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <h4 className="font-black text-slate-900">3. Offline Spreadsheet Processing</h4>
+            <p className="text-slate-600 leading-relaxed">
+              All `.xlsx`, `.xls`, and `.csv` sheets are parsed locally inside your browser—beneficiary names, mobile numbers, and household tax registers are never sent to external servers.
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

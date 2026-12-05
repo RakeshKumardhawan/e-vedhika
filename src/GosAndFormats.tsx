@@ -266,8 +266,17 @@ export function GosAndFormatsPublic({
 
       <div className="grid gap-4 mt-2">
         {displayedItems.length === 0 ? (
-          <div className="text-center py-20 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
-             <p className="text-slate-400 font-bold uppercase tracking-widest text-sm">No {activeTab}s Available</p>
+          <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200 space-y-3 text-left">
+            <h3 className="text-base font-black text-slate-800">
+              {activeTab === 'Application'
+                ? 'Official Panchayat & Citizen Application Reference Directory'
+                : 'Latest Panchayat Raj Government Orders & Circular Reference'}
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {activeTab === 'Application'
+                ? 'New user-uploaded application templates appear here after verification. Meanwhile, refer to the standard statutory application checklists and required enclosures below for Telangana & Andhra Pradesh Gram Panchayats.'
+                : 'Published Government Orders (GOs) and departmental circulars appear here as they are archived. Below is a reference overview of core Gram Panchayat statutory registers, GOs, and compliance rules.'}
+            </p>
           </div>
         ) : (
           displayedItems.map(item => (
@@ -333,6 +342,52 @@ export function GosAndFormatsPublic({
           ))
         )}
       </div>
+
+      {/* Editorial Compliance Guide & Reference Table for GOs and Citizen Formats */}
+      <section className="mt-8 pt-6 border-t border-slate-200 space-y-5 text-left">
+        <div className="space-y-1.5">
+          <h3 className="text-lg font-black text-slate-900">
+            Gram Panchayat Official Applications &amp; GO Verification Guide
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            Whether submitting a citizen service application at a Gram Panchayat / MeeSeva counter or verifying Government Orders for 15th Finance Commission works and outsourcing staff continuations, ensuring complete supporting enclosures prevents portal rejection.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto rounded-2xl border border-slate-200">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
+                <th className="p-3">Form / Order Category</th>
+                <th className="p-3">Issuing / Processing Authority</th>
+                <th className="p-3">Mandatory Supporting Documents</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tr className="bg-white">
+                <td className="p-3 font-bold text-slate-900">Birth &amp; Death Delayed Registration (Form 1 / 2)</td>
+                <td className="p-3">Registrar (Panchayat Secretary) / RDO &amp; Tahsildar (&gt;1 yr)</td>
+                <td className="p-3">Hospital Discharge Slip / ASHA Register, Non-Availability Certificate (NAC), Notarized Affidavit, Parents Aadhaar Copy</td>
+              </tr>
+              <tr className="bg-slate-50/50">
+                <td className="p-3 font-bold text-slate-900">House Tax Assessment &amp; Property Mutation</td>
+                <td className="p-3">Gram Panchayat Secretary &amp; Gram Sabha Resolution</td>
+                <td className="p-3">Registered Sale Deed / Gift Deed, Encumbrance Certificate (EC), Building Permission Plan, Previous Tax Receipt</td>
+              </tr>
+              <tr className="bg-white">
+                <td className="p-3 font-bold text-slate-900">Drinking Water Tap &amp; Electricity Meter NOC</td>
+                <td className="p-3">Gram Panchayat Office (e-Panchayat Assessment)</td>
+                <td className="p-3">Up-to-date House Tax Clearance Receipt, Property Assessment Number, Owner ID Proof, Site Sketch</td>
+              </tr>
+              <tr className="bg-slate-50/50">
+                <td className="p-3 font-bold text-slate-900">Service Continuation GOs &amp; GPDP Action Plans</td>
+                <td className="p-3">PR&amp;RD Commissionerate / MPDO / District Collectorate</td>
+                <td className="p-3">GO Reference Number &amp; Date, Attendance Extract, Tied (60%) &amp; Untied (40%) Plan Split, Digital Signature Approval</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

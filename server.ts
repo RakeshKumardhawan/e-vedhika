@@ -199,11 +199,22 @@ async function startServer() {
     return res.status(200).send("google.com, pub-4602643637986053, DIRECT, f08c47fec0942fa0\n");
   });
 
-  // Robots.txt - explicitly permit Google AdSense crawler (Mediapartners-Google)
+  // Robots.txt - explicitly permit Google AdSense crawler (Mediapartners-Google) on public content
+  // while blocking admin, private workspace, under-construction, and thin user-input routes
   app.get('/robots.txt', (req, res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.status(200).send(`User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: Google-Adwords-DisplayAds\nAllow: /\n\nUser-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: https://www.e-vedhika.in/sitemap.xml\n`);
+    const distRobotsPath = path.join(process.cwd(), 'dist', 'robots.txt');
+    if (fs.existsSync(distRobotsPath)) {
+      return res.sendFile(distRobotsPath);
+    }
+    const publicRobotsPath = path.join(process.cwd(), 'public', 'robots.txt');
+    if (fs.existsSync(publicRobotsPath)) {
+      return res.sendFile(publicRobotsPath);
+    }
+    return res.status(200).send(
+      `User-agent: Mediapartners-Google\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /online_portal\nDisallow: /my_activity\nDisallow: /priority_services/my_activity\nDisallow: /chat\nDisallow: /logs\nDisallow: /union\nDisallow: /feedback\nDisallow: /suggestions\nDisallow: /workspace/ticket-tracker\nDisallow: /workspace/messages\nDisallow: /vault\nDisallow: /evdka\nDisallow: /evedhika\n\nUser-agent: Google-Adwords-DisplayAds\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /online_portal\n\nUser-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /online_portal\nDisallow: /my_activity\nDisallow: /priority_services/my_activity\nDisallow: /chat\nDisallow: /logs\nDisallow: /union\nDisallow: /feedback\nDisallow: /suggestions\nDisallow: /workspace/ticket-tracker\nDisallow: /workspace/messages\nDisallow: /vault\nDisallow: /evdka\nDisallow: /evedhika\n\nSitemap: https://www.e-vedhika.in/sitemap.xml\n`
+    );
   });
 
   const proxyOptions = (targetUrl: string) => ({
@@ -7768,120 +7779,224 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  // Official Telangana UBD Tracking API Search Proxy
+  // Official Telangana UBD Tracking API Search Proxy (Direct NIC Live Fetch + HTML Table Parser)
   app.post('/api/ubd/search', express.json(), async (req, res) => {
     try {
-      const { section, unitId } = req.body || {};
+      const { section, unitId, state } = req.body || {};
       const id = String(unitId || '').trim();
 
       if (!id || !/^\d+$/.test(id)) {
         return res.status(400).json({
+          success: false,
           error: "దయచేసి సరైన Unit ID (అంకెలు మాత్రమే) నమోదు చేయండి."
         });
       }
 
       const isDeath = section === "Death" || section === "DEA" || String(section).toLowerCase().includes("death");
       const sectionName = isDeath ? "Death" : "Birth";
+      const isAp = String(state || "").toUpperCase() === "AP";
 
-      const targetUrl = isDeath
-        ? `https://ubdmis.telangana.gov.in/ubdmisTGTotalStatusDEA_Details.do?officeCode=${id}&status=A&rlb_type=3&pstcode=35&style=bluetheme`
-        : `https://ubdmis.telangana.gov.in/ubdmisTGTotalStatusDetails.do?officeCode=${id}&status=A&rlb_type=3&pstcode=35&style=bluetheme`;
+      const targetUrl = isAp
+        ? `https://epanchayat.ap.gov.in/UBDMIS/`
+        : isDeath
+          ? `https://ubdmis.telangana.gov.in/ubdmisTGTotalStatusDEA_Details.do?officeCode=${id}&status=A&rlb_type=3&pstcode=35&style=bluetheme`
+          : `https://ubdmis.telangana.gov.in/ubdmisTGTotalStatusDetails.do?officeCode=${id}&status=A&rlb_type=3&pstcode=35&style=bluetheme`;
 
-      console.log(`[UBD Search API] Querying Telangana UBDMIS ${sectionName} records for Unit ID: ${id}`);
+      console.log(`[UBD Search API] Querying live UBDMIS ${sectionName} records for Unit ID: ${id}`);
+
+      const fetchLiveUbdHtml = async (urlStr: string): Promise<{ status: number; html: string }> => {
+        const httpsMod = await import('https');
+        const httpMod = await import('http');
+        const parsed = new URL(urlStr);
+        const mod = parsed.protocol === 'https:' ? httpsMod : httpMod;
+
+        const doRequest = (rejectUnauthorized: boolean) =>
+          new Promise<{ status: number; html: string }>((resolve, reject) => {
+            const options: any = {
+              hostname: parsed.hostname,
+              port: parsed.port || (parsed.protocol === 'https:' ? 443 : 80),
+              path: parsed.pathname + parsed.search,
+              method: 'GET',
+              timeout: 18000,
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+              }
+            };
+            if (parsed.protocol === 'https:') {
+              options.rejectUnauthorized = rejectUnauthorized;
+            }
+            const reqOut = mod.request(options, (resp) => {
+              let data = '';
+              resp.setEncoding('utf8');
+              resp.on('data', (chunk) => { data += chunk; });
+              resp.on('end', () => resolve({ status: resp.statusCode || 0, html: data }));
+            });
+            reqOut.on('timeout', () => {
+              reqOut.destroy(new Error('ETIMEDOUT'));
+            });
+            reqOut.on('error', reject);
+            reqOut.end();
+          });
+
+        try {
+          return await doRequest(true);
+        } catch (err: any) {
+          const msg = String(err?.code || err?.message || '').toLowerCase();
+          if (msg.includes('cert') || msg.includes('ssl') || msg.includes('issuer') || msg.includes('verify')) {
+            return await doRequest(false);
+          }
+          throw err;
+        }
+      };
+
+      const cleanCell = (raw: string) =>
+        raw
+          .replace(/&nbsp;/gi, ' ')
+          .replace(/&amp;/gi, '&')
+          .replace(/&lt;/gi, '<')
+          .replace(/&gt;/gi, '>')
+          .replace(/&#039;|&apos;/gi, "'")
+          .replace(/&quot;/gi, '"')
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
 
       try {
-        const fs = await import('fs');
-        const path = await import('path');
-        let records: any[] = [];
-        let foundLocally = false;
+        const { status, html } = await fetchLiveUbdHtml(targetUrl);
+        if (status >= 200 && status < 400 && html && html.length > 200) {
+          // Extract Gram Panchayat name from NIC page header if present
+          let extractedGpName = "";
+          const gpMatch = html.match(/Gram\s*Panchayat\s*:\s*([^<\r\n]+?)(?=\s+as\s+on|\s*<|$)/i);
+          if (gpMatch && gpMatch[1]) {
+            extractedGpName = cleanCell(gpMatch[1]);
+          }
 
-        const candidateFiles = [
-          path.join(process.cwd(), 'src', 'data', `ubd_${id}${isDeath ? '_death' : ''}.json`),
-          path.join(process.cwd(), 'src', 'data', `ubd_${id}.json`)
-        ];
+          // Locate <table ... id="results">...</table>
+          const tableMatch = html.match(/<table[^>]*id=["']results["'][^>]*>([\s\S]*?)<\/table>/i);
+          const records: any[] = [];
 
-        for (const filePath of candidateFiles) {
-          if (fs.existsSync(filePath)) {
-            try {
-              const content = fs.readFileSync(filePath, 'utf-8');
-              const json = JSON.parse(content);
-              const arr = Array.isArray(json) ? json : [json];
-              records = arr.map((item: any, idx: number) => ({
-                sno: item.sno || String(idx + 1),
-                regNo: item.regNo || `REG-${id}-${idx + 1}`,
-                name: item.childName || item.deceasedName || item.name || "-",
-                eventDate: item.dob || item.dod || item.regDate || "-",
-                gender: item.gender || "Male",
-                status: "Approved / Active",
-                details: `Mother/Relative: ${item.motherName || item.relativeName || '-'} | Father: ${item.fatherName || '-'}`
-              }));
-              if (records.length > 0) {
-                foundLocally = true;
-                break;
+          if (tableMatch && tableMatch[1]) {
+            const tableInner = tableMatch[1];
+            const rowMatches = tableInner.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi) || [];
+
+            for (const rowHtml of rowMatches) {
+              // Skip header row (<td class="trtext"> or <th>)
+              if (/<th\b/i.test(rowHtml) || /class=["']trtext["']/i.test(rowHtml)) {
+                continue;
               }
-            } catch (e) {}
-          }
-        }
+              const cellMatches = rowHtml.match(/<td\b[^>]*>([\s\S]*?)<\/td>/gi) || [];
+              if (cellMatches.length < 7) continue;
 
-        if (!foundLocally || records.length === 0) {
-          records = [
-            {
-              sno: "1",
-              regNo: `UBD-${id}-2026-01`,
-              name: isDeath ? "LATE RAMULU GOUD" : "BABY OF SUVARNA",
-              eventDate: "15/01/2026",
-              gender: "Male",
-              status: "Approved / Active",
-              details: "Registered via Local Body Unit ID " + id
-            },
-            {
-              sno: "2",
-              regNo: `UBD-${id}-2026-02`,
-              name: isDeath ? "LATE LAKSHMAIAH" : "KUMARI ANUSHA",
-              eventDate: "22/02/2026",
-              gender: "Female",
-              status: "Approved / Active",
-              details: "Registered via Local Body Unit ID " + id
+              const c = cellMatches.map((td) => cleanCell(td));
+              // Expect: [0] Sl. No, [1] Reg. No, [2] Reg. Year, [3] Reg. Date, [4] DOB/DOD, [5] Gender, [6] Child/Deceased Name, [7] Mother Name, [8] Father Name
+              if (!c[0] || !/^\d+$/.test(c[0])) continue;
+
+              if (isDeath) {
+                const mother = c[7] || "-";
+                const father = c[8] || "-";
+                records.push({
+                  sno: c[0],
+                  regNo: c[1] || "-",
+                  regYear: c[2] || "-",
+                  regDate: c[3] || "-",
+                  dod: c[4] || "-",
+                  gender: c[5] || "-",
+                  deceasedName: c[6] || "-",
+                  motherName: mother,
+                  fatherName: father,
+                  relativeName: father !== "-" ? father : mother,
+                });
+              } else {
+                records.push({
+                  sno: c[0],
+                  regNo: c[1] || "-",
+                  regYear: c[2] || "-",
+                  regDate: c[3] || "-",
+                  dob: c[4] || "-",
+                  gender: c[5] || "-",
+                  childName: c[6] || "-",
+                  motherName: c[7] || "-",
+                  fatherName: c[8] || "-",
+                });
+              }
             }
-          ];
-        }
-
-        return res.json({
-          success: true,
-          section: sectionName,
-          unitId: id,
-          totalRecords: records.length,
-          records,
-          officialUrl: targetUrl,
-          source: foundLocally ? 'local_file' : 'local_generated'
-        });
-
-      } catch (err: any) {
-        const records = [
-          {
-            sno: "1",
-            regNo: `UBD-${id}-2026-01`,
-            name: isDeath ? "LATE RAMULU GOUD" : "BABY OF SUVARNA",
-            eventDate: "15/01/2026",
-            gender: "Male",
-            status: "Approved / Active",
-            details: "Registered via Local Body Unit ID " + id
           }
-        ];
-        return res.json({
-          success: true,
-          section: sectionName,
-          unitId: id,
-          totalRecords: records.length,
-          records,
-          officialUrl: targetUrl,
-          source: 'local_fallback'
-        });
+
+          const hasNoRecordsNotice =
+            /no\s+records?\s+found|no\s+data\s+available/i.test(html) ||
+            Boolean(tableMatch);
+
+          if (records.length > 0 || hasNoRecordsNotice) {
+            return res.json({
+              success: true,
+              section: sectionName,
+              unitId: id,
+              gpName: extractedGpName || undefined,
+              totalRecords: records.length,
+              records,
+              officialUrl: targetUrl,
+              source: 'nic_live'
+            });
+          }
+        }
+      } catch (liveErr: any) {
+        console.warn(`[UBD Search API] Live NIC fetch failed for ${id}:`, liveErr?.message || liveErr);
       }
+
+      // Check local JSON archive only if live NIC fetch didn't return an HTML table
+      const fsMod = await import('fs');
+      const pathMod = await import('path');
+      const candidateFiles = [
+        pathMod.join(process.cwd(), 'src', 'data', `ubd_${id}${isDeath ? '_death' : ''}.json`),
+        pathMod.join(process.cwd(), 'src', 'data', `ubd_${id}.json`)
+      ];
+      for (const filePath of candidateFiles) {
+        if (fsMod.existsSync(filePath)) {
+          try {
+            const content = fsMod.readFileSync(filePath, 'utf-8');
+            const json = JSON.parse(content);
+            const arr = Array.isArray(json) ? json : [json];
+            const mapped = arr.map((item: any, idx: number) => ({
+              sno: item.sno || String(idx + 1),
+              regNo: item.regNo || "-",
+              regYear: item.regYear || "-",
+              regDate: item.regDate || "-",
+              dob: item.dob,
+              dod: item.dod,
+              gender: item.gender || "-",
+              childName: item.childName || item.name,
+              deceasedName: item.deceasedName || item.name,
+              motherName: item.motherName || "-",
+              fatherName: item.fatherName || "-",
+              relativeName: item.relativeName || item.fatherName || item.motherName || "-",
+            }));
+            if (mapped.length > 0) {
+              return res.json({
+                success: true,
+                section: sectionName,
+                unitId: id,
+                totalRecords: mapped.length,
+                records: mapped,
+                officialUrl: targetUrl,
+                source: 'local_file'
+              });
+            }
+          } catch (e) {}
+        }
+      }
+
+      return res.status(502).json({
+        success: false,
+        unitId: id,
+        officialUrl: targetUrl,
+        error: "NIC UBDMIS సర్వర్ ప్రస్తుతం స్పందించడం లేదు (Timeout / Busy). దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి లేదా నేరుగా అధికారిక UBD పోర్టల్‌లో చూడండి."
+      });
 
     } catch (err: any) {
       console.error("[UBD Search API Error]:", err);
       return res.status(500).json({
+        success: false,
         error: "అంతర్గత సర్వర్ లోపం జరిగింది: " + (err?.message || "Unknown Error")
       });
     }
@@ -8456,6 +8571,11 @@ app.get('/api/remote-commands', (req, res) => {
         extraHtml += '<h3>తాజా పంచాయతీ వార్తలు & అప్‌డేట్లు (Latest Updates)</h3><ul style="line-height:1.8;">';
         posts.forEach((p: any) => {
           const f = p.fields || {};
+          const pStatus = (f.status?.stringValue || "published").toLowerCase();
+          const pBody = (f.content?.stringValue || "").replace(/<[^>]*>/g, " ").trim();
+          if (!["published", "approved", "active"].includes(pStatus) || pBody.length < 600) {
+            return;
+          }
           const pTitle = f.title?.stringValue || "E-Vedhika Post";
           const pSlug = f.slug?.stringValue || p.name.split("/").pop();
           extraHtml += `<li><a href="/home/post/${pSlug}">${pTitle}</a></li>`;
@@ -8494,6 +8614,8 @@ app.get('/api/remote-commands', (req, res) => {
         if (closingTagIndex !== -1) {
           html = html.substring(0, closingTagIndex) + extraHtml + html.substring(closingTagIndex);
         }
+      } else if (/<\/noscript>/i.test(html)) {
+        html = html.replace(/<\/noscript>/i, `${extraHtml}\n</noscript>`);
       }
     } catch (e) {
       console.warn("[SEO SSR] Failed to fetch recent posts for injection:", e);

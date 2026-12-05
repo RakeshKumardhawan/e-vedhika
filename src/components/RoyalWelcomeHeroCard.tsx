@@ -211,6 +211,19 @@ export function RoyalWelcomeHeroCard({
   const [liveWebsites, setLiveWebsites] = useState<LiveWebsiteItem[]>(DEFAULT_LIVE_WEBSITES);
   const [heroFeatures, setHeroFeatures] = useState<HeroFeatureButton[]>(DEFAULT_HERO_FEATURES);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  // Real-time health check results keyed by portal id|url so Firestore snapshots never overwrite live pings
+  const [healthMap, setHealthMap] = useState<
+    Record<
+      string,
+      {
+        status: "online" | "offline" | "slow" | "checking";
+        latencyMs?: number;
+        lastChecked?: string;
+        downReason?: string;
+        shortReason?: string;
+      }
+    >
+  >({});
 
   useEffect(() => {
     let unsubWebsites = () => {};
@@ -275,51 +288,58 @@ export function RoyalWelcomeHeroCard({
     };
   }, []);
 
-  // Automated background health ping for live websites
+  const activePortalsKey = liveWebsites
+    .filter((w) => w.active)
+    .map((w) => `${w.id}::${w.url}`)
+    .join("|");
+
+  // Automated background health ping whenever active portal list/URLs change and every 60s
   useEffect(() => {
-    if (!liveWebsites || liveWebsites.length === 0) return;
+    const activePortals = liveWebsites.filter((w) => w.active);
+    if (activePortals.length === 0) return;
+
+    let cancelled = false;
     const checkHealth = async () => {
       try {
         const payload = {
-          portals: liveWebsites
-            .filter((w) => w.active)
-            .map((w) => ({ id: w.id, name: w.name, url: w.url }))
+          portals: activePortals.map((w) => ({ id: w.id, name: w.name, url: w.url })),
         };
         const res = await fetch("/api/portals/check-batch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
         });
-        if (res.ok) {
+        if (!cancelled && res.ok) {
           const data = await res.json();
           if (Array.isArray(data.results)) {
-            setLiveWebsites((prev) =>
-              prev.map((site) => {
-                const match = data.results.find((r: any) => r.id === site.id);
-                if (match) {
-                  return {
-                    ...site,
-                    healthStatus: site.manualOverrideDown ? "offline" : match.status,
-                    latencyMs: match.latencyMs,
-                    lastChecked: match.lastChecked,
-                    downReason: site.manualOverrideDown ? "Manual Override" : (match.error || match.shortReason || ""),
-                    shortReason: site.manualOverrideDown ? "Manual" : (match.shortReason || "")
-                  } as any;
-                }
-                return site;
-              })
-            );
+            setHealthMap((prev) => {
+              const next = { ...prev };
+              data.results.forEach((r: any) => {
+                const key = `${r.id}::${r.url}`;
+                next[key] = {
+                  status: r.status,
+                  latencyMs: r.latencyMs,
+                  lastChecked: r.lastChecked,
+                  downReason: r.error || r.shortReason || "",
+                  shortReason: r.shortReason || "",
+                };
+              });
+              return next;
+            });
           }
         }
       } catch (e) {
-        // Silent failover, keep existing status
+        // Silent failover
       }
     };
 
     checkHealth();
-    const interval = setInterval(checkHealth, 90000); // Poll every 90 seconds
-    return () => clearInterval(interval);
-  }, [liveWebsites.length]);
+    const interval = setInterval(checkHealth, 60000); // Real live refresh every 60 seconds
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [activePortalsKey]);
 
   const handleNav = (target: string, tabId?: string) => {
     const rawTarget = (target || "").trim();
@@ -396,8 +416,22 @@ export function RoyalWelcomeHeroCard({
                 {liveWebsites
                   .filter((site) => site.active)
                   .map((site) => {
-                    const isDown = site.healthStatus === "offline" || site.manualOverrideDown;
-                    const isSlow = site.healthStatus === "slow";
+                    const liveCheck = healthMap[`${site.id}::${site.url}`];
+                    const effectiveStatus = site.manualOverrideDown
+                      ? "offline"
+                      : liveCheck?.status || "checking";
+                    const latencyMs = liveCheck?.latencyMs;
+                    const downReason = site.manualOverrideDown
+                      ? "Manual Override"
+                      : liveCheck?.downReason || "";
+                    const shortReason = site.manualOverrideDown
+                      ? "Manual"
+                      : liveCheck?.shortReason || "";
+                    const lastChecked = liveCheck?.lastChecked;
+
+                    const isChecking = effectiveStatus === "checking";
+                    const isDown = effectiveStatus === "offline";
+                    const isSlow = effectiveStatus === "slow";
 
                     return (
                       <a
@@ -412,31 +446,33 @@ export function RoyalWelcomeHeroCard({
                           }
                         }}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md border transition-all shadow-xs group cursor-pointer active:scale-95 select-none ${
-                          isDown
+                          isChecking
+                            ? "bg-slate-900/80 hover:bg-slate-800 border-slate-600/50 text-slate-200 hover:text-white"
+                            : isDown
                             ? "bg-rose-950/90 hover:bg-rose-900 border-rose-500/60 hover:border-rose-400 text-rose-200 hover:text-white"
                             : isSlow
                             ? "bg-amber-950/80 hover:bg-amber-900 border-amber-500/40 text-amber-200 hover:text-white"
                             : "bg-emerald-950/80 hover:bg-emerald-900 border-emerald-500/40 hover:border-emerald-300 text-emerald-200 hover:text-white"
                         }`}
                         title={
-                          isDown
-                            ? `⚠️ ${site.name} సర్వర్ తాత్కాలికంగా స్పందించడం లేదు (Server Currently Down / Offline)`
+                          isChecking
+                            ? `${site.name} లైవ్ కనెక్టివిటీ చెక్ అవుతోంది...`
+                            : isDown
+                            ? `⚠️ ${site.name} సర్వర్ స్పందించడం లేదు (${downReason || "Down"}) • Checked: ${lastChecked || "Now"}`
                             : isSlow
-                            ? `🟡 ${site.name} సర్వర్ కొద్దిగా నెమ్మదిగా ఉంది`
-                            : site.notes
-                            ? `${site.name} • ${site.notes}`
-                            : `${site.name} (Live Portal)`
+                            ? `🟡 ${site.name} సర్వర్ నెమ్మదిగా ఉంది (${latencyMs}ms) • Checked: ${lastChecked || "Now"}`
+                            : `${site.name} • Live (${latencyMs || 0}ms) • Checked: ${lastChecked || "Now"}`
                         }
                       >
                         <span className="relative flex h-2 w-2 shrink-0">
                           <span
                             className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                              isDown ? "bg-rose-500" : isSlow ? "bg-amber-400" : "bg-emerald-400"
+                              isChecking ? "bg-sky-400" : isDown ? "bg-rose-500" : isSlow ? "bg-amber-400" : "bg-emerald-400"
                             }`}
                           />
                           <span
                             className={`relative inline-flex rounded-full h-2 w-2 ${
-                              isDown ? "bg-rose-500" : isSlow ? "bg-amber-400" : "bg-emerald-400"
+                              isChecking ? "bg-sky-400" : isDown ? "bg-rose-500" : isSlow ? "bg-amber-400" : "bg-emerald-400"
                             }`}
                           />
                         </span>
@@ -444,25 +480,31 @@ export function RoyalWelcomeHeroCard({
                           className={`font-bold tracking-tight ${
                             isDown
                               ? "line-through opacity-85 text-rose-200 group-hover:text-white"
+                              : isChecking
+                              ? "text-slate-200 group-hover:text-white"
                               : "text-emerald-100 group-hover:text-white"
                           }`}
                         >
                           {site.name}
                         </span>
-                        {isDown ? (
+                        {isChecking ? (
+                          <span className="text-[9px] px-1 py-0.2 rounded bg-slate-700/70 text-slate-300 font-bold">
+                            Checking...
+                          </span>
+                        ) : isDown ? (
                           <span
                             className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/30 text-rose-200 font-black border border-rose-500/50"
-                            title={(site as any).downReason || "సర్వర్ రెస్పాండ్ కావడం లేదు"}
+                            title={downReason || "సర్వర్ రెస్పాండ్ కావడం లేదు"}
                           >
-                            🔴 డౌన్{(site as any).shortReason ? ` · ${(site as any).shortReason}` : ""}
+                            🔴 డౌన్{shortReason ? ` · ${shortReason}` : ""}
                           </span>
                         ) : isSlow ? (
                           <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/30 text-amber-200 font-bold">
-                            🟡 Slow{site.latencyMs ? ` (${site.latencyMs}ms)` : ""}
+                            🟡 Slow{latencyMs ? ` (${latencyMs}ms)` : ""}
                           </span>
                         ) : (
                           <span className="text-[9px] px-1 py-0.2 rounded bg-emerald-500/25 text-emerald-300 font-black">
-                            Live{site.latencyMs ? ` · ${site.latencyMs}ms` : ""}
+                            Live{latencyMs ? ` · ${latencyMs}ms` : ""}
                           </span>
                         )}
                         <ExternalLink

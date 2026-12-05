@@ -5,7 +5,7 @@
  * Once unlocked, stores key in sessionStorage for the tab session.
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Construction, Lock, ArrowRight, ShieldCheck } from "lucide-react";
 
 const ADMIN_SECRET = "ev2026secure"; // Change this to your preferred secret
@@ -52,6 +52,20 @@ export function UnderConstruction({ onAdminAccess }: Props) {
   const [inputKey, setInputKey] = useState("");
   const [error, setError] = useState(false);
   const [shake, setShake] = useState(false);
+
+  useEffect(() => {
+    let meta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    const prev = meta?.getAttribute("content") || "index, follow";
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "robots";
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", "noindex, nofollow");
+    return () => {
+      meta?.setAttribute("content", prev);
+    };
+  }, []);
 
   function handleUnlock(e: React.FormEvent) {
     e.preventDefault();

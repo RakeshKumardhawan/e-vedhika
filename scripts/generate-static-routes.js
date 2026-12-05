@@ -175,6 +175,11 @@ function injectOgTags(baseHtml, { title, description, imageUrl, canonicalUrl, ty
       /(<div id="seo-content"[^>]*>)/i,
       `$1\n${routeSpecificBlock}\n`
     );
+  } else if (/<noscript>/i.test(html)) {
+    html = html.replace(
+      /(<noscript>\s*<div[^>]*>)/i,
+      `$1\n${routeSpecificBlock}\n`
+    );
   }
 
   return html;
@@ -209,6 +214,7 @@ const standardRoutes = [
     path: "workspace/multiday",
     title: "మల్టీ-డే అటెండెన్స్ (Multi-Day Attendance Analyzer) | E-Vedhika",
     desc: "ఒకటి కంటే ఎక్కువ రోజుల హాజరు వివరాలను ఒకేసారి నమోదు చేయడానికి, బ్యాచ్ ప్రాసెస్ చేయడానికి మరియు గ్రామ పంచాయతీల వారీగా కన్సాలిడేటెడ్ హాజరు శాతం రిపోర్ట్ రూపొందించడానికి ఉపయోగపడే సాధనం.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Multi-Day Attendance Batch Analyzer</h2><p>బహుళ తేదీల హాజరు ఎక్సెల్ షీట్లను ఒకేసారి అప్‌లోడ్ చేసి, ఏ గ్రామ పంచాయతీ ఎన్ని రోజులు రిపోర్ట్ చేసిందో మరియు ఎన్ని రోజులు పెండింగ్‌లో ఉందో సెకన్లలో సమగ్ర నివేదిక పొందండి.</p></section>`
   },
   {
@@ -221,6 +227,7 @@ const standardRoutes = [
     path: "workspace/monthly-activity",
     title: "మంత్లీ యాక్టివిటీ మానిటరింగ్ (Monthly Activity - MAS) | E-Vedhika",
     desc: "గ్రామ పంచాయతీల నెలవారీ పనుల ప్రణాళిక, MAS (Monthly Activity Statement) రిపోర్టింగ్ మరియు మండల స్థాయి ప్రగతి విశ్లేషణ సాధనం.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Monthly Activity Statement (MAS) Formatter</h2><p>గ్రామ పంచాయతీల నెలవారీ పన్నుల వసూళ్లు, పారిశుధ్య కార్యక్రమాలు మరియు రికార్డుల నిర్వహణ నివేదికలను మండల స్థాయిలో సులభంగా క్రమబద్ధీకరించే సాధనం.</p></section>`
   },
   {
@@ -239,12 +246,14 @@ const standardRoutes = [
     path: "workspace/excel-merge",
     title: "ఎక్సెల్ ఫైల్ మెర్జర్ (Excel Workbook Merger) | E-Vedhika",
     desc: "వేర్వేరు ఎక్సెల్ ఫైల్స్ (Excel files) లో ఉన్న సమాచారాన్ని ఒకే మాస్టర్ ఫైల్‌గా కలపడానికి మరియు డౌన్‌లోడ్ చేసుకోవడానికి ఉపయోగపడే ఆన్‌లైన్ సాధనం.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Consolidated Excel Workbook Merger</h2><p>అనేక గ్రామ పంచాయతీల నుండి వచ్చిన ఎక్సెల్ షీట్లను కాపీ-పేస్ట్ లేకుండా ఒకే క్లిక్‌తో ఒకే మాస్టర్ షీట్‌గా విలీనం చేయండి.</p></section>`
   },
   {
     path: "workspace/gpdp-planning",
     title: "GPDP ప్లానింగ్ (Gram Panchayat Development Plan) | E-Vedhika",
     desc: "గ్రామ పంచాయతీ అభివృద్ధి ప్రణాళిక (GPDP) తయారీ, 15వ ఆర్థిక సంఘం నిధుల విభజన మరియు వార్షిక కార్యాచరణ ప్రణాళిక విశ్లేషణ.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>GPDP Planning &amp; 15th Finance Commission Resource Calculator</h2><p>గ్రామ పంచాయతీ అభివృద్ధి ప్రణాళిక (GPDP) లో Tied (Sanitation &amp; Drinking Water) మరియు Untied నిధుల కేటాయింపు మరియు పనుల అంచనా సాధనం.</p></section>`
   },
   {
@@ -257,48 +266,56 @@ const standardRoutes = [
     path: "workspace/smart-letters",
     title: "అధికారిక లేఖల జనరేటర్ (Smart Official Letters Generator) | E-Vedhika",
     desc: "గ్రామ పంచాయతీ & MPDO అధికారిక లేఖలు, ప్రొసీడింగ్స్, 3 రకాల ఉత్తమ డ్రాఫ్ట్‌లు, డైనమిక్ సంతకాలు మరియు A4/Legal/A5 సైజ్ ప్రింటింగ్ సాధనం.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Official Letters &amp; Proceedings Generator</h2><p>గ్రామ పంచాయతీ మరియు మండల పరిషత్ కార్యాలయ అధికారిక లేఖల తయారీ. విషయం నమోదు చేయగానే 3 రకాల నమూనాలు, కార్యదర్శి/సర్పంచ్/MPDO సంతకాల ఎంపిక మరియు రెడీ-టు-ప్రింట్ A4 డాక్యుమెంట్.</p></section>`
   },
   {
     path: "workspace/payment-voucher",
     title: "గ్రామ పంచాయతీ చెల్లింపు వోచర్ (GP Payment Voucher Generator) | E-Vedhika",
     desc: "గ్రామ పంచాయతీ ఆడిట్ మరియు క్యాష్‌బుక్ రికార్డుల కోసం రెవెన్యూ స్టాంప్, హెడ్ ఆఫ్ అకౌంట్, సర్పంచ్ మరియు కార్యదర్శి సంతకాలతో కూడిన అధికారిక చెల్లింపు వోచర్.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>GP Official Payment Voucher Generator</h2><p>గ్రామ పంచాయతీ ఆడిట్ కొరకు రెవెన్యూ స్టాంప్ బాక్స్ మరియు అధికారిక సంతకాలతో కూడిన గ్రామ పంచాయతీ పేమెంట్ వోచర్.</p></section>`
   },
   {
     path: "workspace/gp-certificates",
     title: "ధ్రువీకరణ పత్రాలు & NOC (GP Certificates & NOC Generator) | E-Vedhika",
     desc: "నివాస ధ్రువీకరణ, నల్లా కనెక్షన్ NOC, కరెంట్ మీటర్ NOC మరియు ఆస్తి యాజమాన్య ధ్రువీకరణ అధికారిక పత్రాల నమూనాలు.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Gram Panchayat Certificates &amp; NOC Generator</h2><p>గ్రామ పంచాయతీ అధికారిక ముద్ర మరియు కార్యదర్శి సంతకంతో జారీ చేయు నివాస, నల్లా, కరెంట్ NOC పత్రాలు.</p></section>`
   },
   {
     path: "workspace/public-notice-board",
     title: "పబ్లిక్ నోటీస్ బోర్డు (Public Notice Board Poster) | E-Vedhika",
     desc: "పన్నుల గడువు, తాగునీటి సరఫరా నిలిపివేత, డ్రై డే ప్రకటనల కోసం పెద్ద అక్షరాలతో కూడిన గ్రామ పంచాయతీ నోటీస్ బోర్డు పోస్టర్లు.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Gram Panchayat Public Notice Board &amp; Posters</h2><p>గ్రామ పంచాయతీ నోటీస్ బోర్డుపై అంటించడానికి మరియు వాట్సాప్ గ్రూపులలో షేర్ చేయడానికి అధికారిక పోస్టర్లు.</p></section>`
   },
   {
     path: "workspace/smart-admin-desk",
     title: "స్మార్ట్ అడ్మిన్ డెస్క్ (Smart Admin Desk) | E-Vedhika",
     desc: "పంచాయతీ కార్యదర్శులు మరియు ఆపరేటర్ల కొరకు రోజువారీ ఆఫీస్ రిమైండర్లు, టాస్క్ ట్రాకర్ మరియు అడ్మిన్ కంట్రోల్ డెస్క్.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Smart Admin Desk &amp; Daily Office Workflow</h2><p>పంచాయతీ పాలనా విధుల పర్యవేక్షణ మరియు కార్యాలయ నిర్వహణ సాధనం.</p></section>`
   },
   {
     path: "workspace/dcb-reports",
     title: "DCB పన్నుల నివేదికల విశ్లేషణ (DCB Tax Reports Analyzer) | E-Vedhika",
     desc: "గ్రామ పంచాయతీ డిమాండ్, వసూలు మరియు బకాయి (DCB) పన్నుల నివేదికల ఆటోమేటిక్ విశ్లేషణ సాధనం.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>DCB Tax Reports Analyzer</h2><p>గ్రామ పంచాయతీ పన్నుల వసూళ్ల సమగ్ర విశ్లేషణ.</p></section>`
   },
   {
     path: "workspace/unsupported-excel",
     title: "ఎక్సెల్ వ్యూయర్ (Unsupported / HTML Excel Viewer) | E-Vedhika",
     desc: "ఈ-పంచాయతీ పోర్టల్ నుండి వచ్చే HTML ఫార్మాట్ ఎక్సెల్ ఫైల్స్‌ను సులభంగా ఓపెన్ చేసి చూసే సాధనం.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>HTML Excel Viewer</h2><p>పాత మరియు అన్‌సపోర్టెడ్ ఎక్సెల్ ఫైల్స్ వ్యూయర్.</p></section>`
   },
   {
     path: "workspace/excel-studio",
     title: "28-ఇన్-1 ఎక్సెల్ ఫైల్ మేనేజర్ (28-in-1 Excel Studio) | E-Vedhika",
     desc: "ఎక్సెల్ ఫైల్స్ పోలిక, విలీనం, ఫార్మాటింగ్ మరియు డేటా అనలిటిక్స్ కొరకు 28-ఇన్-1 అధునాతన స్టూడియో.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>28-in-1 Excel Studio</h2><p>అధునాతన ఎక్సెల్ మేనేజ్‌మెంట్ మరియు కంపేర్ టూల్స్.</p></section>`
   },
   {
@@ -311,13 +328,16 @@ const standardRoutes = [
     path: "workspace/gallery",
     title: "మీడియా & గ్యాలరీ (Official Media & Event Gallery) | E-Vedhika",
     desc: "పంచాయతీ సమావేశాలు, గ్రామ సభలు మరియు అధికారిక కార్యక్రమాల ఫోటో గ్యాలరీ మరియు మీడియా సెంటర్.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Official Media &amp; Event Gallery</h2><p>గ్రామ పంచాయతీ అధికారిక కార్యక్రమాలు మరియు ఫోటో ఆర్కైవ్స్.</p></section>`
   },
   {
     path: "online_portal",
-    title: "Online portal at our line (త్వరలో ప్రారంభం) | E-Vedhika",
-    desc: "Online portal at our line - ఈ సేవ ప్రస్తుతం అభివృద్ధి మరియు నిర్మాణ దశలో ఉంది. గ్రామ పంచాయతీ & మండల స్థాయి సేవలను సులభతరం చేసే సరికొత్త పోర్టల్ త్వరలోనే అందుబాటులోకి రానుంది.",
-    bodyHtml: `<section><h2>Online Portal at Our Line (Under Construction)</h2><p>గ్రామ పంచాయతీ మరియు మండల స్థాయి ఆన్‌లైన్ సేవలను వేగంగా పూర్తి చేసుకునేలా అతి త్వరలోనే ఈ సరికొత్త పోర్టల్ అందుబాటులోకి రానుంది.</p></section>`
+    title: "Online Reporting Module | E-Vedhika",
+    desc: "Internal admin-only online reporting workspace module on E-Vedhika.",
+    excludeFromSitemap: true,
+    noindex: true,
+    bodyHtml: `<section><h2>Internal Reporting Module</h2><p>Restricted module for authorized portal administrators.</p></section>`
   },
   {
     path: "gos_formats",
@@ -343,6 +363,8 @@ const standardRoutes = [
     path: "suggestions",
     title: "సమస్యలు & సూచనలు (Public Suggestions & Technical Feedback) | E-Vedhika",
     desc: "ఈ-పంచాయతీ, UBD, DSR సేవలలో మీరు ఎదుర్కొంటున్న సాంకేతిక సమస్యలను నివేదించడానికి మరియు పోర్టల్ అభివృద్ధికి మీ విలువైన సూచనలను తెలియజేయడానికి వేదిక.",
+    excludeFromSitemap: true,
+    noindex: true,
     bodyHtml: `<section><h2>Technical Grievance Redressal &amp; Public Suggestions</h2><p>క్షేత్రస్థాయి సిబ్బంది ఎదుర్కొంటున్న సాంకేతిక సమస్యలకు పరిష్కారాలు అందించడానికి మరియు కొత్త టూల్స్ రూపొందించడానికి మీ అభిప్రాయాలను ఇక్కడ నమోదు చేయండి.</p></section>`
   },
   {
@@ -350,6 +372,7 @@ const standardRoutes = [
     title: "సాంకేతిక సమస్యల నివేదిక (Technical Issues Support) | E-Vedhika",
     desc: "ఈ-పంచాయతీ, UBD DSC/DSK, మరియు ఆన్‌లైన్ పోర్టల్ సమస్యల నమోదు మరియు పరిష్కార ట్రాకింగ్.",
     excludeFromSitemap: true,
+    noindex: true,
     bodyHtml: `<section><h2>Report Technical Issues &amp; Track Resolutions</h2><p>UBD సైనింగ్ లోపాలు, బ్రౌజర్ కాన్ఫిగరేషన్ లేదా ఎక్సెల్ టూల్స్ సమస్యలను మా సాంకేతిక బృందానికి తెలియజేయండి.</p></section>`
   },
   {
@@ -357,6 +380,7 @@ const standardRoutes = [
     title: "సూచనలు & సలహాలు (Portal Improvement Suggestions) | E-Vedhika",
     desc: "ఈ-వేదిక పోర్టల్‌లో కొత్త ఫీచర్లు మరియు మార్పుల కోసం మీ సలహాలను అందించండి.",
     excludeFromSitemap: true,
+    noindex: true,
     bodyHtml: `<section><h2>Share Your Ideas for New Panchayat Automation Tools</h2><p>గ్రామ పంచాయతీ సిబ్బంది పని భారాన్ని తగ్గించేందుకు ఎలాంటి కొత్త ఆన్‌లైన్ టూల్స్ కావాలో మాకు సూచించండి.</p></section>`
   },
   {
@@ -434,12 +458,14 @@ const standardRoutes = [
     path: "changelog",
     title: "సిస్టమ్ అప్‌డేట్స్ & రిలీజ్ నోట్స్ (System Updates) | E-Vedhika",
     desc: "ఈ-వేదిక పోర్టల్‌లో కొత్తగా వచ్చిన ఫీచర్లు, వెర్షన్ అప్‌డేట్లు మరియు తాజా సాంకేతిక మార్పుల వివరాలు.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>E-Vedhika Platform Release Notes &amp; Version History</h2><p>పోర్టల్‌లో చేర్చబడిన కొత్త ఆన్‌లైన్ టూల్స్, UBD యుటిలిటీ అప్‌డేట్లు మరియు పనితీరు మెరుగుదలల పూర్తి చరిత్ర.</p></section>`
   },
   {
     path: "farmer_registry",
     title: "రైతు రిజిస్ట్రీ వెరిఫికేషన్ (Farmer Registry Live Verification) | E-Vedhika",
     desc: "రైతుల వ్యవసాయ భూముల డేటా (Survey Numbers & Extent), ఆధార్ సీడింగ్ మరియు Farmer Registry ఎన్‌రోల్‌మెంట్ వివరాలను సరిచూసుకోవడానికి ప్రత్యేక పోర్టల్.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Farmer Registry Land Aggregation &amp; Verification Tool</h2><p>గ్రామ స్థాయిలో రైతుల సర్వే నంబర్ల ఆటోమేటిక్ విలీనం, ఎన్‌రోల్‌మెంట్ స్టేటస్ తనిఖీ మరియు పెండింగ్ జాబితాల ఎక్సెల్ ఎక్స్‌పోర్ట్ సాధనం.</p></section>`
   },
   {
@@ -472,12 +498,14 @@ const standardRoutes = [
     path: "gpdp_setup",
     title: "GPDP సెటప్ గైడ్ & ప్రణాళిక (GPDP Setup Guide) | E-Vedhika",
     desc: "గ్రామ పంచాయతీ అభివృద్ధి ప్రణాళిక (GPDP) తయారీ మార్గదర్శకాలు, బడ్జెట్ కేటాయింపు మరియు ఫ్రంట్‌షీట్ జనరేటర్.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Gram Panchayat Development Plan (GPDP) Setup &amp; Guidelines</h2><p>GPDP ప్రణాళిక తయారీ, గ్రామ సభ ఆమోదం మరియు eGramSwaraj పోర్టల్ ఎంట్రీకి అవసరమైన సమగ్ర మార్గదర్శకాలు.</p></section>`
   },
   {
     path: "ubd_tracker",
     title: "UBD Tracker (యూబీడీ లైవ్ రిజిస్టర్స్ & ట్రాకర్) | E-Vedhika",
     desc: "Live Telangana & AP UBD MIS Portal Birth and Death register tracker, DSC/DSK digital signature status, and 24/7 NIC gateway connectivity.",
+    excludeFromSitemap: true,
     imageUrl: DEFAULT_BANNER,
     bodyHtml: `<section><h2>UBD Portal Status Tracker &amp; DSC/DSK Desktop Automation</h2><p>తెలంగాణ &amp; ఏపీ UBD పోర్టల్‌లో జనన, మరణ ధృవీకరణ పత్రాల డిజిటల్ సంతకం కోసం అవసరమైన 17-Step సిస్టమ్ కాన్ఫిగరేషన్ మరియు టోకెన్ డ్రైవర్ల పర్యవేక్షణ.</p></section>`
   },
@@ -491,6 +519,7 @@ const standardRoutes = [
     path: "software_hub",
     title: "సాఫ్ట్‌వేర్ హబ్ (Panchayat Office Software & DSC Drivers Hub) | E-Vedhika",
     desc: "పంచాయతీ కార్యాలయాలకు అవసరమైన అన్ని సాఫ్ట్‌వేర్‌లు — ePass2003, mToken, WatchData ProxKey DSC డ్రైవర్లు, Java JRE 8, NIC DSign మరియు యుటిలిటీస్.",
+    excludeFromSitemap: true,
     bodyHtml: `<section><h2>Verified Panchayat Office Software &amp; Crypto Token Drivers Hub</h2><p>గ్రామ పంచాయతీ కంప్యూటర్లకు అవసరమైన డిజిటల్ సంతకం (Class 3 DSC) డ్రైవర్లు, జావా రన్‌టైమ్ మరియు DSK సైనింగ్ యుటిలిటీల సురక్షిత డౌన్‌లోడ్ కేంద్రం.</p></section>`
   },
   {
@@ -655,6 +684,7 @@ async function handlePostGeneration() {
 
         const slug = (f.slug?.stringValue || "").trim() || generatePostSlug(rawTitle, docId);
         const postNumber = f.postNumber?.integerValue || f.postNumber?.stringValue;
+        const status = (f.status?.stringValue || "published").toLowerCase().trim();
 
         return {
           id: docId,
@@ -664,7 +694,8 @@ async function handlePostGeneration() {
           fullText: cleaned || description,
           imageUrl,
           postNumber: postNumber ? String(postNumber) : undefined,
-          category: f.category?.stringValue || "తాజా వార్తలు"
+          category: f.category?.stringValue || "తాజా వార్తలు",
+          status
         };
       });
 
@@ -710,12 +741,20 @@ async function handlePostGeneration() {
     const docId = post.id || slug;
     const postTitle = `${post.title} | E-Vedhika`;
     const postDesc = post.content || "ఈ-వేదిక (E-Vedhika) - All Problems One Solution. తెలంగాణ పంచాయతీ పరిపాలనా పోర్టల్.";
-    const articleBody = escapeHtml(post.fullText || post.content || postDesc);
+    const rawBodyText = post.fullText || post.content || postDesc;
+    const articleBody = escapeHtml(rawBodyText);
     const categoryLabel = escapeHtml(post.category || "తాజా వార్తలు & గైడ్స్");
     const imageUrl = post.imageUrl || DEFAULT_BANNER;
     const canonicalUrl = `${BASE_URL}/home/post/${slug}`;
+    const postStatus = (post.status || "published").toLowerCase();
+    // Only index rich, approved/published editorial articles (>= 600 chars); keep short citizen Q&As / support tickets out of sitemap & noindex
+    const isRichEditorialArticle =
+      ["published", "approved", "active"].includes(postStatus) &&
+      rawBodyText.trim().length >= 600;
 
-    allPostUrls.push(canonicalUrl);
+    if (isRichEditorialArticle) {
+      allPostUrls.push(canonicalUrl);
+    }
 
     const postHtml = injectOgTags(indexContent, {
       title: postTitle,
@@ -723,6 +762,7 @@ async function handlePostGeneration() {
       imageUrl,
       canonicalUrl,
       type: "article",
+      noindex: !isRichEditorialArticle,
       bodyHtml: `<section><p><strong>విభాగం (Category):</strong> ${categoryLabel}</p><div style="font-size:15px;line-height:1.8;color:#1e293b;">${articleBody}</div></section>`
     });
 
@@ -784,7 +824,7 @@ function generateSitemap(allPostUrls) {
   // Standard canonical routes (excluding admin/disallowed/alias duplicates)
   standardRoutes.forEach((route) => {
     if (route.excludeFromSitemap || route.isAlias) return;
-    const isPolicyOrCore = ["about", "contact", "privacy", "terms", "disclaimer", "cookie-policy", "editorial-policy", "sitemap", "workspace", "workspace/dsr", "workspace/portal-gateway", "online_portal", "ubd-settings-dsk-issues", "gos_formats", "farmer_registry", "software_hub"].includes(route.path);
+    const isPolicyOrCore = ["about", "contact", "privacy", "terms", "disclaimer", "cookie-policy", "editorial-policy", "sitemap", "workspace", "workspace/dsr", "workspace/portal-gateway", "ubd-settings-dsk-issues", "gos_formats", "farmer_registry", "software_hub", "useful_links", "ubd_tracker"].includes(route.path);
     addSitemapUrl(`${BASE_URL}/${route.path}`, "weekly", isPolicyOrCore ? "0.9" : "0.8");
   });
 
@@ -798,7 +838,7 @@ function generateSitemap(allPostUrls) {
   fs.writeFileSync(path.join(distDir, "sitemap.xml"), xml, "utf-8");
   console.log(`[generate-static-routes] Generated dist/sitemap.xml with ${seenUrls.size} unique canonical URLs.`);
 
-  const robots = `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /my_activity\nDisallow: /priority_services/my_activity\nDisallow: /chat\nDisallow: /logs\nDisallow: /union\nDisallow: /workspace/ticket-tracker\nDisallow: /workspace/messages\nDisallow: /vault\n\nUser-agent: Mediapartners-Google\nAllow: /\nDisallow: /admin/\nDisallow: /my_activity\nDisallow: /chat\nDisallow: /logs\n\nSitemap: ${BASE_URL}/sitemap.xml\n`;
+  const robots = `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /online_portal\nDisallow: /my_activity\nDisallow: /priority_services/my_activity\nDisallow: /chat\nDisallow: /logs\nDisallow: /union\nDisallow: /feedback\nDisallow: /suggestions\nDisallow: /workspace/ticket-tracker\nDisallow: /workspace/messages\nDisallow: /vault\nDisallow: /evdka\nDisallow: /evedhika\n\nUser-agent: Mediapartners-Google\nAllow: /\nDisallow: /admin/\nDisallow: /api/\nDisallow: /online_portal\nDisallow: /my_activity\nDisallow: /priority_services/my_activity\nDisallow: /chat\nDisallow: /logs\nDisallow: /union\nDisallow: /feedback\nDisallow: /suggestions\nDisallow: /workspace/ticket-tracker\nDisallow: /workspace/messages\nDisallow: /vault\nDisallow: /evdka\nDisallow: /evedhika\n\nSitemap: ${BASE_URL}/sitemap.xml\n`;
   fs.writeFileSync(path.join(distDir, "robots.txt"), robots, "utf-8");
   console.log("[generate-static-routes] Generated dist/robots.txt.");
 

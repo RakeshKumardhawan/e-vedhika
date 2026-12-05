@@ -206,7 +206,7 @@ import { AdminOnlineReportingPanel } from "./components/EpanchayatAdminLinks";
 import { RecentUpdatesTicker } from "./components/RecentUpdatesTicker";
 import { FeedbackSuggestionsSimple } from "./components/FeedbackSuggestionsSimple";
 import { SupportChatSimple } from "./components/SupportChatSimple";
-import { AdSenseKnowledgeGuides } from "./components/AdSenseKnowledgeGuides";
+import { AdSenseKnowledgeGuides, HomeEditorialStrip } from "./components/AdSenseKnowledgeGuides";
 import { SoftwareHub } from "./components/SoftwareHub";
 import { AdminSoftwareHub } from "./components/admin/AdminSoftwareHub";
 import { parseTabFromUrl, useDeepLink } from "./hooks/useDeepLink";
@@ -4209,13 +4209,19 @@ e-Vedhika Support System`;
       if (post) {
         const title = post.title || "E-Vedhika పోస్ట్";
         const rawContent = post.content || "";
-        const description = String(rawContent)
+        const plainBody = String(rawContent)
           .replace(/<[^>]*>?/gm, "")
           .replace(/[#*`]/g, "")
-          .trim()
-          .substring(0, 160) || "ఈ-వేదిక పోర్టల్ ద్వారా పంచాయతీ ముఖ్యాంశాలు మరియు డిజిటల్ సేవలను పొందండి.";
+          .trim();
+        const description =
+          plainBody.substring(0, 160) ||
+          "ఈ-వేదిక పోర్టల్ ద్వారా పంచాయతీ ముఖ్యాంశాలు మరియు డిజిటల్ సేవలను పొందండి.";
         const postUrl = getShortenedPostUrl(post);
         const imageUrl = post.mediaUrl || "https://www.e-vedhika.in/banner.jpg";
+        const pStatus = (post.status || "published").toLowerCase();
+        const isThinOrNonEditorial =
+          !["published", "approved", "active"].includes(pStatus) ||
+          plainBody.length < 600;
 
         updateDOMMetaTags({
           seoTitle: `${title} | E-Vedhika`,
@@ -4225,23 +4231,126 @@ e-Vedhika Support System`;
           ogImage: imageUrl,
           canonicalUrl: postUrl,
           ogType: "article",
-          twitterCard: "summary_large_image"
+          twitterCard: "summary_large_image",
+          metaRobots: isThinOrNonEditorial ? "noindex, nofollow" : "index, follow",
         });
       }
     } else {
       const customLandingMeta = landingPageData?.metaDescription?.trim();
       const baseSeo = siteConfig?.seo || siteConfig?.seoSettings;
-      if (customLandingMeta) {
+      const tabSeoMap: Record<string, { title: string; desc: string; path: string; noindex?: boolean }> = {
+        ubd_tracker: {
+          title: "UBD Live Registers & Birth/Death Tracker | E-Vedhika",
+          desc: "Live Telangana & AP UBD MIS Birth and Death Register tracker, NIC status monitoring, and DSC/DSK digital signature setup guides.",
+          path: "ubd_tracker",
+        },
+        software_hub: {
+          title: "Panchayat Office Software & DSC Token Drivers Hub | E-Vedhika",
+          desc: "Verified drivers and setup utilities for Telangana & AP Gram Panchayats including WatchData ProxKey, ePass2003, mToken, Java 32-bit JRE, and NIC DSign.",
+          path: "software_hub",
+        },
+        gos_formats: {
+          title: "Panchayat Raj GOs, Circulars & Official Formats | E-Vedhika",
+          desc: "Download Telangana & AP Panchayat Raj Government Orders (GOs), citizen application templates, house tax notices, and official forms.",
+          path: "gos_formats",
+        },
+        useful_links: {
+          title: "Useful Citizen & e-Panchayat Portals Directory | E-Vedhika",
+          desc: "Curated directory of official Telangana & Andhra Pradesh governance portals along with complete technical guides for UBD, DSR, GPDP, and House Tax DCB.",
+          path: "useful_links",
+        },
+        pdf_compress: {
+          title: "Online PDF Size Reducer for Government Portals | E-Vedhika",
+          desc: "100% browser-based private PDF compressor designed for UBD, eGramSwaraj, MeeSeva, and Panchayat document upload limits.",
+          path: "pdf_compress",
+        },
+        excel_print: {
+          title: "Excel to A4 Print & Clean PDF Formatter | E-Vedhika",
+          desc: "Format wide e-Panchayat, DSR, and DCB Excel spreadsheets onto crisp A4 landscape or portrait pages without column clipping.",
+          path: "excel_print",
+        },
+        farmer_registry: {
+          title: "Farmer Registry Land Verification & Export Utility | E-Vedhika",
+          desc: "Merge survey records, verify PPB/Bucket IDs, and validate farmer registry datasets securely in the browser.",
+          path: "farmer_registry",
+        },
+        emergency: {
+          title: "Telangana & AP Emergency Helpline Directory | E-Vedhika",
+          desc: "Verified emergency helpline numbers, disaster management contacts, and essential citizen support services for Gram Panchayats.",
+          path: "emergency",
+        },
+        online_portal: {
+          title: "Internal Reporting Console | E-Vedhika",
+          desc: "Restricted internal administrative reporting module.",
+          path: "online_portal",
+          noindex: true,
+        },
+        admin: {
+          title: "Admin Console | E-Vedhika",
+          desc: "Restricted portal administration console.",
+          path: "admin",
+          noindex: true,
+        },
+        suggestions: {
+          title: "Public Suggestions & Issue Tracker | E-Vedhika",
+          desc: "Submit feature requests and technical suggestions for E-Vedhika.",
+          path: "suggestions",
+          noindex: true,
+        },
+        feedback: {
+          title: "Portal Feedback | E-Vedhika",
+          desc: "Share user feedback for E-Vedhika.",
+          path: "feedback",
+          noindex: true,
+        },
+        chat: {
+          title: "Operator Support Chat | E-Vedhika",
+          desc: "Community support workspace.",
+          path: "chat",
+          noindex: true,
+        },
+        my_activity: {
+          title: "My Activity Dashboard | E-Vedhika",
+          desc: "Personal account activity and saved logs.",
+          path: "my_activity",
+          noindex: true,
+        },
+        union: {
+          title: "Union Polls & Corner | E-Vedhika",
+          desc: "Employee union updates and community polls.",
+          path: "union",
+          noindex: true,
+        },
+      };
+
+      const tabMeta = tabSeoMap[currentTab];
+      if (tabMeta) {
+        updateDOMMetaTags({
+          ...(baseSeo || {}),
+          seoTitle: tabMeta.title,
+          seoDescription: tabMeta.desc,
+          ogTitle: tabMeta.title,
+          ogDescription: tabMeta.desc,
+          canonicalUrl: `https://www.e-vedhika.in/${tabMeta.path}`,
+          metaRobots: tabMeta.noindex ? "noindex, nofollow" : "index, follow",
+        });
+      } else if (customLandingMeta) {
         updateDOMMetaTags({
           ...baseSeo,
           seoDescription: customLandingMeta,
           ogDescription: customLandingMeta,
+          canonicalUrl: "https://www.e-vedhika.in/",
+          metaRobots: "index, follow",
         });
       } else {
-        updateDOMMetaTags(baseSeo);
+        updateDOMMetaTags({
+          ...(baseSeo || {}),
+          canonicalUrl: "https://www.e-vedhika.in/",
+          metaRobots: "index, follow",
+        });
       }
     }
-  }, [postIdFromUrl, posts, user, siteConfig, landingPageData?.metaDescription]);
+  }, [postIdFromUrl, posts, user, siteConfig, landingPageData?.metaDescription, currentTab]);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -8807,6 +8916,14 @@ E-Vedhika Support System`;
                               Home page layout is empty.
                             </div>
                           )}
+
+                        {/* Clean Editorial Resource Hub & Guides Strip */}
+                        <HomeEditorialStrip
+                          onNavigateTab={(t) => {
+                            setCurrentTab(t);
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                        />
 
                         {/* Unified Banner & Footer Section */}
                         <div className="mt-8 -mx-1 sm:-mx-3 lg:-mx-4 bg-gradient-to-br from-[#0a1e38] via-[#0d2a4d] to-[#08172b] backdrop-blur-xl border-t border-amber-400/25 shadow-2xl overflow-hidden rounded-t-[24px]">
@@ -29778,7 +29895,15 @@ function PostDetail({
   const postUrl = getShortenedPostUrl(post);
   const shareText = generatePostShareText(post, postUrl);
   const availablePosts = (allPosts && allPosts.length > 0 ? allPosts : fetchedRecent);
-  const recentPostsList = availablePosts.filter((p) => p.id !== post.id).slice(0, 6);
+  const recentPostsList = availablePosts
+    .filter((p) => {
+      if (p.id === post.id) return false;
+      const st = (p.status || "").toLowerCase();
+      const isPub = p.isAdminPost || ["approved", "active", "published"].includes(st);
+      const bodyLen = String(p.content || "").replace(/<[^>]*>/g, "").trim().length;
+      return isPub && bodyLen >= 250;
+    })
+    .slice(0, 8);
 
   const mainCategory = post.categories?.[0] || post.category || "తాజా వార్తలు";
 
@@ -30839,6 +30964,25 @@ function PostDetail({
             <span className="hidden sm:inline">WhatsApp Poster</span>
           </button>
         </div>
+      </div>
+
+      {/* Editorial Verification & Independent Portal Attribution */}
+      <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200/90 text-xs text-slate-600 space-y-2 text-left">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-black text-slate-900 text-xs sm:text-[13px] flex items-center gap-1.5">
+            <ShieldCheck size={15} className="text-emerald-600 shrink-0" />
+            Verified by E-Vedhika Editorial &amp; e-Governance Desk
+          </span>
+          <span className="text-[11px] font-bold text-slate-500">
+            Independent Educational &amp; Technical Resource
+          </span>
+        </div>
+        <p className="leading-relaxed">
+          This article is prepared for informational guidance of Telangana &amp; Andhra Pradesh Panchayat Secretaries, Computer Operators, and Citizens. For official orders or statutory filings, always cross-verify with the respective government department portal.{" "}
+          <Link to="/editorial-policy" className="text-indigo-600 font-bold hover:underline">Editorial Policy</Link> •{" "}
+          <Link to="/disclaimer" className="text-indigo-600 font-bold hover:underline">Disclaimer</Link> •{" "}
+          <Link to="/privacy" className="text-indigo-600 font-bold hover:underline">Privacy Policy</Link>
+        </p>
       </div>
 
       {/* Post Comments */}

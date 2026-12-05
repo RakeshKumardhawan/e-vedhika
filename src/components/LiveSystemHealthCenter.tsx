@@ -123,10 +123,10 @@ export function LiveSystemHealthCenter() {
 
       const totalPing = Math.round(performance.now() - startTime);
 
-      // Memory estimation
+      // Real JS heap memory if browser exposes performance.memory (0 if restricted by browser privacy)
       const memUsed = (performance as any).memory 
         ? Math.round((performance as any).memory.usedJSHeapSize / (1024 * 1024))
-        : 140 + Math.floor(Math.random() * 30);
+        : 0;
 
       setMetrics({
         dbStatus: simulationMode === 'db_down' ? 'Down' : newDbStatus,

@@ -507,15 +507,15 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
 // =========================================================================
 export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => void }) {
   const DEFAULT_PORTALS = [
-    { id: 'dharani', short: 'DHARANI', name: 'ధరణి రెవెన్యూ పోర్టల్', url: 'https://dharani.telangana.gov.in', status: 'ONLINE', ping: '124ms' },
-    { id: 'epanchayat', short: 'UBD/E-GP', name: 'ఈ-పంచాయత్ UBD పోర్టల్', url: 'https://epanchayat.telangana.gov.in', status: 'ONLINE', ping: '185ms' },
-    { id: 'cfms', short: 'CFMS / IFMIS', name: 'ట్రెజరీ & బిల్స్ పోర్టల్', url: 'https://ifmis.telangana.gov.in', status: 'ONLINE', ping: '92ms' },
-    { id: 'tg_pr', short: 'TG-PRRD', name: 'పంచాయతీరాజ్ కమీషనరేట్', url: 'https://epanchayat.telangana.gov.in/tgpr', status: 'ONLINE', ping: '156ms' },
-    { id: 'dsr', short: 'DSR PORTAL', name: 'రోజువారీ నివేదికల పోర్టల్', url: 'https://epanchayat.telangana.gov.in/dsr', status: 'ONLINE', ping: '210ms' },
-    { id: 'evedhika', short: 'E-VEDHIKA', name: 'ఈ-వేదిక అధికారిక పోర్టల్', url: 'https://www.e-vedhika.in', status: 'ONLINE', ping: '45ms' }
+    { id: 'dharani', short: 'DHARANI', name: 'ధరణి రెవెన్యూ పోర్టల్', url: 'https://dharani.telangana.gov.in', status: 'CHECKING', ping: '...' },
+    { id: 'epanchayat', short: 'TG-PRRD', name: 'ఈ-పంచాయత్ & PRRD పోర్టల్', url: 'https://epanchayat.telangana.gov.in', status: 'CHECKING', ping: '...' },
+    { id: 'ubd', short: 'UBD MIS', name: 'UBD జనన/మరణ పోర్టల్', url: 'https://ubd.telangana.gov.in', status: 'CHECKING', ping: '...' },
+    { id: 'cfms', short: 'IFMIS', name: 'ట్రెజరీ & బిల్స్ పోర్టల్', url: 'https://ifmis.telangana.gov.in', status: 'CHECKING', ping: '...' },
+    { id: 'egramswaraj', short: 'eGramSwaraj', name: 'ఈ-గ్రామస్వరాజ్ పోర్టల్', url: 'https://egramswaraj.gov.in', status: 'CHECKING', ping: '...' },
+    { id: 'evedhika', short: 'E-VEDHIKA', name: 'ఈ-వేదిక అధికారిక పోర్టల్', url: 'https://www.e-vedhika.in', status: 'CHECKING', ping: '...' }
   ];
 
-  const [portals, setPortals] = useState<Array<{ id: string; short: string; name: string; url: string; status: string; ping: string }>>(() => {
+  const [portals, setPortals] = useState<Array<{ id: string; short: string; name: string; url: string; status: string; ping: string; error?: string }>>(() => {
     try {
       const saved = localStorage.getItem("evedhika_prod_portals");
       return saved ? JSON.parse(saved) : DEFAULT_PORTALS;
@@ -527,6 +527,48 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
   const [newShort, setNewShort] = useState("");
   const [newName, setNewName] = useState("");
   const [newUrl, setNewUrl] = useState("");
+  const [isChecking, setIsChecking] = useState(false);
+
+  const runLivePortalChecks = async (targetList: typeof portals, showToast = false) => {
+    if (!targetList || targetList.length === 0) return;
+    setIsChecking(true);
+    try {
+      const res = await fetch("/api/portals/check-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          portals: targetList.map((p) => ({ id: p.id, name: p.name, url: p.url }))
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.results)) {
+          const updated = targetList.map((p) => {
+            const match = data.results.find((r: any) => r.id === p.id || r.url === p.url);
+            if (!match) return p;
+            const st = match.status === "offline" ? "OFFLINE" : match.status === "slow" ? "SLOW" : "ONLINE";
+            return {
+              ...p,
+              status: st,
+              ping: `${match.latencyMs || 0}ms`,
+              error: match.shortReason || match.error || ""
+            };
+          });
+          setPortals(updated);
+          localStorage.setItem("evedhika_prod_portals", JSON.stringify(updated));
+          if (showToast && addToast) addToast("⚡ అన్ని పోర్టల్స్ రియల్ లైవ్ తనిఖీ పూర్తయింది!");
+        }
+      }
+    } catch (e) {
+      if (showToast && addToast) addToast("లైవ్ సర్వర్ తనిఖీలో లోపం జరిగింది.");
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  useEffect(() => {
+    runLivePortalChecks(portals, false);
+  }, []);
 
   const handleAddPortal = () => {
     if (!newShort.trim() || !newName.trim() || !newUrl.trim()) return;
@@ -535,8 +577,8 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
       short: newShort.trim().toUpperCase(),
       name: newName.trim(),
       url: newUrl.startsWith("http") ? newUrl.trim() : "https://" + newUrl.trim(),
-      status: "ONLINE",
-      ping: `${Math.floor(Math.random() * 80 + 35)}ms`
+      status: "CHECKING",
+      ping: "..."
     };
     const updated = [item, ...portals];
     setPortals(updated);
@@ -544,7 +586,8 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
     setNewShort("");
     setNewName("");
     setNewUrl("");
-    if (addToast) addToast("✅ కొత్త పోర్టల్ విజయవంతంగా యాడ్ అయ్యింది!");
+    if (addToast) addToast("✅ కొత్త పోర్టల్ యాడ్ అయ్యింది — లైవ్ చెక్ జరుగుతోంది...");
+    runLivePortalChecks(updated, false);
   };
 
   const handleDeletePortal = (idx: number) => {
@@ -554,12 +597,7 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
   };
 
   const handlePingAll = () => {
-    const updated = portals.map(p => ({
-      ...p,
-      ping: `${Math.floor(Math.random() * 120 + 30)}ms`
-    }));
-    setPortals(updated);
-    if (addToast) addToast("⚡ అన్ని పోర్టల్స్ రెస్పాన్స్ తనిఖీ పూర్తయింది!");
+    runLivePortalChecks(portals, true);
   };
 
   return (
@@ -576,16 +614,18 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
         <div className="flex items-center gap-2">
           <button
             onClick={handlePingAll}
-            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow"
+            disabled={isChecking}
+            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-bold transition flex items-center gap-1.5 shadow cursor-pointer"
           >
-            <RefreshCw size={14} /> <span>అన్ని పోర్టల్స్ రీ-చెక్ చేయి</span>
+            <RefreshCw size={14} className={isChecking ? "animate-spin" : ""} /> <span>{isChecking ? "తనిఖీ చేస్తోంది..." : "అన్ని పోర్టల్స్ రీ-చెక్ చేయి"}</span>
           </button>
           <button
             onClick={() => {
               setPortals(DEFAULT_PORTALS);
               localStorage.setItem("evedhika_prod_portals", JSON.stringify(DEFAULT_PORTALS));
+              runLivePortalChecks(DEFAULT_PORTALS, true);
             }}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition border border-slate-700"
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition border border-slate-700 cursor-pointer"
           >
             రీసెట్
           </button>
@@ -643,8 +683,8 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
                 {p.short}
               </span>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-emerald-400 font-mono">{p.ping}</span>
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className={`text-[10px] font-mono ${p.status === "OFFLINE" ? "text-rose-400" : p.status === "SLOW" ? "text-amber-400" : p.status === "CHECKING" ? "text-sky-400" : "text-emerald-400"}`}>{p.ping}</span>
+                <span className={`w-2 h-2 rounded-full animate-pulse ${p.status === "OFFLINE" ? "bg-rose-400" : p.status === "SLOW" ? "bg-amber-400" : p.status === "CHECKING" ? "bg-sky-400" : "bg-emerald-400"}`}></span>
                 <button
                   onClick={() => handleDeletePortal(idx)}
                   title="తొలగించు"
@@ -661,7 +701,15 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
               </a>
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-slate-800/80 text-[11px]">
-              <span className="text-emerald-400 font-semibold">● లైవ్ యాక్టివ్</span>
+              {p.status === "OFFLINE" ? (
+                <span className="text-rose-400 font-semibold">● డౌన్ {p.error ? `(${p.error})` : ""}</span>
+              ) : p.status === "SLOW" ? (
+                <span className="text-amber-400 font-semibold">● నెమ్మదిగా ఉంది</span>
+              ) : p.status === "CHECKING" ? (
+                <span className="text-sky-400 font-semibold">● చెక్ అవుతోంది...</span>
+              ) : (
+                <span className="text-emerald-400 font-semibold">● లైవ్ యాక్టివ్</span>
+              )}
               <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
                 ఓపెన్ చేయి ↗
               </a>
