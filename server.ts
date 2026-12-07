@@ -27,7 +27,7 @@ if (!(admin as any).auth) {
   (admin as any).auth = getAuth;
 }
 import * as cheerio from 'cheerio';
-import { fetchAndParseUbdLive } from './src/utils/ubdLiveParser';
+import { fetchAndParseUbdLive } from './api/_lib/ubdLiveParser.js';
 import {
   extractMergedTelemetryPayload,
   normalizeTelemetryRecord,

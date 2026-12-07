@@ -1,4 +1,4 @@
-import { fetchAndParseUbdLive } from "../src/utils/ubdLiveParser";
+import { fetchAndParseUbdLive } from "./_lib/ubdLiveParser.js";
 
 /**
  * Vercel Serverless Function pinned to Mumbai (`bom1`, India) via vercel.json.
