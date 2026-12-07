@@ -206,6 +206,7 @@ import { AdminOnlineReportingPanel } from "./components/EpanchayatAdminLinks";
 import { RecentUpdatesTicker } from "./components/RecentUpdatesTicker";
 import { FeedbackSuggestionsSimple } from "./components/FeedbackSuggestionsSimple";
 import { SupportChatSimple } from "./components/SupportChatSimple";
+import { computeSupportChatUnread } from "./utils/supportChatUnread";
 import { AdSenseKnowledgeGuides, HomeEditorialStrip } from "./components/AdSenseKnowledgeGuides";
 import { SoftwareHub } from "./components/SoftwareHub";
 import { AdminSoftwareHub } from "./components/admin/AdminSoftwareHub";
@@ -3475,6 +3476,11 @@ export default function App() {
   }, [suggestions]);
   const [problemsGlobal, setProblemsGlobal] = useState<ProblemReport[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [supportChatUnreadCount, setSupportChatUnreadCount] = useState(0);
+  const currentTabRef = useRef<string>(currentTab);
+  useEffect(() => {
+    currentTabRef.current = currentTab;
+  }, [currentTab]);
   const [lang, setLangState] = useState<"en" | "te">(() => {
     try {
       const saved = localStorage.getItem("evedhika_lang");
@@ -5069,6 +5075,76 @@ e-Vedhika Support System`;
     };
   }, [user?.uid, userRole, isAdmin, dismissedNotifIds, readNotifIds, notifClearedBefore]);
 
+  // Global real-time Support Chat unread counter & instant alert for Admin
+  useEffect(() => {
+    const adminActive = isAdmin || userRole === "admin";
+    if (!user || !adminActive) {
+      setSupportChatUnreadCount(0);
+      return;
+    }
+
+    let initialSupportLoaded = false;
+    const unsubSupportChat = onSnapshot(
+      collection(db, "support_direct_chats"),
+      (snap) => {
+        const list = snap.docs.map((d) => {
+          const data = d.data() as any;
+          return {
+            id: d.id,
+            threadUid: String(data.threadUid || ""),
+            threadName: String(data.threadName || "User"),
+            threadDesignation: String(data.threadDesignation || ""),
+            senderUid: String(data.senderUid || ""),
+            senderName: String(data.senderName || "User"),
+            isAdminSender: Boolean(data.isAdminSender),
+            text: String(data.text || ""),
+            time: Number(data.time || 0),
+            readByAdmin: data.readByAdmin,
+          };
+        });
+
+        const { totalUnread } = computeSupportChatUnread(list);
+        setSupportChatUnreadCount(totalUnread);
+
+        document.title =
+          totalUnread > 0
+            ? `(${totalUnread}) కొత్త Support Chat | e-Vedhika`
+            : "e-Vedhika - Digital Panchayat & Community Portal";
+
+        if (!initialSupportLoaded) {
+          initialSupportLoaded = true;
+          return;
+        }
+
+        snap.docChanges().forEach((change) => {
+          if (change.type !== "added") return;
+          const data = change.doc.data() as any;
+          if (!data.isAdminSender && data.readByAdmin !== true) {
+            const isRecent = !data.time || Date.now() - Number(data.time) < 300000;
+            if (isRecent && currentTabRef.current !== "chat") {
+              const sender = data.senderName || data.threadName || "User";
+              const snippet = String(data.text || "").slice(0, 100);
+              triggerNotification(
+                `💬 కొత్త Support Chat: ${sender}`,
+                snippet || "కొత్త సపోర్ట్ సందేశం వచ్చింది.",
+                notifSoundConfig.general
+              );
+              addToast(`💬 కొత్త Support Chat (${sender}): ${snippet}`);
+            }
+          }
+        });
+      },
+      (err) => {
+        console.warn("Admin support chat listener note:", err?.message || err);
+      }
+    );
+
+    return () => {
+      unsubSupportChat();
+      document.title = "e-Vedhika - Digital Panchayat & Community Portal";
+    };
+  }, [user?.uid, isAdmin, userRole]);
+
   // 3. Control forced profile setup - do not re-prompt if user already saved or skipped for now
   useEffect(() => {
     if (!user || user.isAnonymous || profileLoading) {
@@ -6583,23 +6659,41 @@ E-Vedhika Support System`;
                 <span className="hidden lg:inline">Suggestions</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  window.history.pushState({}, "", "/chat");
-                  setCurrentTab("chat");
-                }}
-                className="flex items-center gap-1.5 px-2 lg:px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 border border-slate-200 shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer relative shrink-0"
-                title="Support Chat"
-              >
-                <MessageCircle size={13} className="text-indigo-500 shrink-0" />
-                <span className="hidden lg:inline">Support Chat</span>
-                {allDmMessages.filter(m => m.receiverId === user?.uid && !m.read).length > 0 && (
-                  <span className="w-4 h-4 bg-blue-500 text-white text-[9px] font-black rounded-full flex items-center justify-center">
-                    {allDmMessages.filter(m => m.receiverId === user?.uid && !m.read).length}
-                  </span>
-                )}
-              </button>
+              {(() => {
+                const dmUnread = allDmMessages.filter(m => m.receiverId === user?.uid && !m.read).length;
+                const adminSupportUnread = isAdmin ? supportChatUnreadCount : 0;
+                const totalChatUnread = dmUnread + adminSupportUnread;
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.history.pushState({}, "", "/chat");
+                      setCurrentTab("chat");
+                    }}
+                    className={`flex items-center gap-1.5 px-2 lg:px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-800 border shadow-xs text-[11px] sm:text-xs font-bold transition-all cursor-pointer relative shrink-0 ${
+                      adminSupportUnread > 0
+                        ? "border-rose-300 ring-2 ring-rose-400/50"
+                        : "border-slate-200"
+                    }`}
+                    title={adminSupportUnread > 0 ? `Support Chat (${adminSupportUnread} చదవని మెసేజ్‌లు)` : "Support Chat"}
+                  >
+                    <MessageCircle
+                      size={13}
+                      className={adminSupportUnread > 0 ? "text-rose-600 shrink-0" : "text-indigo-500 shrink-0"}
+                    />
+                    <span className="hidden lg:inline">Support Chat</span>
+                    {totalChatUnread > 0 && (
+                      <span
+                        className={`min-w-[18px] h-[18px] px-1 text-white text-[9px] font-black rounded-full flex items-center justify-center ${
+                          adminSupportUnread > 0 ? "bg-rose-600 animate-pulse shadow-sm" : "bg-blue-500"
+                        }`}
+                      >
+                        {totalChatUnread > 99 ? "99+" : totalChatUnread}
+                      </span>
+                    )}
+                  </button>
+                );
+              })()}
             </div>
 
           <div className="relative shrink-0" ref={notifDropdownRef}>
@@ -6833,6 +6927,7 @@ E-Vedhika Support System`;
                               let icon = <Info size={14} />;
                               if (n.type?.includes("like")) icon = <Heart size={14} className="fill-current" />;
                               if (n.type?.includes("comment")) icon = <MessageSquare size={14} />;
+                              if (n.type?.includes("support") || n.type?.includes("chat")) icon = <MessageCircle size={14} className="text-indigo-600" />;
                               if (n.type?.includes("admin")) icon = <ShieldAlert size={14} />;
                               if (n.type?.includes("flash")) icon = <Zap size={14} />;
 
@@ -6862,7 +6957,10 @@ E-Vedhika Support System`;
                                         }
                                       } catch (e) {}
                                     }
-                                    if ((n as any).postId) {
+                                    if ((n as any).link === "/chat" || n.type?.includes("support_chat")) {
+                                      window.history.pushState({}, "", "/chat");
+                                      setCurrentTab("chat");
+                                    } else if ((n as any).postId) {
                                       setSearchParams({
                                         postId: (n as any).postId,
                                       });
@@ -8135,6 +8233,7 @@ E-Vedhika Support System`;
                 rbacPermissions={rbacPermissions}
                 setRbacPermissions={setRbacPermissions}
                 onBroadcastWelcomeDM={handleBroadcastWelcomeDMToAllUsers}
+                supportChatUnreadCount={supportChatUnreadCount}
                 activeSubTab={activeAdminSubTab}
                 setActiveSubTab={setActiveAdminSubTab}
                 customMenus={customMenus}
@@ -13262,6 +13361,7 @@ function AdminPanel({
   siteConfig,
   setSiteConfig = () => {},
   onBroadcastWelcomeDM,
+  supportChatUnreadCount = 0,
 }: any) {
   const posts =
     hasPostsOnly || isEditorMode
@@ -14417,6 +14517,11 @@ function AdminPanel({
                 activeTab={activeSubTab} 
                 onEditPost={onEditPost}
                 onBroadcastWelcomeDM={onBroadcastWelcomeDM}
+                supportChatUnreadCount={supportChatUnreadCount}
+                onOpenSupportChat={() => {
+                  window.history.pushState({}, "", "/chat");
+                  setCurrentTab("chat");
+                }}
               />
             )}
 

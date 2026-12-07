@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { addDoc, collection, onSnapshot } from "firebase/firestore";
+import { addDoc, collection, doc, onSnapshot, updateDoc } from "firebase/firestore";
 import { db } from "../../firebase";
-import { MessageSquare, ShieldCheck, Send, User } from "lucide-react";
+import { MessageSquare, ShieldCheck, Send, User, CheckCheck } from "lucide-react";
+import {
+  computeSupportChatUnread,
+  DirectChatRecord,
+  isSupportMsgUnreadForAdmin,
+} from "../utils/supportChatUnread";
 
 interface SupportChatSimpleProps {
   user: any;
@@ -10,17 +15,7 @@ interface SupportChatSimpleProps {
   addToast: (msg: string, type?: "success" | "error" | "info") => void;
 }
 
-interface DirectChatMessage {
-  id: string;
-  threadUid: string;
-  threadName: string;
-  threadDesignation?: string;
-  senderUid: string;
-  senderName: string;
-  isAdminSender: boolean;
-  text: string;
-  time: number;
-}
+type DirectChatMessage = DirectChatRecord;
 
 const QUICK_PROMPTS = [
   "Ask about a report",
@@ -39,11 +34,18 @@ export function SupportChatSimple({
   const [inputText, setInputText] = useState("");
   const [isSending, setIsSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const markedReadIdsRef = useRef<Set<string>>(new Set());
+  const initialSnapshotLoadedRef = useRef(false);
+  const activeThreadRef = useRef<string>("");
 
   const myUid = user?.uid || "guest";
   const myName =
     userProfile?.name || userProfile?.username || user?.displayName || "Officer";
   const myDesignation = userProfile?.designation || (isAdmin ? "Admin" : "Officer");
+
+  useEffect(() => {
+    activeThreadRef.current = isAdmin ? selectedThreadUid : myUid;
+  }, [isAdmin, selectedThreadUid, myUid]);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -62,21 +64,51 @@ export function SupportChatSimple({
             isAdminSender: Boolean(data.isAdminSender),
             text: String(data.text || ""),
             time: Number(data.time || 0),
+            readByAdmin: data.readByAdmin,
+            readByUser: data.readByUser,
           });
         });
         list.sort((a, b) => a.time - b.time);
         setMessages(list);
+
+        if (!initialSnapshotLoadedRef.current) {
+          initialSnapshotLoadedRef.current = true;
+        } else if (isAdmin) {
+          snap.docChanges().forEach((change) => {
+            if (change.type === "added") {
+              const data = change.doc.data() as any;
+              if (!data.isAdminSender && data.threadUid && data.threadUid !== activeThreadRef.current) {
+                addToast(
+                  `💬 కొత్త మెసేజ్ (${data.senderName || data.threadName || "User"}): ${String(data.text || "").slice(0, 60)}`,
+                  "info"
+                );
+              }
+            }
+          });
+        }
       },
       () => {}
     );
     return () => unsub();
-  }, []);
+  }, [isAdmin]);
 
-  // Thread list for Admin
+  const { totalUnread, unreadByThread, latestAdminTimeByThread } = useMemo(
+    () => computeSupportChatUnread(messages),
+    [messages]
+  );
+
+  // Thread list for Admin (unread conversations pinned cleanly at top)
   const adminThreads = useMemo(() => {
     const map = new Map<
       string,
-      { threadUid: string; threadName: string; threadDesignation: string; lastMsg: string; lastTime: number }
+      {
+        threadUid: string;
+        threadName: string;
+        threadDesignation: string;
+        lastMsg: string;
+        lastTime: number;
+        lastIsAdmin: boolean;
+      }
     >();
     messages.forEach((m) => {
       if (!m.threadUid) return;
@@ -84,15 +116,26 @@ export function SupportChatSimple({
       if (!prev || m.time >= prev.lastTime) {
         map.set(m.threadUid, {
           threadUid: m.threadUid,
-          threadName: m.threadName || prev?.threadName || "User",
+          threadName: (!m.isAdminSender && m.senderName) || m.threadName || prev?.threadName || "User",
           threadDesignation: m.threadDesignation || prev?.threadDesignation || "",
           lastMsg: m.text,
           lastTime: m.time,
+          lastIsAdmin: m.isAdminSender,
         });
       }
     });
-    return Array.from(map.values()).sort((a, b) => b.lastTime - a.lastTime);
-  }, [messages]);
+    return Array.from(map.values())
+      .map((t) => ({
+        ...t,
+        unreadCount: unreadByThread[t.threadUid] || 0,
+      }))
+      .sort((a, b) => {
+        if ((b.unreadCount > 0) !== (a.unreadCount > 0)) {
+          return b.unreadCount > 0 ? 1 : -1;
+        }
+        return b.lastTime - a.lastTime;
+      });
+  }, [messages, unreadByThread]);
 
   useEffect(() => {
     if (isAdmin && !selectedThreadUid && adminThreads.length > 0) {
@@ -106,6 +149,38 @@ export function SupportChatSimple({
     () => messages.filter((m) => m.threadUid === activeThreadUid),
     [messages, activeThreadUid]
   );
+
+  const markThreadAsReadByAdmin = async (threadUid: string, msgs: DirectChatMessage[]) => {
+    if (!isAdmin || !threadUid) return;
+    const latestAdminTime = latestAdminTimeByThread[threadUid] || 0;
+    const toMark = msgs.filter(
+      (m) =>
+        m.threadUid === threadUid &&
+        !markedReadIdsRef.current.has(m.id) &&
+        isSupportMsgUnreadForAdmin(m, latestAdminTime)
+    );
+    if (toMark.length === 0) return;
+
+    toMark.forEach((m) => markedReadIdsRef.current.add(m.id));
+    await Promise.all(
+      toMark.map((m) =>
+        updateDoc(doc(db, "support_direct_chats", m.id), { readByAdmin: true }).catch(() => {
+          markedReadIdsRef.current.delete(m.id);
+        })
+      )
+    );
+  };
+
+  // Mark messages in the currently viewed thread as read once Admin keeps it open briefly
+  useEffect(() => {
+    if (!isAdmin || !activeThreadUid) return;
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState !== "hidden") {
+        markThreadAsReadByAdmin(activeThreadUid, activeMessages);
+      }
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [isAdmin, activeThreadUid, activeMessages, latestAdminTimeByThread]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -128,6 +203,7 @@ export function SupportChatSimple({
 
     setIsSending(true);
     if (customText === undefined) setInputText("");
+    const now = Date.now();
     try {
       await addDoc(collection(db, "support_direct_chats"), {
         threadUid: targetThreadUid,
@@ -137,8 +213,55 @@ export function SupportChatSimple({
         senderName: isAdmin ? "Administrator" : myName,
         isAdminSender: isAdmin,
         text: txt,
-        time: Date.now(),
+        time: now,
+        readByAdmin: isAdmin,
+        readByUser: !isAdmin,
       });
+
+      if (!isAdmin) {
+        // 1. Write in-app notification so Admin Bell, Sound Alert & Desktop Notification fire live
+        addDoc(collection(db, "notifications"), {
+          uid: "admin_only",
+          senderUid: myUid,
+          senderName: myName,
+          title: `💬 కొత్త Support Chat: ${myName}`,
+          message: txt.slice(0, 140),
+          type: "support_chat",
+          link: "/chat",
+          threadUid: targetThreadUid,
+          read: false,
+          time: now,
+        }).catch(() => {});
+
+        // 2. Send instant Telegram bot notification so Admin gets alerted even offline/away
+        fetch("/api/telegram/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: `New Support Chat from ${myName}`,
+            message:
+              `💬 <b>కొత్త Support Chat సందేశం (e-Vedhika)</b>\n\n` +
+              `👤 <b>యూజర్:</b> ${myName}\n` +
+              `🏷️ <b>హోదా:</b> ${myDesignation}\n` +
+              `📝 <b>మెసేజ్:</b> ${txt.slice(0, 300)}\n\n` +
+              `🔗 <a href="https://www.e-vedhika.in/chat">ఓపెన్ చేసి రిప్లై ఇవ్వండి (/chat)</a>`,
+          }),
+        }).catch(() => {});
+      } else {
+        // Mark incoming user messages in this thread read & notify user of admin reply
+        markThreadAsReadByAdmin(targetThreadUid, activeMessages);
+        addDoc(collection(db, "notifications"), {
+          uid: targetThreadUid,
+          senderUid: myUid,
+          senderName: "Administrator",
+          title: "🛡️ Administrator నుండి Support Chat రిప్లై",
+          message: txt.slice(0, 140),
+          type: "support_chat_reply",
+          link: "/chat",
+          read: false,
+          time: now,
+        }).catch(() => {});
+      }
     } catch (err: any) {
       addToast(`మెసేజ్ పంపడం విఫలమైంది: ${err?.message || "Error"}`, "error");
     } finally {
@@ -149,18 +272,38 @@ export function SupportChatSimple({
   return (
     <div className="max-w-5xl mx-auto space-y-4 pb-20 text-left">
       {/* Page Title matching reference */}
-      <div className="flex items-center gap-3 px-1">
-        <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
-          <MessageSquare size={18} className="text-indigo-600" />
+      <div className="flex items-center justify-between gap-3 px-1 flex-wrap">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center shrink-0">
+            <MessageSquare size={18} className="text-indigo-600" />
+          </div>
+          <div>
+            <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-tight flex items-center gap-2">
+              Support Chat
+              {isAdmin && totalUnread > 0 && (
+                <span className="px-2 py-0.5 text-[11px] font-black bg-rose-600 text-white rounded-full animate-pulse">
+                  {totalUnread} New
+                </span>
+              )}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Message the administrator directly · questions, issues and requests
+            </p>
+          </div>
         </div>
-        <div>
-          <h2 className="text-lg sm:text-xl font-black text-slate-900 leading-tight">
-            Support Chat
-          </h2>
-          <p className="text-xs text-slate-500">
-            Message the administrator directly · questions, issues and requests
-          </p>
-        </div>
+
+        {isAdmin && totalUnread > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              const firstUnread = adminThreads.find((t) => t.unreadCount > 0);
+              if (firstUnread) setSelectedThreadUid(firstUnread.threadUid);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <CheckCheck size={14} /> చదవని మెసేజ్‌లు: {totalUnread} (View Next)
+          </button>
+        )}
       </div>
 
       {/* Main Chat Container */}
@@ -168,8 +311,13 @@ export function SupportChatSimple({
         {/* Admin Thread List Sidebar */}
         {isAdmin && (
           <div className="w-full md:w-64 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/60 flex flex-col">
-            <div className="px-4 py-3 border-b border-slate-200 text-xs font-black text-slate-700">
-              User Conversations ({adminThreads.length})
+            <div className="px-4 py-3 border-b border-slate-200 text-xs font-black text-slate-700 flex items-center justify-between">
+              <span>User Conversations ({adminThreads.length})</span>
+              {totalUnread > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">
+                  {totalUnread} Unread
+                </span>
+              )}
             </div>
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 max-h-48 md:max-h-[470px]">
               {adminThreads.length === 0 ? (
@@ -177,32 +325,53 @@ export function SupportChatSimple({
                   ఇంకా యూజర్ మెసేజ్‌లు లేవు.
                 </div>
               ) : (
-                adminThreads.map((t) => (
-                  <button
-                    key={t.threadUid}
-                    type="button"
-                    onClick={() => setSelectedThreadUid(t.threadUid)}
-                    className={`w-full px-3.5 py-3 text-left transition-colors cursor-pointer ${
-                      selectedThreadUid === t.threadUid
-                        ? "bg-indigo-50 border-l-4 border-indigo-600"
-                        : "hover:bg-slate-100/70"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-black text-slate-900 truncate">
-                        {t.threadName}
-                      </span>
-                      {t.threadDesignation && (
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-white uppercase shrink-0">
-                          {t.threadDesignation}
+                adminThreads.map((t) => {
+                  const hasUnread = t.unreadCount > 0;
+                  const isSelected = selectedThreadUid === t.threadUid;
+                  return (
+                    <button
+                      key={t.threadUid}
+                      type="button"
+                      onClick={() => setSelectedThreadUid(t.threadUid)}
+                      className={`w-full px-3.5 py-3 text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? "bg-indigo-50 border-l-4 border-indigo-600"
+                          : hasUnread
+                          ? "bg-rose-50/75 hover:bg-rose-100/70 border-l-4 border-rose-500"
+                          : "hover:bg-slate-100/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-black text-slate-900 truncate flex items-center gap-1.5">
+                          {hasUnread && (
+                            <span className="w-2 h-2 rounded-full bg-rose-600 shrink-0 animate-pulse" />
+                          )}
+                          {t.threadName}
                         </span>
-                      )}
-                    </div>
-                    <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                      {t.lastMsg}
-                    </div>
-                  </button>
-                ))
+                        <div className="flex items-center gap-1 shrink-0">
+                          {hasUnread && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black leading-none">
+                              {t.unreadCount}
+                            </span>
+                          )}
+                          {t.threadDesignation && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-white uppercase shrink-0">
+                              {t.threadDesignation}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div
+                        className={`text-[11px] truncate mt-0.5 ${
+                          hasUnread ? "text-slate-800 font-bold" : "text-slate-500"
+                        }`}
+                      >
+                        {t.lastIsAdmin ? "You: " : ""}
+                        {t.lastMsg}
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>

@@ -14,12 +14,14 @@
   --color-info: var(--info);
 }
 
-input, textarea, select {
-  @apply w-full p-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 mb-4 transition-all;
-}
+@layer base {
+  input, textarea, select {
+    @apply w-full p-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 mb-4 transition-all;
+  }
 
-button {
-  @apply transition-all active:scale-95;
+  button {
+    @apply transition-all active:scale-95;
+  }
 }
 
 :root {
@@ -628,10 +630,12 @@ header {
 .post-media { width: 100%; max-height: 450px; object-fit: cover; border-radius: 16px; margin-top: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
 
 /* INPUTS */
-input, textarea, select { 
-  width: 100%; padding: 12px 16px; margin-bottom: 12px; 
-  border: 1.5px solid #e2e8f0; border-radius: 12px; 
-  font-family: inherit; font-size: 16px; outline: none; box-sizing: border-box;
+@layer base {
+  input, textarea, select { 
+    width: 100%; padding: 12px 16px; margin-bottom: 12px; 
+    border: 1.5px solid #e2e8f0; border-radius: 12px; 
+    font-family: inherit; font-size: 16px; outline: none; box-sizing: border-box;
+  }
 }
 .btn-primary { 
   background: linear-gradient(135deg, var(--primary), #1e40af); 

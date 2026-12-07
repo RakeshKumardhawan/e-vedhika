@@ -12,15 +12,25 @@ export interface UpdateEntry {
 
 export const SYSTEM_UPDATES: UpdateEntry[] = [
   {
+    id: "sys_v110_support_ubd",
+    version: "V1.1.0",
+    time: 1796666400000,
+    date: "07 Dec 2026",
+    badge: "LATEST",
+    title: "Support Chat Live Alerts, UBD Live Sync & Software Hub Updates 🚀",
+    description: "యూజర్ Support Chat పంపిన వెంటనే Admin కు బెల్ నోటిఫికేషన్, సౌండ్, హెడర్ బ్యాడ్జ్ మరియు టెలిగ్రామ్ అలర్ట్ ఫీచర్, UBD లైవ్ సర్వర్ సింక్ మరియు Software Hub సెర్చ్ మెరుగుదలలు విడుదల చేయబడ్డాయి.",
+    color: "bg-indigo-700",
+    isHot: true
+  },
+  {
     id: "sys_v108_guardian",
     version: "V1.0.8",
-    time: Date.now(),
-    date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    time: 1794398400000,
+    date: "11 Nov 2026",
     badge: "GUARDIAN",
     title: "UBD టూల్ v1.0.8 (Guardian Build) రిలీజ్ 🛡️",
     description: "కొత్త 17-స్టెప్ రియల్-టైమ్ ఆడిట్ మ్యాట్రిక్స్ మరియు సిస్టమ్ ట్రే గార్డియన్ ఫీచర్లతో v1.0.8 విడుదల చేయబడింది. ఇది మీ PC ఆరోగ్యాన్ని 24*7 పర్యవేక్షిస్తుంది మరియు సమస్యలను ఆటోమేటిక్‌గా పరిష్కరిస్తుంది.",
     color: "bg-indigo-700",
-    isHot: true
   },
   {
     id: "sys_v169",

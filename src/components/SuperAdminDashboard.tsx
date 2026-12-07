@@ -58,6 +58,8 @@ interface SuperAdminDashboardProps {
   activeTab?: string;
   onEditPost?: (post: any) => void;
   onBroadcastWelcomeDM?: () => void;
+  supportChatUnreadCount?: number;
+  onOpenSupportChat?: () => void;
 }
 
 export function SuperAdminDashboard({ 
@@ -67,7 +69,9 @@ export function SuperAdminDashboard({
   addToast, 
   activeTab: propActiveTab = "overview",
   onEditPost,
-  onBroadcastWelcomeDM
+  onBroadcastWelcomeDM,
+  supportChatUnreadCount = 0,
+  onOpenSupportChat
 }: SuperAdminDashboardProps) {
   const currentActiveTab = (propActiveTab === "super_admin" || propActiveTab === "dash" || !propActiveTab) ? "overview" : propActiveTab;
   const [localActiveTab, setLocalActiveTab] = useState<string>(currentActiveTab);
@@ -795,6 +799,18 @@ export function SuperAdminDashboard({
                 >
                   <LifeBuoy size={14} /> Support Tickets ({openSupportCount})
                 </button>
+                {onOpenSupportChat && (
+                  <button
+                    onClick={onOpenSupportChat}
+                    className={`px-4 py-2.5 rounded-2xl text-xs font-black border transition-all flex items-center gap-2 cursor-pointer ${
+                      supportChatUnreadCount > 0
+                        ? "bg-rose-600 hover:bg-rose-500 text-white border-rose-400 shadow-lg shadow-rose-600/30 animate-pulse"
+                        : "bg-white/10 hover:bg-white/20 text-white border-white/20"
+                    }`}
+                  >
+                    <MessageCircle size={14} /> Support Chat ({supportChatUnreadCount})
+                  </button>
+                )}
               </div>
             </div>
           </div>

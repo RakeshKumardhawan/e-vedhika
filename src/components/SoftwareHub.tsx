@@ -613,24 +613,26 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
     });
   }, [folders, isAdmin, userProfile?.role]);
 
-  // Folders map & counts
+  // Folders map & counts (respecting active type filter so badge matches folder contents)
   const folderCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     visibleFolders.forEach((f) => (counts[f.id] = 0));
     softwareList.forEach((item) => {
+      if (filterType !== "all" && getItemType(item) !== filterType) return;
       const fId = item.folderId || getDefaultFolderForCategory(item.category);
       if (counts[fId] !== undefined) {
         counts[fId] = (counts[fId] || 0) + 1;
       }
     });
     return counts;
-  }, [visibleFolders, softwareList]);
+  }, [visibleFolders, softwareList, filterType]);
 
   // Folders storage size calculation
   const folderStorage = useMemo(() => {
     const byteMap: Record<string, number> = {};
     visibleFolders.forEach((f) => (byteMap[f.id] = 0));
     softwareList.forEach((item) => {
+      if (filterType !== "all" && getItemType(item) !== filterType) return;
       const fId = item.folderId || getDefaultFolderForCategory(item.category);
       const b = parseSizeToBytes(item.fileSize);
       byteMap[fId] = (byteMap[fId] || 0) + b;
@@ -640,7 +642,7 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
       formatted[id] = formatBytes(byteMap[id]);
     });
     return { byteMap, formatted };
-  }, [visibleFolders, softwareList]);
+  }, [visibleFolders, softwareList, filterType]);
 
   // Total software storage
   const totalSoftwareBytes = useMemo(() => {
@@ -677,17 +679,20 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
         return false;
       }
 
-      // Search Query
+      // Search Query (match item metadata OR its parent folder name, e.g. "PFMS")
       const q = searchQuery.toLowerCase().trim();
       if (!q) return true;
+      const itemFolderId = item.folderId || getDefaultFolderForCategory(item.category);
+      const folderName = folders.find((f) => f.id === itemFolderId)?.name || "";
       return (
         item.name.toLowerCase().includes(q) ||
+        folderName.toLowerCase().includes(q) ||
         item.descriptionTelugu?.toLowerCase().includes(q) ||
         item.version.toLowerCase().includes(q) ||
         (item.tags && item.tags.some((t) => t.toLowerCase().includes(q)))
       );
     });
-  }, [softwareList, viewMode, activeFolderId, filterType, selectedCategory, searchQuery]);
+  }, [softwareList, folders, viewMode, activeFolderId, filterType, selectedCategory, searchQuery]);
 
   const getFolderIcon = (iconName?: string) => {
     switch (iconName) {
@@ -860,7 +865,7 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search software by name, driver, version, tag or keyword..."
-              className="w-full pl-11 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all font-medium"
+              className="w-full mb-0 pl-11 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all font-medium"
             />
             {searchQuery && (
               <button
@@ -1219,8 +1224,9 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
                       {isFile ? (
                         <a
                           href={item.downloadUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          download={item.name}
+                          target={item.downloadUrl.startsWith("/") ? undefined : "_blank"}
+                          rel={item.downloadUrl.startsWith("/") ? undefined : "noopener noreferrer"}
                           className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xs hover:shadow transition-all active:scale-95"
                           title="Direct File Download"
                         >
