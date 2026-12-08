@@ -666,22 +666,37 @@ export function PrActInteractiveAssistant() {
         </div>
       </div>
 
-      {/* Topic Quick Buttons */}
+      {/* Topic Search & Quick Buttons */}
+      <div className="relative max-w-md">
+        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        <input
+          type="text"
+          value={queryText}
+          onChange={(e) => setQueryText(e.target.value)}
+          placeholder="సెక్షన్ లేదా అంశం వెతకండి (ఉదా: Sarpanch, Gram Sabha)..."
+          className="w-full mb-0 pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+        />
+      </div>
+
       <div className="flex flex-wrap gap-2">
-        {PR_ACT_INTERACTIVE_QA.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setSelectedQa(item)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition-all ${
-              selectedQa.id === item.id
-                ? "bg-[#0d3b66] text-white shadow-xs"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-            }`}
-          >
-            {item.topic}
-          </button>
-        ))}
+        {matchedQaList.length === 0 ? (
+          <p className="text-xs text-slate-500 font-medium">సంబంధిత అంశం కనుగొనబడలేదు.</p>
+        ) : (
+          matchedQaList.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSelectedQa(item)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer transition-all ${
+                selectedQa.id === item.id
+                  ? "bg-[#0d3b66] text-white shadow-xs"
+                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              {item.topic}
+            </button>
+          ))
+        )}
       </div>
 
       {/* Clear Distinction: Official Section Reference vs Practical Explanation */}

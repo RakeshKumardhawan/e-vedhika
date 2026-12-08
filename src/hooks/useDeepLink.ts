@@ -105,7 +105,12 @@ export function parseTabFromUrl(params: URLSearchParams, pathname: string): Pars
   let adminSubTab = "dash";
   if (mainTab === "admin") {
     if (subToolFromUrl) {
-      adminSubTab = subToolFromUrl.toLowerCase();
+      const normSub = subToolFromUrl.toLowerCase();
+      if (normSub === "online_portal" || normSub === "online-portal" || normSub === "onlineportal") {
+        adminSubTab = "admin_online_portal";
+      } else {
+        adminSubTab = normSub;
+      }
     }
   }
 

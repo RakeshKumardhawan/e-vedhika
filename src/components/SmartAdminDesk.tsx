@@ -17,13 +17,21 @@ import {
   Sparkles
 } from "lucide-react";
 
+// Shared default today date helper (DD-MM-YYYY)
+function getTodayDDMMYYYY(): string {
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `${dd}-${mm}-${d.getFullYear()}`;
+}
+
 // =========================================================================
 // 1. SMART LETTERS TOOL (స్మార్ట్ అధికారిక లేఖల జనరేటర్)
 // =========================================================================
 export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => void }) {
   const [officeLevel, setOfficeLevel] = useState<"gp" | "mpdo">("gp");
-  const [letterNo, setLetterNo] = useState("లేఖ నెం: 142/GP-RMP/2026");
-  const [letterDate, setLetterDate] = useState("22-11-2026");
+  const [letterNo, setLetterNo] = useState("లేఖ నెం: 142/GP/2026");
+  const [letterDate, setLetterDate] = useState(() => getTodayDDMMYYYY());
   const [officeName, setOfficeName] = useState("రాంపూర్");
   const [mandalName, setMandalName] = useState("చేవెళ్ల");
   const [districtName, setDistrictName] = useState("రంగారెడ్డి");
@@ -74,17 +82,17 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
         {
           subject: `మండల ప్రజా పరిషత్ పరిపాలన - ${txt.substring(0, 45)}... పై వివరణ సమర్పించుట గురించి.`,
           ref: `1) గౌరవ జిల్లా కలెక్టర్ వారి వీడియో కాన్ఫరెన్స్ ఆదేశాలు. 2) MPDO కార్యాలయ సర్క్యులర్ తేదీ: ${letterDate}.`,
-          body: `పై విషయము మరియు సూచికను పురస్కరించుకొని చేవెళ్ల మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు ఆదేశించడమైనది ఏమనగా:\n\n"${txt}"\n\nప్రభుత్వ ప్రాధాన్యతా కార్యక్రమాల అమలులో ఎలాంటి నిర్లక్ష్యమును సహించేది లేదు. కావున ఈ నోటీసు అందిన 24 గంటల లోపు సంబంధిత నివేదికను మరియు రికార్డులను స్వయంగా ఈ కార్యాలయంలో సమర్పించవలెను.`
+          body: `పై విషయము మరియు సూచికను పురస్కరించుకొని ${mandalName} మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు ఆదేశించడమైనది ఏమనగా:\n\n"${txt}"\n\nప్రభుత్వ ప్రాధాన్యతా కార్యక్రమాల అమలులో ఎలాంటి నిర్లక్ష్యమును సహించేది లేదు. కావున ఈ నోటీసు అందిన 24 గంటల లోపు సంబంధిత నివేదికను మరియు రికార్డులను స్వయంగా ఈ కార్యాలయంలో సమర్పించవలెను.`
         },
         {
           subject: `కార్యాలయ ప్రొసీడింగ్స్: ${txt.substring(0, 42)}... క్షేత్రస్థాయి సమీక్ష మరియు మార్గదర్శకాలు జారీ.`,
           ref: `1) మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి వారి ఆదేశాలు. 2) తనిఖీ నివేదిక సంఖ్య: MPDO/ADM/2026.`,
-          body: `ఉత్తర్వు: చేవెళ్ల మండల పరిధిలో ప్రభుత్వ కార్యక్రమాలను సమర్థవంతంగా నిర్వహించుటకు క్రింది అంశముపై క్షేత్రస్థాయి విచారణ చేపట్టడమైనది:\n\nవివరములు: ${txt}\n\nసదరు అంశముపై సంబంధిత ఇంజనీరింగ్ విభాగం మరియు పంచాయతీ కార్యదర్శి సంయుక్తంగా తనిఖీ చేసి రెండు రోజుల్లో నివేదిక అందించవలసిందిగా ఉత్తర్వులు జారీ చేయడమైనది.`
+          body: `ఉత్తర్వు: ${mandalName} మండల పరిధిలో ప్రభుత్వ కార్యక్రమాలను సమర్థవంతంగా నిర్వహించుటకు క్రింది అంశముపై క్షేత్రస్థాయి విచారణ చేపట్టడమైనది:\n\nవివరములు: ${txt}\n\nసదరు అంశముపై సంబంధిత ఇంజనీరింగ్ విభాగం మరియు పంచాయతీ కార్యదర్శి సంయుక్తంగా తనిఖీ చేసి రెండు రోజుల్లో నివేదిక అందించవలసిందిగా ఉత్తర్వులు జారీ చేయడమైనది.`
         },
         {
           subject: `మండల పరిషత్ అభివృద్ధి నిధుల మంజూరు ప్రొసీడింగ్స్ - ${txt.substring(0, 40)}... నిధుల విడుదల.`,
           ref: `1) మండల పరిషత్ తీర్మాన పత్రం. 2) పరిపాలనా నిబంధనావళి.`,
-          body: `ప్రొసీడింగ్స్: మండల పరిషత్ అభివృద్ధి అధికారి (MPDO), చేవెళ్ల వారి ఉత్తర్వులు.\n\nప్రస్తావన: ${txt}\n\nపరిశీలన అనంతరం, మండల ప్రజా పరిషత్ సాధారణ నిధుల నుండి సదరు అత్యవసర అభివృద్ధి పని నిమిత్తం పరిపాలనా అనుమతి మంజూరు చేస్తూ ఉత్తర్వులు జారీ చేయడమైనది. నిబంధనల ప్రకారం పని పూర్తి చేసి యుటిలైజేషన్ సర్టిఫికేట్ (UC) సమర్పించవలసిందిగా సూచించడమైనది.`
+          body: `ప్రొసీడింగ్స్: మండల పరిషత్ అభివృద్ధి అధికారి (MPDO), ${mandalName} వారి ఉత్తర్వులు.\n\nప్రస్తావన: ${txt}\n\nపరిశీలన అనంతరం, మండల ప్రజా పరిషత్ సాధారణ నిధుల నుండి సదరు అత్యవసర అభివృద్ధి పని నిమిత్తం పరిపాలనా అనుమతి మంజూరు చేస్తూ ఉత్తర్వులు జారీ చేయడమైనది. నిబంధనల ప్రకారం పని పూర్తి చేసి యుటిలైజేషన్ సర్టిఫికేట్ (UC) సమర్పించవలసిందిగా సూచించడమైనది.`
         }
       ]);
     }
@@ -92,7 +100,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
 
   useEffect(() => {
     generateDrafts();
-  }, [officeLevel, letterDate, officeName, rawTopic]);
+  }, [officeLevel, letterDate, officeName, mandalName, rawTopic]);
 
   const activeDraft = draftOptions[draftIndex - 1] || { subject: "", ref: "", body: "" };
 
@@ -158,8 +166,8 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
             <button
               onClick={() => {
                 setOfficeLevel("mpdo");
-                setOfficeName("చేవెళ్ల మండల ప్రజా పరిషత్");
-                setLetterNo("నెం: MPDO/CHV/ADM/2026");
+                setOfficeName(`${mandalName} మండల ప్రజా పరిషత్`);
+                setLetterNo("నెం: MPDO/ADM/2026");
                 setToWhom("మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు / సర్పంచులకు,");
               }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
@@ -726,7 +734,7 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
 // =========================================================================
 export function PaymentVoucherTool({ addToast }: { addToast?: (msg: string) => void }) {
   const [vchNo, setVchNo] = useState("VCH-2026/84");
-  const [vchDate, setVchDate] = useState("22-11-2026");
+  const [vchDate, setVchDate] = useState(() => getTodayDDMMYYYY());
   const [vchGP, setVchGP] = useState("రాంపూర్");
   const [vchMandal, setVchMandal] = useState("చేవెళ్ల");
   const [vchFund, setVchFund] = useState("గ్రామ పంచాయతీ సాధారణ నిధులు (GP General Funds)");
@@ -908,7 +916,10 @@ export function PaymentVoucherTool({ addToast }: { addToast?: (msg: string) => v
 export function GPCertificatesTool({ addToast }: { addToast?: (msg: string) => void }) {
   const [certType, setCertType] = useState<"residence" | "property" | "water_noc" | "electricity_noc">("residence");
   const [certNo, setCertNo] = useState("GP/CERT/2026/118");
-  const [certDate, setCertDate] = useState("22-11-2026");
+  const [certDate, setCertDate] = useState(() => getTodayDDMMYYYY());
+  const [certGP, setCertGP] = useState("రాంపూర్");
+  const [certMandal, setCertMandal] = useState("చేవెళ్ల");
+  const [certDistrict, setCertDistrict] = useState("రంగారెడ్డి");
   const [certCitizenName, setCertCitizenName] = useState("కొమ్ము రాజశేఖర్");
   const [certFatherName, setCertFatherName] = useState("కొమ్ము రామయ్య");
   const [certDoorNo, setCertDoorNo] = useState("H.No: 3-45/A");
@@ -939,6 +950,36 @@ export function GPCertificatesTool({ addToast }: { addToast?: (msg: string) => v
               <option value="water_noc">నూతన కుళాయి కనెక్షన్ NOC (Tap Connection NOC)</option>
               <option value="electricity_noc">నూతన విద్యుత్ కనెక్షన్ NOC (Electricity Connection NOC)</option>
             </select>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="block text-slate-400 mb-1">గ్రామ పంచాయతీ:*</label>
+              <input
+                type="text"
+                value={certGP}
+                onChange={(e) => setCertGP(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 mb-1">మండలం:*</label>
+              <input
+                type="text"
+                value={certMandal}
+                onChange={(e) => setCertMandal(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 mb-1">జిల్లా:*</label>
+              <input
+                type="text"
+                value={certDistrict}
+                onChange={(e) => setCertDistrict(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -1016,8 +1057,8 @@ export function GPCertificatesTool({ addToast }: { addToast?: (msg: string) => v
         <div className="lg:col-span-7 bg-white text-slate-900 p-6 rounded-xl shadow-xl space-y-4 text-xs border border-slate-300">
           <div className="text-center border-b-2 border-slate-800 pb-3">
             <p className="font-bold text-[11px] text-slate-600 uppercase tracking-widest">పంచాయతీరాజ్ & గ్రామీణాభివృద్ధి శాఖ</p>
-            <h3 className="text-base sm:text-lg font-black text-slate-900">గ్రామ పంచాయతీ కార్యాలయము: రాంపూర్</h3>
-            <p className="text-[11px] text-slate-700">మండలము: చేవెళ్ల, జిల్లా: రంగారెడ్డి</p>
+            <h3 className="text-base sm:text-lg font-black text-slate-900">గ్రామ పంచాయతీ కార్యాలయము: {certGP}</h3>
+            <p className="text-[11px] text-slate-700">మండలము: {certMandal}, జిల్లా: {certDistrict}</p>
             <div className="inline-block px-4 py-1 mt-2 border-2 border-slate-800 rounded-full font-black text-xs uppercase bg-slate-50 text-slate-900">
               {certType === "residence" && "స్థానిక నివాస ధృవీకరణ పత్రము"}
               {certType === "property" && "ఆస్తి / ఇంటి యాజమాన్య ధృవీకరణ పత్రము"}
@@ -1049,7 +1090,7 @@ export function GPCertificatesTool({ addToast }: { addToast?: (msg: string) => v
             <div className="text-center">
               <p className="text-slate-400 font-normal italic">[డిజిటల్ / పెన్ను సంతకం]</p>
               <p className="mt-4">పంచాయతీ కార్యదర్శి</p>
-              <p className="text-[10px] text-slate-600">గ్రామ పంచాయతీ రాంపూర్</p>
+              <p className="text-[10px] text-slate-600">గ్రామ పంచాయతీ {certGP}</p>
             </div>
           </div>
         </div>
@@ -1062,9 +1103,11 @@ export function GPCertificatesTool({ addToast }: { addToast?: (msg: string) => v
 // 5. PUBLIC NOTICE BOARD POSTER TOOL (నోటీస్ బోర్డు)
 // =========================================================================
 export function PublicNoticeBoardTool({ addToast }: { addToast?: (msg: string) => void }) {
+  const [nbGP, setNbGP] = useState("రాంపూర్");
+  const [nbDate, setNbDate] = useState(() => getTodayDDMMYYYY());
   const [nbHeading, setNbHeading] = useState("గ్రామ పంచాయతీ పన్నుల చెల్లింపు పై అత్యవసర ప్రకటన!");
-  const [nbBody, setNbBody] = useState("రాంపూర్ గ్రామ పంచాయతీ పరిధిలోని సమస్త ప్రజలకు తెలియజేయునది ఏమనగా: ప్రస్తుత ఆర్థిక సంవత్సరానికి సంబంధించిన ఇంటి పన్ను మరియు నల్లా పన్ను బకాయిలను ఈ నెల 30వ తేదీ లోగా గ్రామ పంచాయతీ కార్యాలయంలో చెల్లించవలెను. గడువు దాటినచో నిబంధనల ప్రకారం అదనపు జరిమానా విధించబడును.");
-  const [nbHighlight, setNbHighlight] = useState("ఆఖరి తేదీ: మార్చి 31, 2026 (ఆలస్యం చేయకండి)");
+  const [nbBody, setNbBody] = useState("గ్రామ పంచాయతీ పరిధిలోని సమస్త ప్రజలకు తెలియజేయునది ఏమనగా: ప్రస్తుత ఆర్థిక సంవత్సరానికి సంబంధించిన ఇంటి పన్ను మరియు నల్లా పన్ను బకాయిలను ఈ నెల 30వ తేదీ లోగా గ్రామ పంచాయతీ కార్యాలయంలో చెల్లించవలెను. గడువు దాటినచో నిబంధనల ప్రకారం అదనపు జరిమానా విధించబడును.");
+  const [nbHighlight, setNbHighlight] = useState("ఆఖరి తేదీ: ఈ నెల 30వ తేదీ లోపు (ఆలస్యం చేయకండి)");
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4 max-w-6xl mx-auto shadow-2xl">
@@ -1079,6 +1122,27 @@ export function PublicNoticeBoardTool({ addToast }: { addToast?: (msg: string) =
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-5 bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-slate-400 mb-1">గ్రామ పంచాయతీ పేరు:</label>
+              <input
+                type="text"
+                value={nbGP}
+                onChange={(e) => setNbGP(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-bold outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 mb-1">ప్రకటన తేదీ:</label>
+              <input
+                type="text"
+                value={nbDate}
+                onChange={(e) => setNbDate(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-mono outline-none"
+              />
+            </div>
+          </div>
+
           <div>
             <label className="block text-slate-400 mb-1">ప్రకటన ప్రధాన శీర్షిక (Heading):</label>
             <input
@@ -1120,7 +1184,7 @@ export function PublicNoticeBoardTool({ addToast }: { addToast?: (msg: string) =
 
         <div className="lg:col-span-7 bg-white text-slate-900 p-6 rounded-xl shadow-xl space-y-4 text-xs border-4 border-rose-600">
           <div className="text-center border-b-2 border-rose-600 pb-2">
-            <p className="font-bold text-[11px] text-rose-800 uppercase tracking-widest">గ్రామ పంచాయతీ కార్యాలయము: రాంపూర్</p>
+            <p className="font-bold text-[11px] text-rose-800 uppercase tracking-widest">గ్రామ పంచాయతీ కార్యాలయము: {nbGP}</p>
             <h2 className="text-lg sm:text-xl font-black text-rose-900 mt-1 uppercase">
               {nbHeading}
             </h2>
@@ -1138,12 +1202,12 @@ export function PublicNoticeBoardTool({ addToast }: { addToast?: (msg: string) =
 
           <div className="flex justify-between items-center pt-4 border-t border-slate-300 font-bold text-slate-800 text-[11px]">
             <div>
-              <p>ప్రకటన తేదీ: 22-11-2026</p>
+              <p>ప్రకటన తేదీ: {nbDate}</p>
               <p className="text-[10px] text-slate-500">పంచాయతీ నోటీస్ బోర్డు ప్రదర్శనార్థం</p>
             </div>
             <div className="text-right">
               <p>సర్పంచ్ & పంచాయతీ కార్యదర్శి</p>
-              <p className="text-[10px] text-slate-500">గ్రామ పంచాయతీ రాంపూర్</p>
+              <p className="text-[10px] text-slate-500">గ్రామ పంచాయతీ {nbGP}</p>
             </div>
           </div>
         </div>

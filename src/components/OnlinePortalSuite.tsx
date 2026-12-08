@@ -3,7 +3,7 @@ import {
   ArrowLeft, Globe, Eye, EyeOff, Check, RotateCw, RefreshCw, 
   Download, Search, BarChart3, FileSpreadsheet, Building2, 
   Layers, LogOut, UserCheck, PlusCircle, Save, HelpCircle,
-  ChevronRight, Building, Filter, Settings, ExternalLink, Link2
+  ChevronRight, Building, Filter, Settings, ExternalLink, Link2, Lock, Sparkles, Play, Printer
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { checkAdminAccess } from './UnderConstruction';
@@ -13,12 +13,32 @@ import {
   normalizeEpanchayatTarget,
   PortalCustomLink
 } from './EpanchayatAdminLinks';
+import {
+  DEFAULT_PORTAL_ROLE_CONFIG,
+  detectPortalRoleFromProfile,
+  OnlinePortalRoleConfig,
+  PORTAL_ROLE_LABELS,
+  PortalReportId,
+  PortalRole,
+  RobotMixRecipe,
+  subscribePortalRoleConfig,
+} from '../utils/portalRoleConfig';
 
 interface OnlinePortalSuiteProps {
   onBackToHome: () => void;
   onNavigateTab?: (tab: string) => void;
   addToast?: (message: string, type?: 'success' | 'error' | 'info') => void;
   isSuperAdmin?: boolean;
+  userProfile?: {
+    designation?: string;
+    role?: string;
+    name?: string;
+    gpName?: string;
+    mandalName?: string;
+    districtName?: string;
+  } | null;
+  embeddedInAdmin?: boolean;
+  initialPreviewRole?: PortalRole;
 }
 
 interface SchemeAccountRow {
@@ -36,12 +56,22 @@ interface SchemeAccountRow {
   updatedOn: string;
 }
 
-export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSuperAdmin = false }: OnlinePortalSuiteProps) {
+export function OnlinePortalSuite({
+  onBackToHome,
+  onNavigateTab,
+  addToast,
+  isSuperAdmin = false,
+  userProfile,
+  embeddedInAdmin = false,
+  initialPreviewRole,
+}: OnlinePortalSuiteProps) {
   // Modal Steps: 1 ('creds') -> 2 ('otp') -> 3 ('success') -> 'console'
   const isLocalHost =
     typeof window !== "undefined" &&
     (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-  const [modalStep, setModalStep] = useState<1 | 2 | 3 | 'console'>(isLocalHost ? 'console' : 1);
+  const [modalStep, setModalStep] = useState<1 | 2 | 3 | 'console'>(
+    isLocalHost || embeddedInAdmin ? 'console' : 1
+  );
 
   // Step 1: Credentials & Live Captcha
   const [userId, setUserId] = useState("");
@@ -65,8 +95,8 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
   // Dynamic masked number from live portal session
   const [maskedMobile, setMaskedMobile] = useState("xxxxxx.... (Registered Mobile)");
 
-  // User Level / Role: 'gp' (Secretary) | 'mandal' (MPO) | 'district' (DPO)
-  const [userLevel, setUserLevel] = useState<'gp' | 'mandal' | 'district'>('gp');
+  // User Level / Role: 'gp' (Secretary) | 'mandal' (MPO) | 'dlpo' (Divisional) | 'district' (DPO)
+  const [userLevel, setUserLevel] = useState<PortalRole>('gp');
   const [selectedMandalForDrilldown, setSelectedMandalForDrilldown] = useState<string | null>(null);
 
   // Console Active Session Info
@@ -74,13 +104,31 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
   const [mandalName, setMandalName] = useState("భీమిని మండలం (Bheemini)");
   const [districtName, setDistrictName] = useState("మంచిర్యాల జిల్లా (Mancherial)");
 
-  // Active Report Tab: 'full_portal' | 'balance_14_1' | 'thursday_entry' | 'dsr' | 'inspections' | 'mas' | 'tax_dcb'
-  const [activeReport, setActiveReport] = useState<'full_portal' | 'balance_14_1' | 'thursday_entry' | 'dsr' | 'inspections' | 'mas' | 'tax_dcb'>('full_portal');
+  // Active Report Tab
+  const [activeReport, setActiveReport] = useState<PortalReportId>('full_portal');
   const [portalTarget, setPortalTarget] = useState("/deptLoginVerified");
   const [initialPortalHtml, setInitialPortalHtml] = useState("");
   const [portalRefreshKey, setPortalRefreshKey] = useState(0);
   const [customLinks, setCustomLinks] = useState<PortalCustomLink[]>([]);
+  const [roleConfig, setRoleConfig] = useState<OnlinePortalRoleConfig>(DEFAULT_PORTAL_ROLE_CONFIG);
+  const [adminPreviewRole, setAdminPreviewRole] = useState<PortalRole | null>(initialPreviewRole || null);
   const [isAdminLinksOpen, setIsAdminLinksOpen] = useState(false);
+
+  // Robot Master Mix Execution State
+  const [activeMixRecipeId, setActiveMixRecipeId] = useState<string>("");
+  const [isRunningRobotMix, setIsRunningRobotMix] = useState(false);
+  const [robotMixOutput, setRobotMixOutput] = useState<{
+    recipeTitle: string;
+    elapsedMs: number;
+    isSimulatedPreview?: boolean;
+    joinKeyUsed: string;
+    sourceStats: Array<{ label: string; targetUrl: string; status: string; rowCount: number; columnCount: number }>;
+    columns: string[];
+    rows: Record<string, any>[];
+    abstractRows: Record<string, any>[];
+  } | null>(null);
+  const [robotMixSearch, setRobotMixSearch] = useState("");
+  const [robotMixVisibleCount, setRobotMixVisibleCount] = useState(100);
   const [reportSearch, setReportSearch] = useState("");
   const [isScrapingLive, setIsScrapingLive] = useState(false);
   const [scrapeProgress, setScrapeProgress] = useState(0);
@@ -116,12 +164,125 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
 
   useEffect(() => {
     loadCustomPortalLinks().then(setCustomLinks);
+    const unsubConfig = subscribePortalRoleConfig(setRoleConfig);
+    const handleSync = () => {
+      loadCustomPortalLinks().then(setCustomLinks);
+    };
+    window.addEventListener("ev-portal-config-updated", handleSync);
+    return () => {
+      unsubConfig();
+      window.removeEventListener("ev-portal-config-updated", handleSync);
+    };
   }, []);
+
+  useEffect(() => {
+    if (initialPreviewRole) {
+      setAdminPreviewRole(initialPreviewRole);
+      setUserLevel(initialPreviewRole);
+    }
+  }, [initialPreviewRole]);
+
+  const detectedWebsiteRole = useMemo(
+    () => detectPortalRoleFromProfile(userProfile, userId),
+    [userProfile, userId]
+  );
+
+  // Auto-sync userLevel with website profile designation unless SuperAdmin chose an explicit preview role
+  useEffect(() => {
+    if (adminPreviewRole && (isSuperAdmin || embeddedInAdmin || checkAdminAccess())) {
+      setUserLevel(adminPreviewRole);
+    } else if (roleConfig.portalMode === 'auto' || userProfile) {
+      setUserLevel(detectedWebsiteRole);
+    }
+  }, [adminPreviewRole, detectedWebsiteRole, roleConfig.portalMode, userProfile, isSuperAdmin, embeddedInAdmin]);
+
+  // Keep activeReport aligned with Admin's role-allowed reports
+  const allowedReportsForRole = useMemo(() => {
+    const configured = roleConfig.roleReports[userLevel];
+    return configured && configured.length > 0
+      ? configured
+      : DEFAULT_PORTAL_ROLE_CONFIG.roleReports[userLevel];
+  }, [roleConfig.roleReports, userLevel]);
+
+  useEffect(() => {
+    if (!allowedReportsForRole.includes(activeReport as PortalReportId)) {
+      const nextDefault = roleConfig.defaultReportByRole[userLevel];
+      setActiveReport(
+        allowedReportsForRole.includes(nextDefault) ? nextDefault : allowedReportsForRole[0]
+      );
+    }
+  }, [allowedReportsForRole, activeReport, roleConfig.defaultReportByRole, userLevel]);
+
+  const handleAdminSwitchPreviewRole = (nextRole: PortalRole) => {
+    setAdminPreviewRole(nextRole);
+    setUserLevel(nextRole);
+    const allowed = roleConfig.roleReports[nextRole] || DEFAULT_PORTAL_ROLE_CONFIG.roleReports[nextRole];
+    const nextDefault = roleConfig.defaultReportByRole[nextRole];
+    setActiveReport(allowed.includes(nextDefault) ? nextDefault : allowed[0] || 'full_portal');
+    setSelectedMandalForDrilldown(null);
+  };
 
   const visibleCustomLinks = useMemo(
     () => customLinks.filter((l) => l.roles.includes(userLevel)),
     [customLinks, userLevel]
   );
+
+  const visibleRobotMixRecipes = useMemo(
+    () => (roleConfig.robotMixRecipes || []).filter((r) => r.roles.includes(userLevel)),
+    [roleConfig.robotMixRecipes, userLevel]
+  );
+
+  const handleRunRobotMix = async (recipe: RobotMixRecipe) => {
+    setActiveMixRecipeId(recipe.id);
+    setIsRunningRobotMix(true);
+    try {
+      const resp = await fetch("/api/epanchayat/robot-mix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sources: recipe.sources,
+          mergeMode: recipe.mergeMode,
+          joinKeyHint: recipe.joinKeyHint || "GP Name",
+          includeSummaryRow: recipe.includeSummaryRow !== false,
+          epSessionId,
+        }),
+      });
+      const data = await resp.json();
+      if (data?.success) {
+        setRobotMixVisibleCount(100);
+        setRobotMixOutput({
+          recipeTitle: recipe.title,
+          elapsedMs: data.elapsedMs || 0,
+          isSimulatedPreview: data.isSimulatedPreview,
+          joinKeyUsed: data.joinKeyUsed || recipe.joinKeyHint || "GP Name",
+          sourceStats: data.sourceStats || [],
+          columns: data.columns || [],
+          rows: data.rows || [],
+          abstractRows: data.abstractRows || [],
+        });
+        if (addToast) addToast(`⚡ రోబో మిక్స్ ${data.elapsedMs || 0}ms లో పూర్తయింది!`, "success");
+      } else if (addToast) {
+        addToast(data?.error || "Robot Mix error", "error");
+      }
+    } catch (e: any) {
+      if (addToast) addToast(e?.message || "Server connection error", "error");
+    } finally {
+      setIsRunningRobotMix(false);
+    }
+  };
+
+  const handleDownloadRobotMixExcel = () => {
+    if (!robotMixOutput || robotMixOutput.rows.length === 0) return;
+    const wb = XLSX.utils.book_new();
+    const wsMaster = XLSX.utils.json_to_sheet(robotMixOutput.rows);
+    XLSX.utils.book_append_sheet(wb, wsMaster, "Master Mixed Report");
+    if (robotMixOutput.abstractRows && robotMixOutput.abstractRows.length > 0) {
+      const wsAbstract = XLSX.utils.json_to_sheet(robotMixOutput.abstractRows);
+      XLSX.utils.book_append_sheet(wb, wsAbstract, "Group Abstract");
+    }
+    XLSX.writeFile(wb, `eVedhika_RobotMix_${userLevel}_${Date.now()}.xlsx`);
+    if (addToast) addToast("Merged Master Excel (.xlsx) డౌన్‌లోడ్ అయింది!", "success");
+  };
 
   const handleOpenCustomLink = (rawUrl: string) => {
     const normalized = normalizeEpanchayatTarget(rawUrl);
@@ -674,7 +835,7 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
   }, [userLevel, gpName, dcbGpsData]);
 
   // Scrape trigger
-  const handleTriggerScrape = (reportKey: 'full_portal' | 'balance_14_1' | 'thursday_entry' | 'dsr' | 'inspections' | 'mas' | 'tax_dcb') => {
+  const handleTriggerScrape = (reportKey: PortalReportId) => {
     setActiveReport(reportKey);
     setIsScrapingLive(true);
     setScrapeProgress(25);
@@ -749,7 +910,7 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
         "Pending Accounts": r.missing.join(", ") || "None",
         "Updated On": r.updatedOn
       }));
-    } else if (userLevel === 'district') {
+    } else if (userLevel === 'district' || userLevel === 'dlpo') {
       wsData = districtMandalAbstractData.map((r, i) => ({
         "Sl. No": i + 1,
         "Mandal Name": r.mandal,
@@ -776,20 +937,27 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
   return (
     <div className="space-y-6">
       {/* Top Header Navigation */}
-      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-        <button
-          onClick={onBackToHome}
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-blue-600 transition-colors cursor-pointer group"
-        >
-          <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-          <span>హోమ్ పేజీకి తిరిగి వెళ్లండి (Back to Home)</span>
-        </button>
+      {!embeddedInAdmin && (
+        <div className="flex items-center justify-between pb-2 border-b border-slate-200 flex-wrap gap-2">
+          <button
+            onClick={onBackToHome}
+            className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-blue-600 transition-colors cursor-pointer group"
+          >
+            <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
+            <span>హోమ్ పేజీకి తిరిగి వెళ్లండి (Back to Home)</span>
+          </button>
 
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-          <Globe size={14} className="text-emerald-600" />
-          <span>అధికారిక తెలంగాణ పంచాయతీరాజ్ e-Panchayat ఆటోమేషన్ పోర్టల్</span>
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-500 flex-wrap">
+            <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-black">
+              {roleConfig.portalMode === 'auto'
+                ? '⚡ Auto Website Designation Mode'
+                : '🎛️ Admin Selected Reports Mode'}
+            </span>
+            <Globe size={14} className="text-emerald-600" />
+            <span>అధికారిక తెలంగాణ పంచాయతీరాజ్ e-Panchayat ఆటోమేషన్ పోర్టల్</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main Banner */}
       <div className="p-6 sm:p-8 bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 rounded-3xl text-white shadow-xl relative overflow-hidden border border-indigo-500/20">
@@ -802,7 +970,13 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
             <h1 className="text-xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-3 flex-wrap">
               Online Reporting Module
               <span className="text-xs sm:text-sm font-bold text-emerald-300 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-400/30">
-                {userLevel === 'gp' ? 'గ్రామ పంచాయతీ కార్యదర్శి కన్సోల్' : userLevel === 'mandal' ? 'మండల్ పంచాయతీ ఆఫీసర్ (MPO) కన్సోల్' : 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO) కన్సోల్'}
+                {userLevel === 'gp'
+                  ? 'గ్రామ పంచాయతీ కార్యదర్శి కన్సోల్'
+                  : userLevel === 'mandal'
+                    ? 'మండల్ పంచాయతీ ఆఫీసర్ (MPO) కన్సోల్'
+                    : userLevel === 'dlpo'
+                      ? 'డివిజనల్ పంచాయతీ ఆఫీసర్ (DLPO) కన్సోల్'
+                      : 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO) కన్సోల్'}
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1.5 max-w-2xl leading-relaxed">
@@ -1112,11 +1286,23 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
                   <span>Office ID: <strong className="text-white font-black">{userId || "254823"}</strong></span>
                   <span className="text-slate-500">•</span>
                   <span className="text-amber-300 font-bold">
-                    {userLevel === 'gp' ? 'పంచాయతీ కార్యదర్శి (Panchayat Secretary)' : userLevel === 'mandal' ? 'మండల్ పంచాయతీ ఆఫీసర్ (MPO)' : 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO)'}
+                    {userLevel === 'gp'
+                      ? 'పంచాయతీ కార్యదర్శి (Panchayat Secretary)'
+                      : userLevel === 'mandal'
+                        ? 'మండల్ పంచాయతీ ఆఫీసర్ (MPO)'
+                        : userLevel === 'dlpo'
+                          ? 'డివిజనల్ పంచాయతీ ఆఫీసర్ (DLPO)'
+                          : 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO)'}
                   </span>
                   <span className="text-slate-500">•</span>
                   <span className="text-emerald-300 font-bold">
-                    {userLevel === 'gp' ? gpName : userLevel === 'mandal' ? mandalName : districtName}
+                    {userLevel === 'gp'
+                      ? gpName
+                      : userLevel === 'mandal'
+                        ? mandalName
+                        : userLevel === 'dlpo'
+                          ? 'డివిజన్ పరిధి (Division Level)'
+                          : districtName}
                   </span>
                   <span className="text-slate-500">•</span>
                   <span className="text-slate-300">{districtName}</span>
@@ -1130,19 +1316,54 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
               </div>
             </div>
 
-            {/* Role Indicator (Locked automatically by Login ID - No manual toggle) */}
+            {/* Role Indicator + Mode Badge + Admin Role Preview Switcher */}
             <div className="flex items-center gap-2 flex-wrap justify-end">
+              {(isSuperAdmin || embeddedInAdmin || checkAdminAccess()) && (
+                <div className="flex items-center gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-700">
+                  <span className="text-[10px] font-black text-slate-400 px-1.5 uppercase">Preview:</span>
+                  {(['gp', 'mandal', 'dlpo', 'district'] as PortalRole[]).map((roleOption) => {
+                    const isSelected = userLevel === roleOption;
+                    return (
+                      <button
+                        key={roleOption}
+                        type="button"
+                        onClick={() => handleAdminSwitchPreviewRole(roleOption)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                          isSelected
+                            ? roleOption === 'gp'
+                              ? 'bg-emerald-500 text-slate-950 shadow-xs'
+                              : roleOption === 'mandal'
+                                ? 'bg-blue-500 text-white shadow-xs'
+                                : roleOption === 'dlpo'
+                                  ? 'bg-amber-400 text-slate-950 shadow-xs'
+                                  : 'bg-purple-500 text-white shadow-xs'
+                            : 'text-slate-300 hover:text-white hover:bg-slate-800'
+                        }`}
+                      >
+                        {PORTAL_ROLE_LABELS[roleOption].short}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="flex items-center px-3 py-1.5 rounded-xl text-xs font-bold border shadow-xs bg-slate-800/90 border-slate-700">
                 {userLevel === 'gp' && (
                   <span className="flex items-center gap-1.5 text-emerald-400">
                     <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>లాగిన్ స్థాయి: <strong>గ్రామ పంచాయతీ (GP Secretary)</strong></span>
+                    <span>లాగిన్ స్థాయి: <strong>గ్రామ పంచాయతీ (PS / GP)</strong></span>
                   </span>
                 )}
                 {userLevel === 'mandal' && (
                   <span className="flex items-center gap-1.5 text-blue-400">
                     <span className="w-2 h-2 rounded-full bg-blue-400"></span>
                     <span>లాగిన్ స్థాయి: <strong>మండల స్థాయి (MPO Console)</strong></span>
+                  </span>
+                )}
+                {userLevel === 'dlpo' && (
+                  <span className="flex items-center gap-1.5 text-amber-400">
+                    <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>లాగిన్ స్థాయి: <strong>డివిజనల్ స్థాయి (DLPO Console)</strong></span>
                   </span>
                 )}
                 {userLevel === 'district' && (
@@ -1154,6 +1375,9 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
               </div>
 
               <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-black text-indigo-200">
+                  {roleConfig.portalMode === 'auto' ? '⚡ Auto Designation' : '🎛️ Admin Selected'} ({allowedReportsForRole.length} Reports)
+                </span>
                 {(isSuperAdmin || checkAdminAccess()) && (
                   <button
                     type="button"
@@ -1164,20 +1388,31 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
                     <span>Admin Links ({customLinks.length})</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={handleDisconnectSession}
-                  className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                >
-                  <LogOut size={13} />
-                  <span>లాగౌట్</span>
-                </button>
+                {embeddedInAdmin && modalStep === 'console' ? (
+                  <button
+                    type="button"
+                    onClick={() => setModalStep(1)}
+                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <Lock size={13} />
+                    <span>e-Panchayat Login</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDisconnectSession}
+                    className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                  >
+                    <LogOut size={13} />
+                    <span>లాగౌట్</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Module Tabs (Tailored dynamically based on User Level) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
+          {/* Module Tabs (Filtered dynamically by Role & Admin Role Config) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3">
             {[
               { 
                 id: 'full_portal', 
@@ -1228,7 +1463,16 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
                 icon: Layers, 
                 color: 'border-indigo-500 bg-indigo-50/70 text-indigo-900' 
               },
-            ].map((tab) => (
+              { 
+                id: 'robot_mix', 
+                label: '⚡ రోబో మాస్టర్ మిక్స్', 
+                sub: `Auto Merge (${visibleRobotMixRecipes.length} Recipes)`, 
+                icon: Sparkles, 
+                color: 'border-amber-500 bg-amber-50/80 text-amber-950' 
+              },
+            ]
+              .filter((tab) => allowedReportsForRole.includes(tab.id as PortalReportId))
+              .map((tab) => (
               <button
                 key={tab.id}
                 type="button"
@@ -1571,8 +1815,8 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
                 </div>
               )}
 
-              {/* LEVEL 3: DISTRICT (DPO) ABSTRACT VIEW WITH MANDAL DRILLDOWN */}
-              {userLevel === 'district' && (
+              {/* LEVEL 3: DISTRICT / DLPO ABSTRACT VIEW WITH MANDAL DRILLDOWN */}
+              {(userLevel === 'district' || userLevel === 'dlpo') && (
                 <div className="space-y-4">
                   {selectedMandalForDrilldown ? (
                     <div className="space-y-3">
@@ -2167,6 +2411,215 @@ export function OnlinePortalSuite({ onBackToHome, onNavigateTab, addToast, isSup
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB 8: ZERO-OFFLINE ROBOT MASTER MIX EXECUTION CONSOLE             */}
+      {/* =================================================================== */}
+      {activeReport === 'robot_mix' && (
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 className="font-black text-base text-slate-900 flex items-center gap-2">
+                <Sparkles size={18} className="text-amber-500" />
+                <span>రోబో మాస్టర్ మిక్స్ రిపోర్ట్ ఇంజిన్ ({PORTAL_ROLE_LABELS[userLevel].short})</span>
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                ఆఫ్‌లైన్ ఫైల్స్ అప్‌లోడ్ అవసరం లేకుండానే లైవ్ పోర్టల్ షీట్లను రోబో సెకన్లలో కలిపి తక్షణ Output & Excel ఇస్తుంది.
+              </p>
+            </div>
+            {robotMixOutput && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadRobotMixExcel}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download size={14} />
+                  <span>Download Merged Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer size={14} />
+                  <span>Print</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {visibleRobotMixRecipes.length === 0 ? (
+            <div className="p-8 text-center rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">
+              ఈ రోల్ ({PORTAL_ROLE_LABELS[userLevel].te}) కోసం ఇంకా Robot Mix Recipe లు లేవు. Admin Panel -&gt; Robot Mix Recipes లో యాడ్ చేయండి.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {visibleRobotMixRecipes.map((recipe) => {
+                const isSelected = activeMixRecipeId === recipe.id;
+                return (
+                  <div
+                    key={recipe.id}
+                    className={`p-4 rounded-2xl border-2 transition-all space-y-3 ${
+                      isSelected ? "border-amber-500 bg-amber-50/40" : "border-slate-200 bg-slate-50/40"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 text-[10px] font-black uppercase">
+                          {recipe.mergeMode === "join_key" ? "Key Join Mix" : "Multi-Sheet Abstract"}
+                        </span>
+                        <h4 className="text-sm font-black text-slate-900 mt-1">{recipe.title}</h4>
+                        {recipe.subtitle && <p className="text-[11px] text-slate-500 mt-0.5">{recipe.subtitle}</p>}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {recipe.sources.map((s, idx) => (
+                        <span key={s.id || idx} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                          {idx + 1}. {s.label}
+                        </span>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isRunningRobotMix}
+                      onClick={() => handleRunRobotMix(recipe)}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-60"
+                    >
+                      <Play size={14} />
+                      <span>
+                        {isRunningRobotMix && isSelected
+                          ? "Robot Fetching & Merging Live Sheets..."
+                          : "⚡ Run Robot Mix (1-Click Auto Output)"}
+                      </span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {robotMixOutput && (
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div className="text-xs font-bold text-emerald-950">
+                  ✅ <strong>{robotMixOutput.recipeTitle}</strong> •{" "}
+                  <span className="text-emerald-700">{robotMixOutput.elapsedMs}ms లో రోబో పూర్తి చేసింది</span> • Join Key:{" "}
+                  <span className="font-mono">{robotMixOutput.joinKeyUsed}</span>
+                  {robotMixOutput.isSimulatedPreview ? " (Preview Sample Mode — Live Session Connected Ready)" : ""}
+                </div>
+                <input
+                  type="text"
+                  value={robotMixSearch}
+                  onChange={(e) => setRobotMixSearch(e.target.value)}
+                  placeholder="GP / Mandal పేరు వెతకండి..."
+                  className="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs outline-none w-56"
+                />
+              </div>
+
+              {robotMixOutput.abstractRows.length > 0 && (
+                <div className="overflow-x-auto border border-indigo-200 rounded-2xl">
+                  <div className="px-4 py-2 bg-indigo-950 text-white text-xs font-black">
+                    📊 Group Totals / Abstract Summary ({robotMixOutput.abstractRows.length})
+                  </div>
+                  <table className="w-full text-[11px] text-left border-collapse">
+                    <thead className="bg-indigo-50 text-indigo-950">
+                      <tr>
+                        {Object.keys(robotMixOutput.abstractRows[0]).map((col) => (
+                          <th key={col} className="px-3 py-2 font-black border-r border-indigo-100 whitespace-nowrap">
+                            {col}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-indigo-100 bg-white">
+                      {robotMixOutput.abstractRows.map((r, i) => (
+                        <tr key={i} className="font-bold text-slate-900">
+                          {Object.keys(robotMixOutput.abstractRows[0]).map((col) => (
+                            <td key={col} className="px-3 py-2 border-r border-indigo-50 whitespace-nowrap">
+                              {String(r[col] ?? "")}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                <table className="w-full text-[11px] text-left border-collapse">
+                  <thead className="bg-slate-900 text-white">
+                    <tr>
+                      <th className="px-3 py-2 font-bold border-r border-slate-700">#</th>
+                      {robotMixOutput.columns.map((col) => (
+                        <th key={col} className="px-3 py-2 font-bold border-r border-slate-700 whitespace-nowrap">
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {(() => {
+                      const q = robotMixSearch.trim().toLowerCase();
+                      const filtered = q
+                        ? robotMixOutput.rows.filter((row) =>
+                            Object.values(row).some((v) => String(v ?? "").toLowerCase().includes(q))
+                          )
+                        : robotMixOutput.rows;
+                      return filtered.slice(0, robotMixVisibleCount).map((row, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50">
+                          <td className="px-3 py-2 border-r border-slate-200 text-slate-400">{idx + 1}</td>
+                          {robotMixOutput.columns.map((col) => (
+                            <td key={col} className="px-3 py-2 border-r border-slate-200 whitespace-nowrap font-medium text-slate-800">
+                              {String(row[col] ?? "")}
+                            </td>
+                          ))}
+                        </tr>
+                      ));
+                    })()}
+                  </tbody>
+                </table>
+              </div>
+              {(() => {
+                const q = robotMixSearch.trim().toLowerCase();
+                const totalMatched = q
+                  ? robotMixOutput.rows.filter((row) =>
+                      Object.values(row).some((v) => String(v ?? "").toLowerCase().includes(q))
+                    ).length
+                  : robotMixOutput.rows.length;
+                if (totalMatched <= robotMixVisibleCount) return null;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
+                    <span className="font-bold text-slate-600">
+                      Showing {Math.min(robotMixVisibleCount, totalMatched).toLocaleString()} of{" "}
+                      <strong>{totalMatched.toLocaleString()}</strong> rows (మొత్తం డేటా Excel లో డౌన్‌లోడ్ అవుతుంది)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRobotMixVisibleCount((c) => c + 200)}
+                        className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
+                      >
+                        Show +200 More
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRobotMixVisibleCount(totalMatched)}
+                        className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-bold cursor-pointer"
+                      >
+                        Show All ({totalMatched.toLocaleString()})
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>

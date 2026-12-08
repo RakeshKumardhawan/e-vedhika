@@ -1,9 +1,37 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from "firebase/firestore";
 import { db } from "../../firebase";
-import { Plus, Trash2, Link2, X, ExternalLink, ShieldCheck, FileText, Edit3, Globe, Play, RefreshCw, Pencil, ArrowLeft, ArrowRight, Home, Lock, Maximize2, Minimize2 } from "lucide-react";
+import {
+  Plus, Trash2, Link2, X, ExternalLink, ShieldCheck, FileText, Edit3, Globe,
+  Play, RefreshCw, Pencil, ArrowLeft, ArrowRight, Home, Lock, Maximize2, Minimize2,
+  Sliders, Monitor, Users, CheckSquare, Square, Save, Sparkles
+} from "lucide-react";
+import {
+  DEFAULT_PORTAL_ROLE_CONFIG,
+  OnlinePortalRoleConfig,
+  PORTAL_REPORT_MODULES,
+  PORTAL_ROLE_LABELS,
+  PortalConfigMode,
+  PortalReportId,
+  PortalRole as ConfigPortalRole,
+  RobotMixRecipe,
+  RobotMixSourceConfig,
+  savePortalRoleConfig,
+  subscribePortalRoleConfig,
+} from "../utils/portalRoleConfig";
+import type { RobotMixMergeMode } from "../utils/robotSheetMerger";
 
-export type PortalRole = "gp" | "mandal" | "district";
+const LazyOnlinePortalSuite = React.lazy(() =>
+  import("./OnlinePortalSuite").then((mod) => ({ default: mod.OnlinePortalSuite }))
+);
+
+function notifyPortalConfigUpdated() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("ev-portal-config-updated"));
+  }
+}
+
+export type PortalRole = ConfigPortalRole;
 export type PortalLinkCategory = "report" | "entry";
 
 export interface PortalCustomLink {
@@ -159,7 +187,7 @@ export function AdminLinkManagerModal({
                 Admin Link Manager — Role-Wise Reports & Entries
               </h3>
               <p className="text-[11px] text-slate-300">
-                PS (GP), MPO (Mandal), DPO (District) లకు వేర్వేరుగా e-Panchayat లింకులు జోడించండి.
+                PS (GP), MPO (Mandal), DLPO (Divisional), DPO (District) లకు వేర్వేరుగా e-Panchayat లింకులు జోడించండి.
               </p>
             </div>
           </div>
@@ -263,6 +291,7 @@ export function AdminLinkManagerModal({
                 {[
                   { id: "gp" as PortalRole, label: "PS (GP)" },
                   { id: "mandal" as PortalRole, label: "MPO (Mandal)" },
+                  { id: "dlpo" as PortalRole, label: "DLPO (Divisional)" },
                   { id: "district" as PortalRole, label: "DPO (District)" },
                 ].map((r) => (
                   <label
@@ -377,6 +406,15 @@ export function AdminLinkManagerModal({
 
 interface AdminOnlineReportingPanelProps {
   onOpenPortal: () => void;
+  userProfile?: {
+    designation?: string;
+    role?: string;
+    name?: string;
+    gpName?: string;
+    mandalName?: string;
+    districtName?: string;
+  } | null;
+  addToast?: (message: string, type?: "success" | "error" | "info") => void;
 }
 
 const EP_WORKER_BASE = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
@@ -405,8 +443,33 @@ function makeBlankTab(num: number): BrowserTab {
   };
 }
 
-export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReportingPanelProps) {
+export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast }: AdminOnlineReportingPanelProps) {
+  const [adminViewMode, setAdminViewMode] = useState<"portal" | "role_setup" | "robot_mix" | "links_browser">("portal");
+  const [previewRole, setPreviewRole] = useState<ConfigPortalRole>("gp");
+  const [roleConfig, setRoleConfig] = useState<OnlinePortalRoleConfig>(DEFAULT_PORTAL_ROLE_CONFIG);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [configSavedNotice, setConfigSavedNotice] = useState("");
   const [links, setLinks] = useState<PortalCustomLink[]>([]);
+
+  // Robot Mix Recipe Editor State
+  const [mixTitle, setMixTitle] = useState("");
+  const [mixSubtitle, setMixSubtitle] = useState("");
+  const [mixMergeMode, setMixMergeMode] = useState<RobotMixMergeMode>("join_key");
+  const [mixJoinKeyHint, setMixJoinKeyHint] = useState("GP Name");
+  const [mixRoles, setMixRoles] = useState<ConfigPortalRole[]>(["mandal", "dlpo", "district"]);
+  const [mixSources, setMixSources] = useState<RobotMixSourceConfig[]>([
+    { id: "s1", label: "GM-R 14.1 Balance", targetUrl: "/epmis/GPClosingBalanceReport.aspx", prefix: "14-1" },
+    { id: "s2", label: "House Tax DCB", targetUrl: "/epmis/allgpdata.jsp", prefix: "DCB" },
+  ]);
+  const [editingMixId, setEditingMixId] = useState<string | null>(null);
+  const [testingMixResult, setTestingMixResult] = useState<{
+    recipeTitle: string;
+    elapsedMs: number;
+    isSimulatedPreview?: boolean;
+    columns: string[];
+    rows: Record<string, any>[];
+  } | null>(null);
+  const [isTestingMix, setIsTestingMix] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -432,7 +495,132 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
       setLinks(res);
       setLoading(false);
     });
+    const unsub = subscribePortalRoleConfig((cfg) => setRoleConfig(cfg));
+    return () => unsub();
   }, []);
+
+  const handleToggleRoleReport = (role: ConfigPortalRole, reportId: PortalReportId) => {
+    setRoleConfig((prev) => {
+      const currentList = prev.roleReports[role] || [];
+      const exists = currentList.includes(reportId);
+      if (exists && currentList.length <= 1) {
+        if (addToast) addToast("కనీసం ఒక్క రిపోర్ట్ అయినా తప్పనిసరిగా ఉండాలి.", "error");
+        return prev;
+      }
+      const nextList = exists ? currentList.filter((id) => id !== reportId) : [...currentList, reportId];
+      const nextDefault = nextList.includes(prev.defaultReportByRole[role])
+        ? prev.defaultReportByRole[role]
+        : nextList[0];
+      return {
+        ...prev,
+        roleReports: {
+          ...prev.roleReports,
+          [role]: nextList,
+        },
+        defaultReportByRole: {
+          ...prev.defaultReportByRole,
+          [role]: nextDefault,
+        },
+      };
+    });
+  };
+
+  const handleSaveRoleConfig = async () => {
+    setIsSavingConfig(true);
+    setConfigSavedNotice("");
+    try {
+      const saved = await savePortalRoleConfig(roleConfig);
+      setRoleConfig(saved);
+      notifyPortalConfigUpdated();
+      const msg = "PS / MPO / DLPO / DPO Role Reports సెట్టింగ్స్ సేవ్ అయ్యాయి!";
+      setConfigSavedNotice(msg);
+      if (addToast) addToast(msg, "success");
+    } finally {
+      setIsSavingConfig(false);
+    }
+  };
+
+  const handleSaveMixRecipe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validSources = mixSources.filter((s) => s.label.trim() && s.targetUrl.trim());
+    if (!mixTitle.trim() || validSources.length < 2) {
+      if (addToast) addToast("టైటిల్ మరియు కనీసం 2 రిపోర్ట్ URL సోర్స్‌లు ఇవ్వండి.", "error");
+      return;
+    }
+    const nextRecipe: RobotMixRecipe = {
+      id: editingMixId || `mix_${Date.now()}`,
+      title: mixTitle.trim(),
+      subtitle: mixSubtitle.trim(),
+      roles: mixRoles.length > 0 ? mixRoles : ["mandal", "dlpo", "district"],
+      mergeMode: mixMergeMode,
+      joinKeyHint: mixJoinKeyHint.trim() || "GP Name",
+      includeSummaryRow: true,
+      sources: validSources.map((s, idx) => ({
+        ...s,
+        id: s.id || `src_${idx}`,
+        label: s.label.trim(),
+        targetUrl: s.targetUrl.trim(),
+        prefix: (s.prefix || s.label).trim(),
+      })),
+      createdAt: Date.now(),
+    };
+    const nextRecipes = editingMixId
+      ? roleConfig.robotMixRecipes.map((r) => (r.id === editingMixId ? nextRecipe : r))
+      : [nextRecipe, ...(roleConfig.robotMixRecipes || [])];
+    const nextCfg = { ...roleConfig, robotMixRecipes: nextRecipes };
+    setRoleConfig(nextCfg);
+    await savePortalRoleConfig(nextCfg);
+    notifyPortalConfigUpdated();
+    setEditingMixId(null);
+    setMixTitle("");
+    setMixSubtitle("");
+    if (addToast) addToast("Robot Mix Recipe సేవ్ చేయబడింది!", "success");
+  };
+
+  const handleDeleteMixRecipe = async (id: string) => {
+    const nextCfg = {
+      ...roleConfig,
+      robotMixRecipes: (roleConfig.robotMixRecipes || []).filter((r) => r.id !== id),
+    };
+    setRoleConfig(nextCfg);
+    await savePortalRoleConfig(nextCfg);
+    notifyPortalConfigUpdated();
+    if (addToast) addToast("Recipe తొలగించబడింది.", "info");
+  };
+
+  const handleTestRobotMixRecipe = async (recipe: RobotMixRecipe) => {
+    setIsTestingMix(true);
+    setTestingMixResult(null);
+    try {
+      const resp = await fetch("/api/epanchayat/robot-mix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sources: recipe.sources,
+          mergeMode: recipe.mergeMode,
+          joinKeyHint: recipe.joinKeyHint || "GP Name",
+          includeSummaryRow: recipe.includeSummaryRow !== false,
+        }),
+      });
+      const data = await resp.json();
+      if (data?.success) {
+        setTestingMixResult({
+          recipeTitle: recipe.title,
+          elapsedMs: data.elapsedMs || 0,
+          isSimulatedPreview: data.isSimulatedPreview,
+          columns: data.columns || [],
+          rows: data.rows || [],
+        });
+        if (addToast) addToast(`Robot Merge పూర్తి (${data.elapsedMs}ms)`, "success");
+      } else if (addToast) {
+        addToast(data?.error || "Test failed", "error");
+      }
+    } catch (err: any) {
+      if (addToast) addToast(err?.message || "Server error", "error");
+    } finally {
+      setIsTestingMix(false);
+    }
+  };
 
   const toggleRole = (role: PortalRole) => {
     setRoles((prev) =>
@@ -562,6 +750,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
       const updatedList = links.map((l) => (l.id === editingId ? updatedItem : l));
       localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(updatedList));
       setLinks(updatedList);
+      notifyPortalConfigUpdated();
       if (!editingId.startsWith("local_")) {
         try {
           await updateDoc(doc(db, COLLECTION_NAME, editingId), {
@@ -596,6 +785,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
       const updated = [{ id: ref.id, ...newItem }, ...links];
       localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(updated));
       setLinks(updated);
+      notifyPortalConfigUpdated();
       setTitle("");
       setSubtitle("");
       setTargetUrl("");
@@ -604,6 +794,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
       const updated = [{ id: localId, ...newItem }, ...links];
       localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(updated));
       setLinks(updated);
+      notifyPortalConfigUpdated();
       setTitle("");
       setSubtitle("");
       setTargetUrl("");
@@ -632,6 +823,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
     const updated = links.filter((l) => l.id !== id);
     localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(updated));
     setLinks(updated);
+    notifyPortalConfigUpdated();
     if (!id.startsWith("local_")) {
       try {
         await deleteDoc(doc(db, COLLECTION_NAME, id));
@@ -646,31 +838,645 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
   return (
     <div className="space-y-6 pb-16">
       {/* Header Banner */}
-      <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
+      <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-md">
         <div className="flex items-start gap-3">
           <div className="p-2.5 rounded-2xl bg-emerald-500/20 border border-emerald-400/30">
             <Globe size={22} className="text-emerald-400" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-black">
-              Online Reporting Module — SuperAdmin Live Browser & Link Manager
-            </h2>
-            <p className="text-xs text-slate-300 mt-0.5">
-              డిపార్ట్‌మెంట్ లాగిన్ అవసరం లేకుండానే ఇక్కడే ఏ లింక్‌నైనా Live Browser లో నడపండి, Edit చేయండి మరియు PS / MPO / DPO లకు Assign చేయండి.
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base sm:text-lg font-black">
+                Online Reporting Portal — Admin Console (`/online_portal` Integrated)
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-black text-indigo-200">
+                {roleConfig.portalMode === "auto"
+                  ? "Mode 1: Auto Role Detection"
+                  : "Mode 2: Admin Selected Reports"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 mt-1">
+              పంచాయతీ కార్యదర్శి (PS) మరియు మండల పంచాయతీ అధికారి (MPO) లకు రిపోర్ట్స్ & కస్టమ్ లింకులు ఇక్కడే సెట్ చేయండి మరియు లైవ్ పోర్టల్ నడపండి.
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onOpenPortal}
-          className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-2 shrink-0 cursor-pointer"
-        >
-          <ExternalLink size={14} />
-          <span>Open User Portal</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button
+            type="button"
+            onClick={onOpenPortal}
+            className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-2 cursor-pointer"
+          >
+            <ExternalLink size={14} />
+            <span>Open Full-Page `/online_portal`</span>
+          </button>
+        </div>
       </div>
 
-      {/* CHROME-STYLE MULTI-TAB LIVE BROWSER (No Departmental Login Required) */}
+      {/* Admin Workspace Sub-Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAdminViewMode("portal")}
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              adminViewMode === "portal"
+                ? "bg-slate-900 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Monitor size={15} className={adminViewMode === "portal" ? "text-emerald-400" : ""} />
+            <span>Live `/online_portal` Console</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminViewMode("role_setup")}
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              adminViewMode === "role_setup"
+                ? "bg-indigo-700 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Sliders size={15} />
+            <span>PS / MPO / DLPO / DPO Role Setup</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminViewMode("robot_mix")}
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              adminViewMode === "robot_mix"
+                ? "bg-amber-500 text-slate-950 shadow-sm"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Sparkles size={15} />
+            <span>Robot Mix Recipes ({roleConfig.robotMixRecipes?.length || 0})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminViewMode("links_browser")}
+            className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer ${
+              adminViewMode === "links_browser"
+                ? "bg-emerald-700 text-white shadow-sm"
+                : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            <Link2 size={15} />
+            <span>Custom Links & Admin Browser ({links.length})</span>
+          </button>
+        </div>
+
+        {/* Quick Preview Role Bar */}
+        <div className="flex items-center gap-1.5 px-2 flex-wrap">
+          <span className="text-[11px] font-bold text-slate-500">Preview As:</span>
+          {(["gp", "mandal", "dlpo", "district"] as ConfigPortalRole[]).map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => {
+                setPreviewRole(r);
+                if (adminViewMode !== "portal") setAdminViewMode("portal");
+              }}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-black cursor-pointer transition-all ${
+                previewRole === r
+                  ? "bg-amber-400 text-slate-950"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              {PORTAL_ROLE_LABELS[r].short}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* VIEW 1: EMBEDDED LIVE /online_portal CONSOLE INSIDE ADMIN PANEL */}
+      {adminViewMode === "portal" && (
+        <div className="bg-slate-50/70 border border-slate-200 rounded-3xl p-4 sm:p-5">
+          <Suspense
+            fallback={
+              <div className="p-10 text-center text-xs font-bold text-slate-500">
+                Loading `/online_portal` Console inside Admin Panel...
+              </div>
+            }
+          >
+            <LazyOnlinePortalSuite
+              embeddedInAdmin
+              isSuperAdmin
+              userProfile={userProfile}
+              addToast={addToast}
+              initialPreviewRole={previewRole}
+              onBackToHome={onOpenPortal}
+            />
+          </Suspense>
+        </div>
+      )}
+
+      {/* VIEW 2: PS / MPO / DPO TWO-MODE ROLE & REPORTS CONFIGURATOR */}
+      {adminViewMode === "role_setup" && (
+        <div className="space-y-6">
+          {/* Two Working Modes Selector */}
+          <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <Sparkles size={18} className="text-indigo-600" />
+                  <span>రెండు విధాల పోర్టల్ మోడ్స్ (Two Modes of Role Reporting)</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  లాగిన్ అయిన అధికారి హోదా ఆధారంగా లేదా అడ్మిన్ సెలెక్ట్ చేసిన రిపోర్ట్స్ & లింక్స్ ఆధారంగా పోర్టల్ ఎలా ఓపెన్ కావాలో ఎంచుకోండి.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleSaveRoleConfig}
+                disabled={isSavingConfig}
+                className="px-5 py-2.5 rounded-2xl bg-indigo-700 hover:bg-indigo-600 text-white font-black text-xs flex items-center gap-2 cursor-pointer disabled:opacity-60 shrink-0 shadow-sm"
+              >
+                <Save size={15} />
+                <span>{isSavingConfig ? "Saving..." : "Save Role Settings"}</span>
+              </button>
+            </div>
+
+            {configSavedNotice && (
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                ✅ {configSavedNotice}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[
+                {
+                  id: "auto" as PortalConfigMode,
+                  title: "విధానం 1: వెబ్‌సైట్ హోదా ఆధారిత మోడ్ (Auto Designation)",
+                  sub: "Website User Profile (PS / MPO / DPO) & e-Panchayat Login ID ద్వారా హోదా గుర్తించి, ఆ హోదాకు సెట్ చేసిన రిపోర్ట్స్ & కస్టమ్ లింక్స్ ఆటోమేటిక్‌గా ఓపెన్ అవుతాయి.",
+                },
+                {
+                  id: "custom" as PortalConfigMode,
+                  title: "విధానం 2: అడ్మిన్ సెలెక్ట్ చేసిన రిపోర్ట్స్ & లింక్స్ మాత్రమే (Admin Curated)",
+                  sub: "కింద మీరు PS మరియు MPO లకు టిక్ చేసిన రిపోర్ట్ ట్యాబ్స్ & మీరు ఆడ్ చేసిన కస్టమ్ e-Panchayat లింకులు మాత్రమే కనిపిస్తాయి మరియు అవే ప్రారంభమవుతాయి.",
+                },
+              ].map((modeOpt) => {
+                const active = roleConfig.portalMode === modeOpt.id;
+                return (
+                  <button
+                    key={modeOpt.id}
+                    type="button"
+                    onClick={() => setRoleConfig((prev) => ({ ...prev, portalMode: modeOpt.id }))}
+                    className={`text-left p-4 rounded-2xl border-2 transition-all cursor-pointer ${
+                      active
+                        ? "border-indigo-600 bg-indigo-50/70 shadow-xs"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-black text-slate-900">{modeOpt.title}</span>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                          active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-500"
+                        }`}
+                      >
+                        {active ? "ACTIVE" : "SELECT"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 mt-1.5 leading-relaxed">{modeOpt.sub}</p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Public Officer Access Toggle */}
+            <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
+              <div>
+                <div className="text-xs font-black text-slate-900">
+                  వెబ్‌సైట్‌లో లాగిన్ అయిన PS / MPO / DPO అధికారులకు `/online_portal` డైరెక్ట్ యాక్సెస్ ఇవ్వండి
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  ఆన్ చేస్తే లాగిన్ అయిన యూజర్లు వారి ప్రొఫైల్ హోదా (Designation) ప్రకారం తమ రోల్ రిపోర్ట్లను `/online_portal` లో చూడగలరు. ఆఫ్ చేస్తే Admin మాత్రమే చూడగలరు.
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={roleConfig.publicOfficerAccess}
+                onChange={(e) =>
+                  setRoleConfig((prev) => ({ ...prev, publicOfficerAccess: e.target.checked }))
+                }
+                className="w-5 h-5 accent-indigo-600 cursor-pointer shrink-0"
+              />
+            </label>
+          </div>
+
+          {/* Per-Role Report Checkboxes (PS vs MPO vs DLPO vs DPO) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+            {(["gp", "mandal", "dlpo", "district"] as ConfigPortalRole[]).map((role) => {
+              const roleMeta = PORTAL_ROLE_LABELS[role];
+              const enabledReports = roleConfig.roleReports[role] || [];
+              const customCountForRole = links.filter((l) => l.roles.includes(role)).length;
+              return (
+                <div
+                  key={role}
+                  className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs flex flex-col justify-between space-y-4"
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+                      <div>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                            role === "gp"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : role === "mandal"
+                                ? "bg-blue-100 text-blue-800"
+                                : role === "dlpo"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-purple-100 text-purple-800"
+                          }`}
+                        >
+                          <Users size={11} />
+                          <span>{roleMeta.short}</span>
+                        </span>
+                        <h4 className="text-sm font-black text-slate-900 mt-1.5">{roleMeta.te}</h4>
+                        <p className="text-[11px] text-slate-500">{roleMeta.en}</p>
+                      </div>
+                      <span className="text-[11px] font-black px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700">
+                        {enabledReports.length}/{PORTAL_REPORT_MODULES.length} Tabs
+                      </span>
+                    </div>
+
+                    {/* Default Opening Report */}
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        ఓపెన్ కాగానే రావాల్సిన డిఫాల్ట్ రిపోర్ట్ (Default Report)
+                      </label>
+                      <select
+                        value={roleConfig.defaultReportByRole[role]}
+                        onChange={(e) =>
+                          setRoleConfig((prev) => ({
+                            ...prev,
+                            defaultReportByRole: {
+                              ...prev.defaultReportByRole,
+                              [role]: e.target.value as PortalReportId,
+                            },
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-900 outline-none focus:border-indigo-500"
+                      >
+                        {PORTAL_REPORT_MODULES.filter((m) => enabledReports.includes(m.id)).map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.labelTe} ({m.labelEn})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Checkboxes for Built-in Modules */}
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-black text-slate-500 uppercase tracking-wide">
+                        అనుమతించబడిన రిపోర్ట్స్ (Enabled Modules)
+                      </div>
+                      {PORTAL_REPORT_MODULES.map((mod) => {
+                        const checked = enabledReports.includes(mod.id);
+                        return (
+                          <button
+                            key={mod.id}
+                            type="button"
+                            onClick={() => handleToggleRoleReport(role, mod.id)}
+                            className={`w-full text-left p-2.5 rounded-2xl border flex items-start gap-2.5 transition-all cursor-pointer ${
+                              checked
+                                ? "bg-indigo-50/60 border-indigo-200 text-slate-900"
+                                : "bg-slate-50/50 border-slate-200 text-slate-400 hover:text-slate-600"
+                            }`}
+                          >
+                            {checked ? (
+                              <CheckSquare size={16} className="text-indigo-600 shrink-0 mt-0.5" />
+                            ) : (
+                              <Square size={16} className="text-slate-400 shrink-0 mt-0.5" />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold truncate">{mod.labelTe}</div>
+                              <div className="text-[10px] text-slate-500 truncate">{mod.descriptionTe}</div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-600">
+                      Custom Links: <strong className="text-emerald-700">{customCountForRole}</strong>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoleFilter(role);
+                          setRoles([role]);
+                          setAdminViewMode("links_browser");
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold cursor-pointer"
+                      >
+                        + Links
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreviewRole(role);
+                          setAdminViewMode("portal");
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Preview →
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* VIEW 2B: ROBOT MIX RECIPES FOR MPO / DLPO / DPO */}
+      {adminViewMode === "robot_mix" && (
+        <div className="space-y-6">
+          <form onSubmit={handleSaveMixRecipe} className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <Sparkles size={18} className="text-amber-500" />
+                  <span>{editingMixId ? "Robot Mix Recipe మార్చండి" : "కొత్త Zero-Offline Robot Mix Recipe జోడించండి"}</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  ఆఫీసర్ కంప్యూటర్‌లో షీట్స్ డౌన్‌లోడ్ చేయాల్సిన అవసరం లేకుండా, రోబో ఒకేసారి 2–5 లైవ్ e-Panchayat లింక్‌ల నుండి డేటా లాగి సెకన్లలో మిక్స్ చేసి Output ఇస్తుంది.
+                </p>
+              </div>
+              {editingMixId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingMixId(null);
+                    setMixTitle("");
+                    setMixSubtitle("");
+                  }}
+                  className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input
+                type="text"
+                value={mixTitle}
+                onChange={(e) => setMixTitle(e.target.value)}
+                placeholder="Recipe Title (ఉదా: MPO DCB + DSR + 14-1 Master)"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-amber-500"
+              />
+              <input
+                type="text"
+                value={mixSubtitle}
+                onChange={(e) => setMixSubtitle(e.target.value)}
+                placeholder="చిన్న వివరణ (Optional)"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-amber-500"
+              />
+              <select
+                value={mixMergeMode}
+                onChange={(e) => setMixMergeMode(e.target.value as RobotMixMergeMode)}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold outline-none focus:border-amber-500"
+              >
+                <option value="join_key">Key Column Join / Mix (పక్కపక్కన కలపడం - GP/Mandal wise)</option>
+                <option value="append_consolidate">Multi-Sheet Consolidation (అన్ని షీట్లు కిందకు + Mandal Abstract)</option>
+              </select>
+              <input
+                type="text"
+                value={mixJoinKeyHint}
+                onChange={(e) => setMixJoinKeyHint(e.target.value)}
+                placeholder="Common Key Column (ఉదా: GP Name లేదా Mandal)"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-bold text-slate-600">ఏ హోదా అధికారులకు ఇవ్వాలి:</span>
+              {(["gp", "mandal", "dlpo", "district"] as ConfigPortalRole[]).map((role) => (
+                <label
+                  key={role}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer flex items-center gap-1.5 ${
+                    mixRoles.includes(role)
+                      ? "bg-amber-50 border-amber-400 text-amber-950"
+                      : "bg-white border-slate-200 text-slate-600"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={mixRoles.includes(role)}
+                    onChange={() =>
+                      setMixRoles((prev) =>
+                        prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role]
+                      )
+                    }
+                    className="accent-amber-600"
+                  />
+                  <span>{PORTAL_ROLE_LABELS[role].short}</span>
+                </label>
+              ))}
+            </div>
+
+            {/* Dynamic Source URLs List */}
+            <div className="space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-slate-800">
+                  లైవ్ e-Panchayat సోర్స్ లింక్స్ ({mixSources.length}) — రోబో వీటిని Parallel గా మిక్స్ చేస్తుంది:
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setMixSources((prev) => [
+                      ...prev,
+                      { id: `s_${Date.now()}`, label: "", targetUrl: "", prefix: "" },
+                    ])
+                  }
+                  className="px-3 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus size={12} />
+                  <span>Add Report URL</span>
+                </button>
+              </div>
+              {mixSources.map((src, idx) => (
+                <div key={src.id || idx} className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                  <input
+                    type="text"
+                    value={src.label}
+                    onChange={(e) =>
+                      setMixSources((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
+                      )
+                    }
+                    placeholder={`Sheet ${idx + 1} Label (ఉదా: House Tax DCB)`}
+                    className="md:col-span-3 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={src.targetUrl}
+                    onChange={(e) =>
+                      setMixSources((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, targetUrl: e.target.value } : item))
+                      )
+                    }
+                    placeholder="e-Panchayat Report Path / URL (/epmis/... లేదా https://...)"
+                    className="md:col-span-6 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={src.prefix || ""}
+                    onChange={(e) =>
+                      setMixSources((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, prefix: e.target.value } : item))
+                      )
+                    }
+                    placeholder="Column Prefix"
+                    className="md:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={mixSources.length <= 2}
+                    onClick={() => setMixSources((prev) => prev.filter((_, i) => i !== idx))}
+                    className="md:col-span-1 p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 disabled:opacity-30 cursor-pointer flex justify-center"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-2 cursor-pointer"
+            >
+              <Save size={14} />
+              <span>{editingMixId ? "Update Mix Recipe" : "Save Robot Mix Recipe"}</span>
+            </button>
+          </form>
+
+          {/* Saved Robot Mix Recipes Cards */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {(roleConfig.robotMixRecipes || []).map((recipe) => (
+              <div key={recipe.id} className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-black uppercase">
+                        {recipe.mergeMode === "join_key" ? "Key Join Mix" : "Multi-Sheet Abstract"}
+                      </span>
+                      {recipe.roles.map((r) => (
+                        <span key={r} className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                          {PORTAL_ROLE_LABELS[r]?.short || r.toUpperCase()}
+                        </span>
+                      ))}
+                    </div>
+                    <h4 className="text-sm font-black text-slate-900 mt-1.5">{recipe.title}</h4>
+                    {recipe.subtitle && <p className="text-[11px] text-slate-500 mt-0.5">{recipe.subtitle}</p>}
+                  </div>
+                </div>
+
+                <div className="space-y-1 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                  {recipe.sources.map((s, idx) => (
+                    <div key={s.id || idx} className="text-[11px] flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800 truncate">{idx + 1}. {s.label}</span>
+                      <span className="font-mono text-[10px] text-slate-500 truncate max-w-[55%]">{s.targetUrl}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={isTestingMix}
+                    onClick={() => handleTestRobotMixRecipe(recipe)}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Play size={13} />
+                    <span>{isTestingMix ? "Running Robot..." : "Test Robot Merge (<2s)"}</span>
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingMixId(recipe.id);
+                        setMixTitle(recipe.title);
+                        setMixSubtitle(recipe.subtitle || "");
+                        setMixMergeMode(recipe.mergeMode);
+                        setMixJoinKeyHint(recipe.joinKeyHint || "GP Name");
+                        setMixRoles(recipe.roles);
+                        setMixSources(recipe.sources);
+                      }}
+                      className="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 cursor-pointer"
+                      title="Edit Recipe"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteMixRecipe(recipe.id)}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
+                      title="Delete Recipe"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {testingMixResult && (
+            <div className="bg-white border-2 border-emerald-400 rounded-3xl p-5 shadow-md space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-black text-slate-900">
+                    ⚡ Robot Merge Result: {testingMixResult.recipeTitle}
+                  </h4>
+                  <p className="text-[11px] text-slate-600">
+                    Completed in <strong>{testingMixResult.elapsedMs} ms</strong> • {testingMixResult.rows.length} Rows × {testingMixResult.columns.length} Columns
+                    {testingMixResult.isSimulatedPreview ? " (Preview Sample Data — Live Session URL Connected Ready)" : " (Live Portal Data)"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTestingMixResult(null)}
+                  className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                <table className="w-full text-[11px] text-left border-collapse">
+                  <thead className="bg-slate-900 text-white">
+                    <tr>
+                      {testingMixResult.columns.map((c) => (
+                        <th key={c} className="px-3 py-2 font-bold border-r border-slate-700 whitespace-nowrap">{c}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {testingMixResult.rows.slice(0, 12).map((row, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50">
+                        {testingMixResult.columns.map((c) => (
+                          <td key={c} className="px-3 py-2 border-r border-slate-200 whitespace-nowrap font-medium text-slate-800">
+                            {String(row[c] ?? "")}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW 3: CHROME-STYLE MULTI-TAB LIVE BROWSER & CUSTOM LINK MANAGER */}
+      {adminViewMode === "links_browser" && (
+      <>
       <div
         className={
           isBrowserFullscreen
@@ -1007,6 +1813,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
             {[
               { id: "gp" as PortalRole, label: "PS (GP)" },
               { id: "mandal" as PortalRole, label: "MPO (Mandal)" },
+              { id: "dlpo" as PortalRole, label: "DLPO (Divisional)" },
               { id: "district" as PortalRole, label: "DPO (District)" },
             ].map((r) => (
               <label
@@ -1049,6 +1856,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
               { id: "all", label: "All" },
               { id: "gp", label: "PS (GP)" },
               { id: "mandal", label: "MPO" },
+              { id: "dlpo", label: "DLPO" },
               { id: "district", label: "DPO" },
             ].map((f) => (
               <button
@@ -1140,6 +1948,8 @@ export function AdminOnlineReportingPanel({ onOpenPortal }: AdminOnlineReporting
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }

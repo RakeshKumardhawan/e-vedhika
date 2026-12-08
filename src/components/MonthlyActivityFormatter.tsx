@@ -1,5 +1,4 @@
 import React, { useState, useRef, useMemo, useEffect } from "react";
-import { requireLoginAlert } from "../App";
 import XLSX from "xlsx-js-style";
 import { 
   Upload, 
@@ -985,18 +984,10 @@ export function MonthlyActivityFormatter({
     addToast(`District report loaded successfully (Total ${parsed.length} Mandals merged)!`);
   };
 
-  // Handle file drop / file select
+  // Handle file drop / file select (freely usable without forcing post-comment login)
   const handleFileInputChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
-    
-    // Check login for tools except DSR (already handled in App.tsx navigation but double check here)
-    if (user !== undefined && !user) {
-      if (requireLoginAlert(user)) {
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        return;
-      }
-    }
     await processUploadedFiles(Array.from(files));
   };
 

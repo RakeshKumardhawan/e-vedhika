@@ -13,12 +13,34 @@ import {
   ShieldCheck,
   ArrowUp,
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   Minimize2,
+  Lock,
+  Unlock,
+  LayoutGrid,
+  FileSpreadsheet,
+  Copy,
+  Eye,
+  EyeOff,
+  RotateCcw,
 } from "lucide-react";
 import * as pdfjsLib from "pdfjs-dist";
 import { jsPDF } from "jspdf";
 import JSZip from "jszip";
 import { PdfCompressTool } from "./PdfCompressTool";
+import {
+  downloadBlob,
+  mergePdfFilesLossless,
+  splitPdfLossless,
+  organizePdfLossless,
+  protectPdfWithPassword,
+  unlockPdfWithPassword,
+  extractPdfTextAndTables,
+  buildWordDocBlob,
+  exportPdfToExcelFile,
+  ExtractedPdfResult,
+} from "../utils/pdfStudioHelpers";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.mjs`;
 
@@ -26,9 +48,21 @@ type StudioTab =
   | "compress"
   | "merge"
   | "split"
+  | "organize"
   | "img-to-pdf"
   | "pdf-to-img"
-  | "stamp";
+  | "pdf-convert"
+  | "stamp"
+  | "protect"
+  | "unlock";
+
+interface OrganizePageCard {
+  uid: string;
+  pageNumber: number;
+  thumbUrl: string;
+  rotationDeg: number;
+  deleted: boolean;
+}
 
 interface PdfStudioSuiteProps {
   addToast?: (msg: string) => void;
@@ -125,20 +159,49 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
   const [addPageNumbers, setAddPageNumbers] = useState<boolean>(true);
   const stampInputRef = useRef<HTMLInputElement>(null);
 
+  // Organize (Reorder / Delete / Rotate Pages) state
+  const [orgFile, setOrgFile] = useState<File | null>(null);
+  const [orgPages, setOrgPages] = useState<OrganizePageCard[]>([]);
+  const orgInputRef = useRef<HTMLInputElement>(null);
+
+  // PDF -> Word / Excel state
+  const [convertFile, setConvertFile] = useState<File | null>(null);
+  const [extractedResult, setExtractedResult] = useState<ExtractedPdfResult | null>(null);
+  const convertInputRef = useRef<HTMLInputElement>(null);
+
+  // Protect PDF state
+  const [protectFile, setProtectFile] = useState<File | null>(null);
+  const [protectPassword, setProtectPassword] = useState<string>("");
+  const [protectConfirm, setProtectConfirm] = useState<string>("");
+  const [showProtectPwd, setShowProtectPwd] = useState<boolean>(false);
+  const [allowPrinting, setAllowPrinting] = useState<boolean>(true);
+  const [allowCopying, setAllowCopying] = useState<boolean>(false);
+  const protectInputRef = useRef<HTMLInputElement>(null);
+
+  // Unlock PDF state
+  const [unlockFile, setUnlockFile] = useState<File | null>(null);
+  const [unlockPassword, setUnlockPassword] = useState<string>("");
+  const [showUnlockPwd, setShowUnlockPwd] = useState<boolean>(false);
+  const unlockInputRef = useRef<HTMLInputElement>(null);
+
   const notify = (msg: string) => {
     if (addToast) addToast(msg);
   };
 
-  const tabs: { id: StudioTab; label: string; sub: string; icon: React.ComponentType<any> }[] = [
+  const tabs: { id: StudioTab; label: string; sub: string; icon: React.ComponentType<any>; isNew?: boolean }[] = [
     { id: "compress", label: "PDF కంప్రెస్", sub: "సైజ్ తగ్గించండి", icon: Minimize2 },
     { id: "merge", label: "PDF మెర్జ్", sub: "ఫైల్స్ కలపండి", icon: Layers },
     { id: "split", label: "PDF స్ప్లిట్", sub: "పేజీలు వేరు చేయండి", icon: Scissors },
+    { id: "organize", label: "పేజీల ఆర్గనైజ్", sub: "Reorder / Delete / Rotate", icon: LayoutGrid, isNew: true },
     { id: "img-to-pdf", label: "ఇమేజ్ టు PDF", sub: "ఫోటోల నుండి PDF", icon: ImageIcon },
     { id: "pdf-to-img", label: "PDF టు ఇమేజ్", sub: "పేజీలను ఫోటోలుగా", icon: FileImage },
+    { id: "pdf-convert", label: "PDF → Word / Excel", sub: "టెక్స్ట్ & టేబుల్ ఎక్స్‌ట్రాక్ట్", icon: FileSpreadsheet, isNew: true },
     { id: "stamp", label: "రొటేట్ / వాటర్‌మార్క్", sub: "పేజ్ నంబర్లు & రొటేట్", icon: RotateCw },
+    { id: "protect", label: "PDF పాస్‌వర్డ్ లాక్", sub: "Protect PDF", icon: Lock, isNew: true },
+    { id: "unlock", label: "PDF లాక్ ఓపెన్", sub: "Unlock PDF", icon: Unlock, isNew: true },
   ];
 
-  // 1. Merge PDFs Handler
+  // 1. Merge PDFs Handler (Lossless via pdf-lib)
   const handleMergePdfs = async () => {
     if (mergeFiles.length < 2) {
       notify("కనీసం 2 PDF ఫైళ్లను ఎంచుకోండి.");
@@ -147,39 +210,19 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
     setProcessing(true);
     setProgressText("PDF ఫైళ్లను విలీనం చేస్తున్నాము...");
     try {
-      let outPdf: jsPDF | null = null;
-      for (let fIdx = 0; fIdx < mergeFiles.length; fIdx++) {
-        const file = mergeFiles[fIdx];
-        const buffer = await file.arrayBuffer();
-        const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
-        for (let p = 1; p <= pdfDoc.numPages; p++) {
-          setProgressText(`ఫైల్ ${fIdx + 1}/${mergeFiles.length} — పేజీ ${p}/${pdfDoc.numPages}...`);
-          const { dataUrl, width, height } = await renderPdfPageToDataUrl(pdfDoc, p, 1.5);
-          const orientation = width > height ? "l" : "p";
-          const mmW = (width * 25.4) / 144;
-          const mmH = (height * 25.4) / 144;
-          if (!outPdf) {
-            outPdf = new jsPDF({ orientation, unit: "mm", format: [mmW, mmH] });
-          } else {
-            outPdf.addPage([mmW, mmH], orientation);
-          }
-          outPdf.addImage(dataUrl, "JPEG", 0, 0, mmW, mmH);
-        }
-      }
-      if (outPdf) {
-        outPdf.save("E-Vedhika-Merged.pdf");
-        notify("PDF ఫైళ్లు విజయవంతంగా మెర్జ్ అయ్యాయి!");
-      }
+      const mergedBlob = await mergePdfFilesLossless(mergeFiles, setProgressText);
+      downloadBlob(mergedBlob, "E-Vedhika-Merged.pdf");
+      notify("PDF ఫైళ్లు విజయవంతంగా మెర్జ్ అయ్యాయి!");
     } catch (err) {
       console.error("Merge PDF error:", err);
-      notify("PDF మెర్జ్ చేయడంలో సమస్య ఎదురైంది.");
+      notify("PDF మెర్జ్ చేయడంలో సమస్య ఎదురైంది (పాస్‌వర్డ్ లాక్ ఉన్న ఫైల్ ఉంటే ముందు Unlock చేయండి).");
     } finally {
       setProcessing(false);
       setProgressText("");
     }
   };
 
-  // 2. Split PDF Handler
+  // 2. Split PDF Handler (Lossless via pdf-lib)
   const handleSplitFileSelect = async (file: File | null) => {
     setSplitFile(file);
     setSplitTotalPages(0);
@@ -204,29 +247,12 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       const pages = parsePageRange(splitRange, pdfDoc.numPages);
       if (pages.length === 0) {
         notify("సరైన పేజీ నంబర్లు ఇవ్వండి (ఉదా: 1-3, 5).");
-        setProcessing(false);
         return;
       }
-      let outPdf: jsPDF | null = null;
-      for (let idx = 0; idx < pages.length; idx++) {
-        const p = pages[idx];
-        setProgressText(`పేజీ ${p} ప్రాసెస్ అవుతోంది (${idx + 1}/${pages.length})...`);
-        const { dataUrl, width, height } = await renderPdfPageToDataUrl(pdfDoc, p, 1.6);
-        const orientation = width > height ? "l" : "p";
-        const mmW = (width * 25.4) / 144;
-        const mmH = (height * 25.4) / 144;
-        if (!outPdf) {
-          outPdf = new jsPDF({ orientation, unit: "mm", format: [mmW, mmH] });
-        } else {
-          outPdf.addPage([mmW, mmH], orientation);
-        }
-        outPdf.addImage(dataUrl, "JPEG", 0, 0, mmW, mmH);
-      }
-      if (outPdf) {
-        const baseName = splitFile.name.replace(/\.pdf$/i, "");
-        outPdf.save(`${baseName}_pages_${splitRange.replace(/\s+/g, "")}.pdf`);
-        notify(`${pages.length} పేజీలతో కొత్త PDF డౌన్‌లోడ్ అయింది!`);
-      }
+      const splitBlob = await splitPdfLossless(splitFile, pages);
+      const baseName = splitFile.name.replace(/\.pdf$/i, "");
+      downloadBlob(splitBlob, `${baseName}_pages_${splitRange.replace(/\s+/g, "")}.pdf`);
+      notify(`${pages.length} పేజీలతో కొత్త PDF డౌన్‌లోడ్ అయింది!`);
     } catch (err) {
       console.error("Split PDF error:", err);
       notify("PDF స్ప్లిట్ చేయడంలో లోపం జరిగింది.");
@@ -390,6 +416,141 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
     }
   };
 
+  // 6. Organize (Reorder / Delete / Rotate Pages) Handlers
+  const handleOrganizeFileSelect = async (file: File | null) => {
+    setOrgFile(file);
+    setOrgPages([]);
+    if (!file) return;
+    setProcessing(true);
+    setProgressText("పేజీ ప్రివ్యూలు లోడ్ అవుతున్నాయి...");
+    try {
+      const buffer = await file.arrayBuffer();
+      const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const cards: OrganizePageCard[] = [];
+      for (let p = 1; p <= pdfDoc.numPages; p++) {
+        setProgressText(`పేజీ ప్రివ్యూ ${p}/${pdfDoc.numPages}...`);
+        const { dataUrl } = await renderPdfPageToDataUrl(pdfDoc, p, 0.35);
+        cards.push({
+          uid: `pg_${p}_${Date.now()}`,
+          pageNumber: p,
+          thumbUrl: dataUrl,
+          rotationDeg: 0,
+          deleted: false,
+        });
+      }
+      setOrgPages(cards);
+    } catch (err) {
+      console.error("Organize load error:", err);
+      notify("PDF పేజీలను లోడ్ చేయడంలో లోపం జరిగింది.");
+    } finally {
+      setProcessing(false);
+      setProgressText("");
+    }
+  };
+
+  const handleExportOrganizedPdf = async () => {
+    if (!orgFile) return;
+    const kept = orgPages
+      .filter((p) => !p.deleted)
+      .map((p) => ({ pageNumber: p.pageNumber, rotationDeg: p.rotationDeg }));
+    if (kept.length === 0) {
+      notify("కనీసం ఒక పేజీని అయినా ఉంచండి.");
+      return;
+    }
+    setProcessing(true);
+    setProgressText("కొత్త PDF సిద్ధం చేస్తున్నాము...");
+    try {
+      const blob = await organizePdfLossless(orgFile, kept);
+      const baseName = orgFile.name.replace(/\.pdf$/i, "");
+      downloadBlob(blob, `${baseName}_organized.pdf`);
+      notify(`${kept.length} పేజీలతో కొత్త PDF డౌన్‌లోడ్ అయింది!`);
+    } catch (err: any) {
+      console.error("Organize export error:", err);
+      notify(err?.message || "PDF సేవ్ చేయడంలో లోపం జరిగింది.");
+    } finally {
+      setProcessing(false);
+      setProgressText("");
+    }
+  };
+
+  // 7. PDF -> Word / Excel Handlers
+  const handleConvertFileSelect = async (file: File | null) => {
+    setConvertFile(file);
+    setExtractedResult(null);
+    if (!file) return;
+    setProcessing(true);
+    setProgressText("PDF నుండి టెక్స్ట్ మరియు టేబుల్స్ వెలికితీస్తున్నాము...");
+    try {
+      const res = await extractPdfTextAndTables(file, setProgressText);
+      setExtractedResult(res);
+      if (!res.fullText.trim()) {
+        notify("ఈ PDF స్కాన్ చేసిన ఇమేజ్ లా ఉంది (Selectable Text లేదు). 'PDF టు ఇమేజ్' ఉపయోగించండి.");
+      } else {
+        notify(`${res.pages.length} పేజీల నుండి డేటా విజయవంతంగా చదవబడింది!`);
+      }
+    } catch (err: any) {
+      console.error("PDF extract error:", err);
+      notify("PDF నుండి టెక్స్ట్ చదవడంలో లోపం జరిగింది.");
+    } finally {
+      setProcessing(false);
+      setProgressText("");
+    }
+  };
+
+  // 8. Protect PDF Handler
+  const handleProtectPdf = async () => {
+    if (!protectFile) return;
+    if (!protectPassword) {
+      notify("దయచేసి పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+      return;
+    }
+    if (protectConfirm && protectPassword !== protectConfirm) {
+      notify("రెండు పాస్‌వర్డ్‌లు ఒకేలా ఉండాలి.");
+      return;
+    }
+    setProcessing(true);
+    setProgressText("PDF పై పాస్‌వర్డ్ ఎన్క్రిప్షన్ జతచేస్తున్నాము...");
+    try {
+      const blob = await protectPdfWithPassword(protectFile, {
+        userPassword: protectPassword,
+        allowPrinting,
+        allowCopying,
+      });
+      const baseName = protectFile.name.replace(/\.pdf$/i, "");
+      downloadBlob(blob, `${baseName}_protected.pdf`);
+      notify("పాస్‌వర్డ్ రక్షణతో PDF డౌన్‌లోడ్ అయింది!");
+    } catch (err: any) {
+      console.error("Protect PDF error:", err);
+      notify(err?.message || "PDF లాక్ చేయడంలో లోపం జరిగింది.");
+    } finally {
+      setProcessing(false);
+      setProgressText("");
+    }
+  };
+
+  // 9. Unlock PDF Handler
+  const handleUnlockPdf = async () => {
+    if (!unlockFile) return;
+    if (!unlockPassword) {
+      notify("ప్రస్తుత PDF పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+      return;
+    }
+    setProcessing(true);
+    setProgressText("పాస్‌వర్డ్ తొలగించి కొత్త PDF తయారు చేస్తున్నాము...");
+    try {
+      const blob = await unlockPdfWithPassword(unlockFile, unlockPassword, setProgressText);
+      const baseName = unlockFile.name.replace(/\.pdf$/i, "");
+      downloadBlob(blob, `${baseName}_unlocked.pdf`);
+      notify("పాస్‌వర్డ్ లేని PDF విజయవంతంగా డౌన్‌లోడ్ అయింది!");
+    } catch (err: any) {
+      console.error("Unlock PDF error:", err);
+      notify(err?.message || "పాస్‌వర్డ్ తప్పు లేదా ఫైల్ అన్‌లాక్ చేయడంలో లోపం.");
+    } finally {
+      setProcessing(false);
+      setProgressText("");
+    }
+  };
+
   const moveItem = <T,>(list: T[], index: number, direction: -1 | 1): T[] => {
     const next = [...list];
     const target = index + direction;
@@ -409,10 +570,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
             </div>
             <div>
               <h3 className="text-lg sm:text-xl font-black tracking-tight">
-                ఆల్-ఇన్-వన్ PDF స్టూడియో (All-in-One PDF Studio)
+                10-in-1 ఆల్-ఇన్-వన్ PDF స్టూడియో (All-in-One PDF Studio)
               </h3>
               <p className="text-xs sm:text-sm text-blue-100 mt-0.5">
-                PDF కంప్రెస్, మెర్జ్, స్ప్లిట్, ఇమేజ్ టు PDF, PDF టు ఇమేజ్, రొటేట్ &amp; పేజ్ నంబర్లు
+                కంప్రెస్, మెర్జ్, స్ప్లిట్, పేజీల ఆర్గనైజ్, PDF → Word / Excel, పాస్‌వర్డ్ లాక్ &amp; అన్‌లాక్
               </p>
             </div>
           </div>
@@ -424,7 +585,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       </div>
 
       {/* Tool Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -433,12 +594,21 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-col items-start gap-1 p-3 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`relative flex flex-col items-start gap-1 p-3 rounded-xl border text-left transition-all cursor-pointer ${
                 active
                   ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
                   : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40"
               }`}
             >
+              {tab.isNew && (
+                <span
+                  className={`absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                    active ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-700"
+                  }`}
+                >
+                  NEW
+                </span>
+              )}
               <Icon className={`w-5 h-5 ${active ? "text-white" : "text-indigo-600"}`} />
               <span className="text-xs sm:text-sm font-extrabold leading-tight">{tab.label}</span>
               <span className={`text-[11px] leading-tight ${active ? "text-indigo-100" : "text-slate-500"}`}>
@@ -785,6 +955,404 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
             >
               <Download className="w-4 h-4" />
               మార్పులు చేసి PDF డౌన్‌లోడ్ చేయండి
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* TAB: ORGANIZE (REORDER / DELETE / ROTATE PAGES) */}
+      {activeTab === "organize" && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div
+            onClick={() => orgInputRef.current?.click()}
+            className="border-2 border-dashed border-indigo-300 rounded-2xl p-8 text-center bg-indigo-50/40 hover:bg-indigo-50 transition cursor-pointer"
+          >
+            <LayoutGrid className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
+            <p className="font-extrabold text-slate-800">
+              {orgFile ? orgFile.name : "పేజీలు మార్చడం / తొలగించడం / రొటేట్ కోసం PDF ఎంచుకోండి"}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              పేజీ క్రమాన్ని మార్చండి, అనవసరమైన పేజీలను తీసివేయండి (Lossless Quality)
+            </p>
+            <input
+              ref={orgInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                handleOrganizeFileSelect(e.target.files?.[0] || null);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          {orgPages.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600">
+                <span>
+                  మిగిలిన పేజీలు: <strong className="text-indigo-700">{orgPages.filter((p) => !p.deleted).length}</strong> / {orgPages.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOrgPages((prev) =>
+                      [...prev]
+                        .sort((a, b) => a.pageNumber - b.pageNumber)
+                        .map((p) => ({ ...p, rotationDeg: 0, deleted: false }))
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> Reset Order
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                {orgPages.map((pg, idx) => (
+                  <div
+                    key={pg.uid}
+                    className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition-all ${
+                      pg.deleted
+                        ? "bg-rose-50/70 border-rose-200 opacity-60"
+                        : "bg-slate-50 border-slate-200"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-black text-slate-700">
+                      <span>#{idx + 1} (Pg {pg.pageNumber})</span>
+                      {pg.rotationDeg !== 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px]">
+                          {pg.rotationDeg}°
+                        </span>
+                      )}
+                    </div>
+                    <div className="bg-white rounded-lg border border-slate-200 h-36 flex items-center justify-center overflow-hidden p-1">
+                      <img
+                        src={pg.thumbUrl}
+                        alt={`Page ${pg.pageNumber}`}
+                        style={{ transform: `rotate(${pg.rotationDeg}deg)` }}
+                        className="max-h-full max-w-full object-contain transition-transform"
+                      />
+                    </div>
+                    <div className="grid grid-cols-4 gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => setOrgPages((prev) => moveItem(prev, idx, -1))}
+                        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 disabled:opacity-40 flex justify-center cursor-pointer"
+                        title="ఎడమకు"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === orgPages.length - 1}
+                        onClick={() => setOrgPages((prev) => moveItem(prev, idx, 1))}
+                        className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 disabled:opacity-40 flex justify-center cursor-pointer"
+                        title="కుడికి"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOrgPages((prev) =>
+                            prev.map((item, i) =>
+                              i === idx ? { ...item, rotationDeg: (item.rotationDeg + 90) % 360 } : item
+                            )
+                          )
+                        }
+                        className="p-1.5 rounded-lg bg-white border border-slate-200 text-indigo-700 flex justify-center cursor-pointer"
+                        title="90° రొటేట్"
+                      >
+                        <RotateCw className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setOrgPages((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, deleted: !item.deleted } : item))
+                          )
+                        }
+                        className={`p-1.5 rounded-lg border flex justify-center cursor-pointer ${
+                          pg.deleted
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                            : "bg-rose-50 border-rose-200 text-rose-600"
+                        }`}
+                        title={pg.deleted ? "తిరిగి ఉంచండి" : "తొలగించండి"}
+                      >
+                        {pg.deleted ? <RotateCcw className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={processing || orgPages.every((p) => p.deleted)}
+                onClick={handleExportOrganizedPdf}
+                className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                మార్పులతో కొత్త PDF డౌన్‌లోడ్ చేయండి ({orgPages.filter((p) => !p.deleted).length} పేజీలు)
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB: PDF -> WORD / EXCEL / TEXT */}
+      {activeTab === "pdf-convert" && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div
+            onClick={() => convertInputRef.current?.click()}
+            className="border-2 border-dashed border-indigo-300 rounded-2xl p-8 text-center bg-indigo-50/40 hover:bg-indigo-50 transition cursor-pointer"
+          >
+            <FileSpreadsheet className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
+            <p className="font-extrabold text-slate-800">
+              {convertFile ? convertFile.name : "Word (.doc) / Excel (.xlsx) గా మార్చాల్సిన PDF ఎంచుకోండి"}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              PDF లోని టెక్స్ట్ &amp; టేబుల్ డేటాను వెంటనే Word మరియు Excel లోకి ఎక్స్‌పోర్ట్ చేస్తుంది
+            </p>
+            <input
+              ref={convertInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                handleConvertFileSelect(e.target.files?.[0] || null);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          {extractedResult && convertFile && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const base = convertFile.name.replace(/\.pdf$/i, "");
+                    const wordBlob = buildWordDocBlob(extractedResult, base);
+                    downloadBlob(wordBlob, `${base}.doc`);
+                    notify("Word డాక్యుమెంట్ (.doc) డౌన్‌లోడ్ అయింది!");
+                  }}
+                  className="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                >
+                  <FileText className="w-4 h-4" />
+                  Word గా డౌన్‌లోడ్ (.doc)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const base = convertFile.name.replace(/\.pdf$/i, "");
+                    exportPdfToExcelFile(extractedResult, base);
+                    notify("Excel ఫైల్ (.xlsx) డౌన్‌లోడ్ అయింది!");
+                  }}
+                  className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  Excel గా డౌన్‌లోడ్ (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(extractedResult.fullText);
+                    notify("PDF టెక్స్ట్ కాపీ చేయబడింది!");
+                  }}
+                  className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                >
+                  <Copy className="w-4 h-4" />
+                  మొత్తం టెక్స్ట్ కాపీ చేయండి
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-extrabold text-slate-700">
+                  <span>Extracted Preview ({extractedResult.pages.length} పేజీలు)</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const base = convertFile.name.replace(/\.pdf$/i, "");
+                      downloadBlob(new Blob([extractedResult.fullText], { type: "text/plain;charset=utf-8" }), `${base}.txt`);
+                    }}
+                    className="text-indigo-600 hover:underline cursor-pointer"
+                  >
+                    Save .txt
+                  </button>
+                </div>
+                <textarea
+                  readOnly
+                  rows={8}
+                  value={
+                    extractedResult.fullText.trim()
+                      ? extractedResult.fullText
+                      : "ఈ PDF లో selectable text కనిపించలేదు (ఇది స్కాన్ చేసిన ఇమేజ్ PDF కావచ్చు)."
+                  }
+                  className="w-full mb-0 p-3 rounded-lg border border-slate-200 bg-white text-xs font-mono text-slate-800 leading-relaxed"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB: PROTECT PDF (PASSWORD LOCK) */}
+      {activeTab === "protect" && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div
+            onClick={() => protectInputRef.current?.click()}
+            className="border-2 border-dashed border-indigo-300 rounded-2xl p-8 text-center bg-indigo-50/40 hover:bg-indigo-50 transition cursor-pointer"
+          >
+            <Lock className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
+            <p className="font-extrabold text-slate-800">
+              {protectFile ? protectFile.name : "పాస్‌వర్డ్ లాక్ వేయాల్సిన PDF ఎంచుకోండి"}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              128-bit ఎన్క్రిప్షన్ ద్వారా మీ ఫైల్‌కు సురక్షిత పాస్‌వర్డ్ సెట్ చేస్తుంది (100% బ్రౌజర్-సైడ్)
+            </p>
+            <input
+              ref={protectInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                setProtectFile(e.target.files?.[0] || null);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                కొత్త పాస్‌వర్డ్ (Open Password)
+              </label>
+              <div className="relative">
+                <input
+                  type={showProtectPwd ? "text" : "password"}
+                  value={protectPassword}
+                  onChange={(e) => setProtectPassword(e.target.value)}
+                  placeholder="పాస్‌వర్డ్ ఎంటర్ చేయండి"
+                  className="w-full mb-0 px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowProtectPwd((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showProtectPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                పాస్‌వర్డ్ నిర్ధారించండి (Confirm Password)
+              </label>
+              <input
+                type={showProtectPwd ? "text" : "password"}
+                value={protectConfirm}
+                onChange={(e) => setProtectConfirm(e.target.value)}
+                placeholder="మళ్ళీ పాస్‌వర్డ్ ఎంటర్ చేయండి"
+                className="w-full mb-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-5 pt-1">
+            <label className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowPrinting}
+                onChange={(e) => setAllowPrinting(e.target.checked)}
+                className="w-4 h-4 mb-0 rounded text-indigo-600"
+              />
+              ప్రింటింగ్ అనుమతించండి (Allow Printing)
+            </label>
+            <label className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowCopying}
+                onChange={(e) => setAllowCopying(e.target.checked)}
+                className="w-4 h-4 mb-0 rounded text-indigo-600"
+              />
+              టెక్స్ట్ కాపీ అనుమతించండి (Allow Copying)
+            </label>
+          </div>
+
+          {protectFile && (
+            <button
+              type="button"
+              disabled={processing || !protectPassword}
+              onClick={handleProtectPdf}
+              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Lock className="w-4 h-4" />
+              పాస్‌వర్డ్ లాక్ వేసి PDF డౌన్‌లోడ్ చేయండి
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* TAB: UNLOCK PDF */}
+      {activeTab === "unlock" && (
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+          <div
+            onClick={() => unlockInputRef.current?.click()}
+            className="border-2 border-dashed border-indigo-300 rounded-2xl p-8 text-center bg-indigo-50/40 hover:bg-indigo-50 transition cursor-pointer"
+          >
+            <Unlock className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
+            <p className="font-extrabold text-slate-800">
+              {unlockFile ? unlockFile.name : "పాస్‌వర్డ్ తొలగించాల్సిన PDF ఎంచుకోండి"}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              మీ దగ్గర ఉన్న సరైన పాస్‌వర్డ్ ఇచ్చి శాశ్వతంగా పాస్‌వర్డ్ లేని PDF గా మార్చుకోండి
+            </p>
+            <input
+              ref={unlockInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                setUnlockFile(e.target.files?.[0] || null);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+              ప్రస్తుత PDF పాస్‌వర్డ్ (Current PDF Password)
+            </label>
+            <div className="relative">
+              <input
+                type={showUnlockPwd ? "text" : "password"}
+                value={unlockPassword}
+                onChange={(e) => setUnlockPassword(e.target.value)}
+                placeholder="PDF ఓపెన్ చేయడానికి పాస్‌వర్డ్ ఇవ్వండి"
+                className="w-full mb-0 px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowUnlockPwd((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                {showUnlockPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          {unlockFile && (
+            <button
+              type="button"
+              disabled={processing || !unlockPassword}
+              onClick={handleUnlockPdf}
+              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Unlock className="w-4 h-4" />
+              లాక్ తొలగించి PDF డౌన్‌లోడ్ చేయండి
             </button>
           )}
         </div>

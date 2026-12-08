@@ -62,8 +62,24 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
 
         // Map and validate records strictly from source data
         const mapped = json.map((row, idx) => ({
-          mandal: String(row.Mandal || row.mandal || row.MANDAL || 'Shabad'),
-          panchayat: String(row.Panchayat || row.panchayat || row.PANCHAYAT || row.GP_Name || `GP_${idx + 1}`),
+          mandal: String(
+            row.Mandal ||
+              row.mandal ||
+              row.MANDAL ||
+              row['Mandal Name'] ||
+              row.Mandal_Name ||
+              row.MANDAL_NAME ||
+              'General'
+          ),
+          panchayat: String(
+            row.Panchayat ||
+              row.panchayat ||
+              row.PANCHAYAT ||
+              row['Gram Panchayat'] ||
+              row.GP_Name ||
+              row['GP Name'] ||
+              `GP_${idx + 1}`
+          ),
           category: String(row.Category || row.category || row.Tax_Type || 'House Tax'),
           arrear: Number(row.Arrear || row.Previous_Balance || row.arrear || 0),
           currentDemand: Number(row.Current_Demand || row.currentDemand || row.Demand || 0),

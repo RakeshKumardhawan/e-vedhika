@@ -665,12 +665,12 @@ const logUserActivity = async (actionDesc: string, details?: any) => {
   }
 };
 
-export function requireLoginAlert(userObj?: any): boolean {
+export function requireLoginAlert(userObj?: any, customText?: string): boolean {
   const account = userObj || auth.currentUser;
   if (!account || account.isAnonymous) {
     Swal.fire({
       title: "లాగిన్ అవసరం (Login Required)",
-      text: "పోస్ట్‌లకు కామెంట్ చేయడం, లైక్ చేయడం లేదా స్పందించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.",
+      text: customText || "పోస్ట్‌లకు కామెంట్ చేయడం, లైక్ చేయడం లేదా స్పందించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.",
       icon: "info",
       showCancelButton: true,
       confirmButtonText: "🔑 లాగిన్ / రిజిస్టర్ అవ్వండి",
@@ -2953,7 +2953,7 @@ export default function App() {
 
   useEffect(() => {
     const handleOpenTutorial = (e: any) => {
-      const toolId = e.detail?.toolId || e.detail?.id;
+      const toolId = e.detail?.toolId || e.detail?.id || e.detail?.tabKey;
       if (toolId) {
         const rawMatched = allTutorials.find(
           t => t.id === toolId || t.id.toLowerCase() === toolId.toLowerCase() || t.id.includes(toolId)
@@ -2966,7 +2966,7 @@ export default function App() {
 
         const matched = cleanMatched || {
           id: toolId,
-          toolName: e.detail?.toolName || 'టూల్ ట్యుటోరియల్',
+          toolName: e.detail?.toolName || e.detail?.fallbackTitle || 'టూల్ ట్యుటోరియల్',
           category: 'టూల్స్',
           youtubeUrl: e.detail?.youtubeUrl || '',
           embedUrl: parseYouTubeEmbedUrl(e.detail?.youtubeUrl || ''),
@@ -7383,7 +7383,7 @@ E-Vedhika Support System`;
                     { id: "gos_formats", label: "Applications, Formats & GOs", icon: FileText, colorTheme: "teal", hasDropdown: true },
                     { id: "useful_links", label: "Useful Information", icon: Info, colorTheme: "cyan", hasDropdown: true },
                     { id: "excel_print", label: "Excel A4 Print", icon: FileSpreadsheet, colorTheme: "green" },
-                    { id: "pdf_compress", label: "PDF Compress (250KB)", icon: FileDown, colorTheme: "blue" },
+                    { id: "pdf_compress", label: "PDF Studio & Compress", icon: FileDown, colorTheme: "blue" },
                     { id: "farmer_registry", label: "Farmer Registry Live Verification", icon: Wheat, colorTheme: "amber" },
                     { id: "software_hub", label: "Software Hub & Drivers", icon: HardDrive, colorTheme: "purple" },
                     ...(isAdmin ? [{ id: "online_portal", label: "Online Reporting Module", icon: Globe, colorTheme: "orange" }] : []),
@@ -7631,30 +7631,33 @@ E-Vedhika Support System`;
                                     <div className="h-px bg-slate-200/70 my-1" />
 
                                     {[
-                                      { id: 'smart-letters', label: 'Official Letters Generator (అధికారిక లేఖలు)', icon: <FileText size={16} />, isFree: true },
-                                      { id: 'portal-gateway', label: 'Live Portals Gateway (లైవ్ గేట్‌వే)', icon: <Globe size={16} />, isFree: true },
-                                      { id: 'payment-voucher', label: 'GP Payment Voucher (చెల్లింపు వోచర్)', icon: <FileCheck size={16} />, isFree: true },
-                                      { id: 'gp-certificates', label: 'Certificates & NOC (ధ్రువీకరణ పత్రాలు)', icon: <FileBadge size={16} />, isFree: true },
-                                      { id: 'public-notice-board', label: 'Public Notice Board (నోటీస్ బోర్డు)', icon: <Share2 size={16} />, isFree: true },
-                                      { id: 'dsr', label: 'DSR Analyzer', icon: <BarChart3 size={16} />, isFree: true },
-                                      { id: 'multiday', label: 'Multi-Day attendance', icon: <Layers size={16} />, isFree: true },
-                                      { id: 'MAS', label: 'Monthly Activity Monitoring (MAS)', icon: <FileSpreadsheet size={16} />, isFree: true },
-                                      { id: 'dcb-reports', label: 'DCB Tax Reports Analyzer', icon: <BarChart3 size={16} />, isFree: true },
-                                      { id: 'unsupported-excel', label: 'Unsupported / HTML Excel Viewer', icon: <FileSpreadsheet size={16} />, isFree: true },
-                                      { id: 'excel-studio', label: '28-in-1 Excel File Manager & Compare', icon: <FileSpreadsheet size={16} />, isFree: true },
-                                      { id: 'excel-merge', label: 'Excel File Merger', icon: <FileSpreadsheet size={16} />, isFree: true },
-                                      { id: 'gpdp-planning', label: '(GPDP) - Planning & Budget', icon: <ClipboardList size={16} />, isFree: true },
-                                      { id: 'epanchayat-tutorials', label: 'ePanchayat Citizen Services Guide', icon: <Building2 size={16} />, isFree: true },
-                                      { id: 'training', label: 'Digital Training & Learning Center', icon: <GraduationCap size={16} />, isFree: true },
-                                      { id: 'pract', label: 'Knowledge Hub & PR Act 2018 Assistant', icon: <Book size={16} />, isFree: true },
-                                      { id: 'gallery', label: 'Training & Event Media Gallery', icon: <ImageIcon size={16} />, isFree: true },
+                                      { id: 'smart-letters', label: 'Official Letters Generator (అధికారిక లేఖలు)', icon: <FileText size={16} />, isFree: false },
+                                      { id: 'portal-gateway', label: 'Live Portals Gateway (లైవ్ గేట్‌వే)', icon: <Globe size={16} />, isFree: false },
+                                      { id: 'payment-voucher', label: 'GP Payment Voucher (చెల్లింపు వోచర్)', icon: <FileCheck size={16} />, isFree: false },
+                                      { id: 'gp-certificates', label: 'Certificates & NOC (ధ్రువీకరణ పత్రాలు)', icon: <FileBadge size={16} />, isFree: false },
+                                      { id: 'public-notice-board', label: 'Public Notice Board (నోటీస్ బోర్డు)', icon: <Share2 size={16} />, isFree: false },
+                                      { id: 'dsr', label: 'DSR Analyzer (Free Access)', icon: <BarChart3 size={16} />, isFree: true },
+                                      { id: 'multiday', label: 'Multi-Day attendance', icon: <Layers size={16} />, isFree: false },
+                                      { id: 'MAS', label: 'Monthly Activity Monitoring (MAS)', icon: <FileSpreadsheet size={16} />, isFree: false },
+                                      { id: 'dcb-reports', label: 'DCB Tax Reports Analyzer', icon: <BarChart3 size={16} />, isFree: false },
+                                      { id: 'unsupported-excel', label: 'Unsupported / HTML Excel Viewer', icon: <FileSpreadsheet size={16} />, isFree: false },
+                                      { id: 'excel-studio', label: 'Excel File Manager & Compare Studio', icon: <FileSpreadsheet size={16} />, isFree: false },
+                                      { id: 'excel-merge', label: 'Excel File Merger', icon: <FileSpreadsheet size={16} />, isFree: false },
+                                      { id: 'gpdp-planning', label: '(GPDP) - Planning & Budget', icon: <ClipboardList size={16} />, isFree: false },
+                                      { id: 'epanchayat-tutorials', label: 'ePanchayat Citizen Services Guide', icon: <Building2 size={16} />, isFree: false },
+                                      { id: 'training', label: 'Digital Training & Learning Center', icon: <GraduationCap size={16} />, isFree: false },
+                                      { id: 'pract', label: 'Knowledge Hub & PR Act 2018 Assistant', icon: <Book size={16} />, isFree: false },
+                                      { id: 'gallery', label: 'Training & Event Media Gallery', icon: <ImageIcon size={16} />, isFree: false },
+                                      { id: 'pdf-studio', label: '10-in-1 All-in-One PDF Studio', icon: <FileText size={16} />, isFree: false },
+                                      { id: 'software-drivers-hub', label: 'Official Software, PFMS & Driver Hub', icon: <HardDrive size={16} />, isFree: false },
+                                      { id: 'ticket-tracker', label: 'Support Ticket Tracker', icon: <LifeBuoy size={16} />, isFree: false },
                                     ].map(tool => (
                                       <button
                                         key={tool.id}
                                         onClick={() => {
-                                          if (!user && !tool.isFree) {
+                                          if ((!user || user.isAnonymous) && !tool.isFree) {
                                             setOpenDropdown(null);
-                                            requireLoginAlert(user);
+                                            requireLoginAlert(user, `${tool.label} ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`);
                                             return;
                                           }
                                           setCurrentTab("workspace");
@@ -8045,11 +8048,11 @@ E-Vedhika Support System`;
                   { id: "gos_formats", label: "Applications, Formats & GOs", icon: FileText },
                   { id: "useful_links", label: "Useful Information", icon: Info },
                   { id: "excel_print", label: "Excel A4 Print", icon: FileSpreadsheet },
-                  { id: "pdf_compress", label: "PDF Compress (250KB)", icon: FileDown },
+                  { id: "pdf_compress", label: "PDF Studio & Compress", icon: FileDown },
                   { id: "farmer_registry", label: "Farmer Registry Live Verification", icon: Wheat },
                   { id: "software_hub", label: "Software Hub & Drivers", icon: HardDrive },
                   { id: "gpdp_setup", label: "GPDP Initial Setup", icon: ClipboardList },
-                  { id: "online_portal", label: "Online Reporting Module", icon: Globe },
+                  ...(isAdmin ? [{ id: "online_portal", label: "Online Reporting Module", icon: Globe }] : []),
                 ].map((item) => (
                   <MenuButton
                     key={item.id}
@@ -8509,23 +8512,27 @@ E-Vedhika Support System`;
                                         {
                                           name: "Service Portal",
                                           icon: <Globe size={24} />,
+                                          href: "/useful_links",
                                         },
                                         {
                                           name: "Digital Records",
                                           icon: <Database size={24} />,
+                                          href: "/workspace",
                                         },
                                         {
                                           name: "Legal Hub",
                                           icon: <ShieldCheck size={24} />,
+                                          href: "/privacy",
                                         },
                                         {
                                           name: "Public Data",
                                           icon: <BarChart3 size={24} />,
+                                          href: "/ubd_tracker",
                                         },
                                       ].map((link, i) => (
                                         <motion.a
                                           key={i}
-                                          href="#"
+                                          href={link.href}
                                           initial={{ opacity: 0, scale: 0.95 }}
                                           whileInView={{ opacity: 1, scale: 1 }}
                                           transition={{ delay: i * 0.1 }}
@@ -9966,7 +9973,19 @@ E-Vedhika Support System`;
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                   >
-                    <ExcelPrinterTool user={user} addToast={addToast} />
+                    {!user || user.isAnonymous ? (
+                      <ToolLoginGateCard
+                        title="Excel to A4 Print & Clean PDF Formatter"
+                        description="ఈ టూల్ ఉపయోగించడానికి దయచేసి మీ E-Vedhika ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer ఉచితంగా లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                        onLogin={() => requireLoginAlert(user, "Excel A4 Print టూల్ ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి.")}
+                        onOpenDsr={() => {
+                          setWorkspaceActiveTool("dsr");
+                          setCurrentTab("workspace");
+                        }}
+                      />
+                    ) : (
+                      <ExcelPrinterTool user={user} addToast={addToast} />
+                    )}
                   </motion.div>
                 )}
 
@@ -9977,7 +9996,19 @@ E-Vedhika Support System`;
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                   >
-                    <PdfCompressTool />
+                    {!user || user.isAnonymous ? (
+                      <ToolLoginGateCard
+                        title="10-in-1 PDF Studio & Compress"
+                        description="PDF కంప్రెస్, మెర్జ్, స్ప్లిట్, లాక్, Word/Excel కన్వర్షన్ కోసం దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                        onLogin={() => requireLoginAlert(user, "10-in-1 PDF Studio ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి.")}
+                        onOpenDsr={() => {
+                          setWorkspaceActiveTool("dsr");
+                          setCurrentTab("workspace");
+                        }}
+                      />
+                    ) : (
+                      <PdfStudioSuite addToast={addToast} />
+                    )}
                   </motion.div>
                 )}
 
@@ -9988,7 +10019,19 @@ E-Vedhika Support System`;
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                   >
-                    <GPDPSetup />
+                    {!user || user.isAnonymous ? (
+                      <ToolLoginGateCard
+                        title="GPDP Initial Setup"
+                        description="GPDP ప్లానింగ్ టూల్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                        onLogin={() => requireLoginAlert(user, "GPDP Initial Setup ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి.")}
+                        onOpenDsr={() => {
+                          setWorkspaceActiveTool("dsr");
+                          setCurrentTab("workspace");
+                        }}
+                      />
+                    ) : (
+                      <GPDPSetup />
+                    )}
                   </motion.div>
                 )}
                 {currentTab === "manage_custom_menus" && isAdmin && (
@@ -10169,12 +10212,16 @@ E-Vedhika Support System`;
                     exit={{ opacity: 0 }}
                     className="w-full space-y-4"
                   >
-                    <OnlinePortalGuard isSuperAdmin={isAdmin}>
+                    <OnlinePortalGuard
+                      isSuperAdmin={isAdmin}
+                      isAuthenticatedOfficer={Boolean(user && !user.isAnonymous)}
+                    >
                       <OnlinePortalSuite 
                         onBackToHome={() => setCurrentTab("home")}
                         onNavigateTab={(t) => setCurrentTab(t)}
                         addToast={addToast}
                         isSuperAdmin={isAdmin}
+                        userProfile={userProfile}
                       />
                     </OnlinePortalGuard>
                   </motion.div>
@@ -14536,8 +14583,10 @@ function AdminPanel({
               />
             )}
 
-            {activeSubTab === "admin_online_portal" && (
+            {(activeSubTab === "admin_online_portal" || activeSubTab === "online_portal") && (
               <AdminOnlineReportingPanel
+                userProfile={userProfile}
+                addToast={addToast}
                 onOpenPortal={() => {
                   window.history.pushState({}, "", "/online_portal");
                   setCurrentTab("online_portal");
@@ -19482,6 +19531,49 @@ function UsersListModal({
   );
 }
 
+function ToolLoginGateCard({
+  title,
+  description,
+  onLogin,
+  onOpenDsr,
+}: {
+  title: string;
+  description?: string;
+  onLogin: () => void;
+  onOpenDsr: () => void;
+}) {
+  return (
+    <div className="max-w-xl mx-auto my-10 bg-white rounded-[32px] p-8 sm:p-12 border border-slate-200 shadow-xl text-center flex flex-col items-center">
+      <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center mb-5 shadow-sm">
+        <Lock size={32} />
+      </div>
+      <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-2">
+        {title} ఉపయోగించడానికి లాగిన్ అవ్వండి
+      </h3>
+      <p className="text-slate-500 font-medium text-xs sm:text-sm mb-6 max-w-md leading-relaxed">
+        {description ||
+          "ఈ డిజిటల్ టూల్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. DSR Analyzer టూల్ లాగిన్ లేకుండానే ఉచితంగా అందుబాటులో ఉంది."}
+      </p>
+      <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
+        <button
+          type="button"
+          onClick={onLogin}
+          className="w-full sm:w-auto px-6 py-3 bg-[#0d3b66] hover:bg-[#082440] text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <Key size={16} /> లాగిన్ / సైన్ ఇన్ అవ్వండి
+        </button>
+        <button
+          type="button"
+          onClick={onOpenDsr}
+          className="w-full sm:w-auto px-5 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+        >
+          ✓ DSR Analyzer (Free) కి వెళ్లండి
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function DigitalWorkspaceSection({
   addToast,
   user,
@@ -19497,128 +19589,218 @@ function DigitalWorkspaceSection({
   pageDescriptions: Record<string, any>;
   lang: "en" | "te";
 }) {
+  const [wsSearch, setWsSearch] = useState("");
+  const [wsCategory, setWsCategory] = useState<"all" | "office" | "reports" | "files" | "learning">("all");
+  const wsSearchRef = useRef<HTMLInputElement>(null);
+  const [recentToolIds, setRecentToolIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("evedhika_recent_tools");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    if (!activeTool) return;
+    setRecentToolIds((prev) => {
+      const next = [activeTool, ...prev.filter((id) => id !== activeTool)].slice(0, 4);
+      try {
+        localStorage.setItem("evedhika_recent_tools", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, [activeTool]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        wsSearchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const tools = [
     {
       id: "smart-letters",
+      category: "office",
       title: "Official Letters & Proceedings Generator",
       icon: FileText,
       desc: "గ్రామ పంచాయతీ & MPDO అధికారిక లేఖలు (A4/Legal ప్రింట్, స్మార్ట్ సంతకాలు)",
+      descEn: "GP & MPDO official letters, notices & proceedings with A4/Legal print & signatures",
     },
     {
       id: "portal-gateway",
+      category: "office",
       title: "Live Government Portals Gateway",
       icon: Globe,
       desc: "ధరణి, UBD, CFMS, DSR ప్రభుత్వ వెబ్‌సైట్ల లైవ్ కనెక్టివిటీ గేట్‌వే & షార్ట్‌కట్స్",
+      descEn: "Live latency checks & quick portal gateway for Dharani, UBD, CFMS & DSR",
     },
     {
       id: "payment-voucher",
+      category: "office",
       title: "GP Official Payment Voucher Generator",
       icon: FileCheck,
       desc: "ఆడిట్ మరియు క్యాష్ బుక్ కొరకు రెవెన్యూ స్టాంప్, సర్పంచ్ & సెక్రటరీ సంతకాల వోచర్",
+      descEn: "Printable GP cash book payment vouchers with Sarpanch & Secretary signatures",
     },
     {
       id: "gp-certificates",
+      category: "office",
       title: "Certificates & NOC Generator",
       icon: FileBadge,
       desc: "నివాస, ఆస్తి యాజమాన్య, కుళాయి మరియు కరెంట్ కనెక్షన్ అధికారిక NOC పత్రాలు",
+      descEn: "Official Residence, Property Ownership, Tap & Electricity NOC generators",
     },
     {
       id: "public-notice-board",
+      category: "office",
       title: "Public Notice Board & Announcement Poster",
       icon: Share2,
       desc: "పన్నుల గడువు, తాగునీటి సరఫరా ప్రకటనల కోసం పెద్ద అక్షరాల అధికారిక పోస్టర్",
+      descEn: "Printable large-font GP public announcements & tax deadline posters",
     },
     {
       id: "dsr",
+      category: "reports",
       title: "DSR Analyzer",
       icon: BarChart3,
-      desc: "Analyze Daily Status Reports",
+      desc: "రోజువారీ బయోమెట్రిక్ హాజరు & DSR 20-కాలమ్ స్టేట్ ఫార్మాట్ విశ్లేషణ",
+      descEn: "Analyze Daily Status & PS Attendance Reports (State 20-Column Matrix)",
     },
     {
       id: "multiday",
+      category: "reports",
       title: "Multi-Day attendance",
       icon: Layers,
-      desc: "Multiple Attendance Records",
+      desc: "బహుళ రోజుల హాజరు ఎక్సెల్ షీట్ల సమగ్ర విశ్లేషణ",
+      descEn: "Consolidate and analyze multi-day PS attendance Excel records",
     },
     {
       id: "MAS",
+      category: "reports",
       title: "E-Panchayat Monthly Activity Report (MAS)",
       icon: FileSpreadsheet,
       desc: "మండల/జిల్లా స్థాయి మాసాంతపు యాక్టివిటీ రిపోర్ట్ (GP Matrix)",
+      descEn: "Mandal & District level Monthly Activity Statement (MAS) GP Matrix formatter",
     },
     {
       id: "dcb-reports",
+      category: "reports",
       title: "DCB Tax Reports Analyzer",
       icon: BarChart3,
       desc: "Demand, Collection & Balance (పన్నుల వసూళ్ల విశ్లేషణ)",
+      descEn: "House Tax Demand, Collection & Balance Excel analyzer with PDF/Excel exports",
     },
     {
       id: "unsupported-excel",
+      category: "files",
       title: "Unsupported / HTML Excel Viewer",
       icon: FileSpreadsheet,
-      desc: "Open Corrupted / Govt Portal HTML .xls Files & Convert to .xlsx",
+      desc: "పాడైన లేదా HTML .xls ప్రభుత్వ ఫైళ్లను ఓపెన్ చేసి .xlsx గా మార్చండి",
+      descEn: "Open corrupted or Govt HTML .xls files & cleanly convert to .xlsx",
     },
     {
       id: "excel-studio",
-      title: "28-in-1 Excel File Manager & Compare",
+      category: "files",
+      title: "Excel File Manager & Compare Studio",
       icon: FileSpreadsheet,
-      desc: "2-File Compare (6 Sheets), Clean, Transform, Unpivot & Formula Helper",
+      desc: "2-ఫైళ్ల పోలిక, Merge/Append, Clean, Transpose, Unpivot & ఫార్ములా గైడ్",
+      descEn: "Compare 2 Excel sheets, Merge, Clean whitespace, Deduplicate, Transpose & Unpivot",
     },
     {
       id: "excel-merge",
+      category: "files",
       title: "Excel File Merger",
       icon: FileSpreadsheet,
-      desc: "Merge Multiple Excel Files",
+      desc: "అనేక Excel ఫైళ్లను ఒక్క మాస్టర్ షీట్‌గా కలపండి",
+      descEn: "Merge multiple GP/Mandal Excel files into a single master workbook",
     },
     {
       id: "gpdp-planning",
+      category: "reports",
       title: "(GPDP) – Planning & Budget Allocation",
       icon: ClipboardList,
       desc: "గ్రామ పంచాయతీ అభివృద్ధి ప్రణాళిక (15వ ఆర్థిక సంఘం నిబంధనలు)",
+      descEn: "4-step GPDP 15th FC Tied & Untied budget planner with Excel & PDF export",
     },
     {
       id: "epanchayat-tutorials",
+      category: "learning",
       title: "ePanchayat Citizen Services Guide",
       icon: Building2,
       desc: "12 ePanchayat సేవలు: Layout, Building, House Tax, Mutation, Birth/Death",
+      descEn: "Guides for 12 ePanchayat citizen services: Layout, Building, Tax, Mutation, UBD",
     },
     {
       id: "training",
+      category: "learning",
       title: "Digital Training & Learning Center",
       icon: GraduationCap,
       desc: "Excel, Google Sheets, Python, NumPy, Pandas, Power BI & GP Workflows",
+      descEn: "Step-by-step Excel, Google Sheets, Python, Power BI & GP workflows training",
     },
     {
       id: "pract",
+      category: "learning",
       title: "Knowledge Hub & PR Act 2018 Assistant",
       icon: Book,
       desc: "తెలంగాణ పంచాయతీ రాజ్ చట్టం 2018 & ఇంటరాక్టివ్ గైడ్",
+      descEn: "Telangana Panchayat Raj Act 2018 searchable sections & Q&A assistant",
     },
     {
       id: "gallery",
+      category: "learning",
       title: "Training & Event Media Gallery",
       icon: ImageIcon,
       desc: "శిక్షణా కార్యక్రమాలు, ఈవెంట్ ఫోటోలు మరియు వీడియో ట్యుటోరియల్స్",
+      descEn: "Training event photos, banners, and video tutorial gallery",
     },
     {
       id: "pdf-studio",
-      title: "14-in-1 All-in-One PDF Studio",
+      category: "files",
+      title: "10-in-1 All-in-One PDF Studio",
       icon: FileText,
-      desc: "PDF కంప్రెస్, మెర్జ్, స్ప్లిట్, పేజ్ నంబర్స్, వాటర్‌మార్క్, రొటేట్ & ఇమేజ్ టు PDF (100% Client-Side Safe)",
+      desc: "కంప్రెస్, మెర్జ్, స్ప్లిట్, పేజీల ఆర్గనైజ్, PDF → Word/Excel, పాస్‌వర్డ్ లాక్ & అన్‌లాక్",
+      descEn: "Compress, Merge, Split, Organize pages, PDF to Word/Excel, Protect & Unlock PDF",
     },
     {
       id: "software-drivers-hub",
-      title: "Official Software & Driver Hub (14 Pack)",
+      category: "files",
+      title: "Official Software, PFMS & Driver Hub",
       icon: HardDrive,
-      desc: "DSC సైనింగ్ డ్రైవర్లు, Java 8 32/64-Bit, ProxKey, HYP2003, Google తెలుగు IME & Adobe v11",
+      desc: "PFMS సాఫ్ట్‌వేర్లు, DSC డ్రైవర్లు, Java 8, ProxKey, బయోమెట్రిక్ & తెలుగు IME (R2)",
+      descEn: "PFMS tools, DSC token drivers, Java 8, Biometrics & Telugu typing from R2 Hub",
     },
     {
       id: "ticket-tracker",
+      category: "learning",
       title: "Support Ticket Tracker",
       icon: LifeBuoy,
-      desc: "ట్రాకింగ్ నెంబర్‌తో టికెట్ స్టేటస్ చూడండి",
+      desc: "ట్రాకింగ్ నెంబర్‌తో సపోర్ట్ టికెట్ స్టేటస్ మరియు రిప్లైలు చూడండి",
+      descEn: "Check live support ticket status & replies using your tracking ID",
     },
   ];
+
+  const filteredWorkspaceTools = tools.filter((t) => {
+    if (wsCategory !== "all" && t.category !== wsCategory) return false;
+    const q = wsSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      t.title.toLowerCase().includes(q) ||
+      t.desc.toLowerCase().includes(q) ||
+      t.descEn.toLowerCase().includes(q) ||
+      t.id.toLowerCase().includes(q)
+    );
+  });
+
+  const recentTools = recentToolIds
+    .map((id) => tools.find((t) => t.id === id))
+    .filter(Boolean) as typeof tools;
 
   return (
     <div className="section-card card-blue relative">
@@ -19666,50 +19848,144 @@ function DigitalWorkspaceSection({
         </button>
       </div>
 
-      <div className="mana-grid">
-        {tools.map((t) => (
-          <div
-            key={t.id}
-            className="mana-card relative group cursor-pointer flex flex-col items-center justify-between p-4"
-            onClick={() => {
-              if (!user && t.id === "ticket-tracker") {
-                requireLoginAlert(user);
-                return;
+      {/* Workspace Search, Filters & Recently Used */}
+      <div className="mb-5 space-y-3 bg-slate-50/80 border border-slate-200/80 rounded-2xl p-3.5 sm:p-4">
+        <div className="flex flex-col md:flex-row md:items-center gap-3">
+          <div className="relative flex-1">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            <input
+              ref={wsSearchRef}
+              type="text"
+              value={wsSearch}
+              onChange={(e) => setWsSearch(e.target.value)}
+              placeholder={
+                lang === "en"
+                  ? "Search Mana Panchayath tools... (Ctrl+K)"
+                  : "మన పంచాయతీ టూల్స్ వెతకండి (Ctrl+K)..."
               }
-              setActiveTool(t.id);
-            }}
-          >
-            <div className="flex flex-col items-center">
-              <div
-                style={{
-                  color: "var(--primary)",
-                  marginBottom: "10px",
-                  display: "flex",
-                  justifyContent: "center",
-                }}
+              className="w-full mb-0 pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {wsSearch && (
+              <button
+                type="button"
+                onClick={() => setWsSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
-                <t.icon size={32} />
-              </div>
-              <h4>{t.title}</h4>
-              <p className="text-[11px] text-slate-500 mt-1 text-center font-medium leading-snug">
-                {t.desc}
-              </p>
-            </div>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                triggerYouTubeTutorial(t.id, t.title);
-              }}
-              className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-red-600 hover:text-white bg-red-50 hover:bg-red-600 border border-red-200 rounded-xl transition-all shadow-xs cursor-pointer z-10"
-              title={`${t.title} యూట్యూబ్ వీడియో చూడండి`}
-            >
-              <Youtube size={14} className="shrink-0" />
-              <span>వాచ్ ట్యుటోరియల్</span>
-            </button>
+                <X size={14} />
+              </button>
+            )}
           </div>
-        ))}
+          <div className="flex flex-wrap gap-1.5 shrink-0">
+            {[
+              { id: "all", label: lang === "en" ? `All (${tools.length})` : `అన్నీ (${tools.length})` },
+              { id: "office", label: lang === "en" ? "Letters & Office" : "లేఖలు & ఆఫీస్" },
+              { id: "reports", label: lang === "en" ? "Reports & GPDP" : "రిపోర్టులు & GPDP" },
+              { id: "files", label: lang === "en" ? "PDF, Excel & Apps" : "PDF, ఎక్సెల్ & యాప్స్" },
+              { id: "learning", label: lang === "en" ? "Guides & Support" : "గైడ్స్ & సపోర్ట్" },
+            ].map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setWsCategory(cat.id as any)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
+                  wsCategory === cat.id
+                    ? "bg-[#0d3b66] text-white border-[#0d3b66] shadow-xs"
+                    : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {recentTools.length > 0 && !wsSearch && wsCategory === "all" && (
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
+              <Clock size={12} /> {lang === "en" ? "Recently Used:" : "ఇటీవల వాడినవి:"}
+            </span>
+            {recentTools.map((rt) => (
+              <button
+                key={rt.id}
+                type="button"
+                onClick={() => setActiveTool(rt.id)}
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-[11px] font-bold text-slate-700 hover:text-blue-700 flex items-center gap-1.5 transition-all cursor-pointer"
+              >
+                <rt.icon size={12} className="text-blue-600" />
+                <span>{rt.title}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {filteredWorkspaceTools.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2 mb-6">
+          <p className="text-sm font-bold text-slate-700">
+            {lang === "en" ? "No matching tools found." : "సంబంధిత టూల్స్ ఏవీ కనిపించలేదు."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setWsSearch("");
+              setWsCategory("all");
+            }}
+            className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+          >
+            {lang === "en" ? "Show all tools" : "అన్ని టూల్స్ చూపించు"}
+          </button>
+        </div>
+      ) : (
+        <div className="mana-grid">
+          {filteredWorkspaceTools.map((t) => (
+            <div
+              key={t.id}
+              className="mana-card relative group cursor-pointer flex flex-col items-center justify-between p-4"
+              onClick={() => {
+                setActiveTool(t.id);
+              }}
+            >
+              <div className="flex flex-col items-center">
+                {t.id === "dsr" ? (
+                  <span className="mb-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase border border-emerald-200">
+                    ✓ Free (No Login)
+                  </span>
+                ) : (!user || user.isAnonymous) ? (
+                  <span className="mb-2 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9px] font-black uppercase border border-slate-200">
+                    🔒 Login Required
+                  </span>
+                ) : null}
+                <div
+                  style={{
+                    color: "var(--primary)",
+                    marginBottom: "10px",
+                    display: "flex",
+                    justifyContent: "center",
+                  }}
+                >
+                  <t.icon size={32} />
+                </div>
+                <h4>{t.title}</h4>
+                <p className="text-[11px] text-slate-500 mt-1 text-center font-medium leading-snug">
+                  {lang === "en" ? t.descEn || t.desc : t.desc}
+                </p>
+              </div>
+
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  triggerYouTubeTutorial(t.id, t.title);
+                }}
+                className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-red-600 hover:text-white bg-red-50 hover:bg-red-600 border border-red-200 rounded-xl transition-all shadow-xs cursor-pointer z-10"
+                title={lang === "en" ? `Watch ${t.title} tutorial` : `${t.title} యూట్యూబ్ వీడియో చూడండి`}
+              >
+                <Youtube size={14} className="shrink-0" />
+                <span>{lang === "en" ? "Watch Tutorial" : "వాచ్ ట్యుటోరియల్"}</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Comprehensive Workspace Documentation & Gram Panchayat Knowledge Guide */}
       <div className="mt-8 pt-6 border-t border-slate-200/80 space-y-6">
@@ -19815,34 +20091,17 @@ function DigitalWorkspaceSection({
               <TabInfoBanner currentTab={activeTool} customDescriptions={pageDescriptions} lang={lang} />
             </div>
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-24 relative">
-              {!user && activeTool === "ticket-tracker" ? (
-                <div className="max-w-xl mx-auto my-10 bg-white rounded-[32px] p-8 sm:p-12 border border-slate-200 shadow-xl text-center flex flex-col items-center">
-                  <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center mb-5 shadow-sm">
-                    <Lock size={32} />
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-2">
-                    {tools.find((t) => t.id === activeTool)?.title || "ఈ టూల్"} ఉపయోగించడానికి లాగిన్ అవ్వండి
-                  </h3>
-                  <p className="text-slate-500 font-medium text-xs sm:text-sm mb-6 max-w-md leading-relaxed">
-                    మీ వ్యక్తిగత సపోర్ట్ టికెట్లను ట్రాక్ చేయడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.
-                  </p>
-                  <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() => requireLoginAlert(user)}
-                      className="w-full sm:w-auto px-6 py-3 bg-[#0d3b66] hover:bg-[#082440] text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Key size={16} /> లాగిన్ అవ్వండి
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTool("dsr")}
-                      className="w-full sm:w-auto px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      DSR Analyzer కి వెళ్లండి
-                    </button>
-                  </div>
-                </div>
+              {(!user || user.isAnonymous) && activeTool !== "dsr" ? (
+                <ToolLoginGateCard
+                  title={tools.find((t) => t.id === activeTool)?.title || "ఈ టూల్"}
+                  onLogin={() =>
+                    requireLoginAlert(
+                      user,
+                      `${tools.find((t) => t.id === activeTool)?.title || "ఈ టూల్"} ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.`
+                    )
+                  }
+                  onOpenDsr={() => setActiveTool("dsr")}
+                />
               ) : (
                 <>
               {activeTool === "smart-letters" && (
@@ -19916,7 +20175,7 @@ function DigitalWorkspaceSection({
               {activeTool === "software-drivers-hub" && (
                 <OfficialSoftwareHub addToast={addToast} />
               )}
-                </>
+              </>
               )}
             </div>
           </motion.div>
@@ -20450,7 +20709,7 @@ function MultiDayAnalyzer({
     const files = Array.from(e.target.files) as File[];
     if (files.length === 0) return;
 
-    if (requireLoginAlert(user)) return;
+    if (requireLoginAlert(user, "Multi-Day Attendance Analyzer ఉపయోగించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.")) return;
 
     setIsAnalyzing(true);
     await loadHeavyModules();

@@ -35,6 +35,12 @@ import {
   parseFirestoreTelemetryDoc,
   classifyTelemetryHealth
 } from './src/utils/telemetryParser';
+import {
+  mergeRobotDatasets,
+  parseWorkbookBufferToDataset,
+  type RawRobotDataset,
+  type RobotMixMergeMode
+} from './src/utils/robotSheetMerger';
 
 let isFirebaseAdminInitialized = false;
 let isFirestoreAdminWorking = true;
@@ -592,6 +598,258 @@ async function startServer() {
       return res.status(resp.status).send(buf);
     } catch (e: any) {
       return res.status(502).send(`Live Browser error: ${e?.message || e}`);
+    }
+  });
+
+  // 0B. Parallel Live Robot Multi-Sheet Fetcher & Merger (/api/epanchayat/robot-mix)
+  function parseHtmlToDataset(html: string, sourceLabel: string, prefix?: string): RawRobotDataset {
+    const $ = cheerio.load(html);
+    let bestRows: string[][] = [];
+
+    $("table").each((_, tbl) => {
+      const matrix: string[][] = [];
+      $(tbl)
+        .find("tr")
+        .each((__, tr) => {
+          const cells = $(tr)
+            .find("th, td")
+            .map((___, cell) => $(cell).text().replace(/\s+/g, " ").trim())
+            .get();
+          if (cells.filter(Boolean).length >= 2) {
+            matrix.push(cells);
+          }
+        });
+      if (matrix.length > bestRows.length && (matrix[0]?.length || 0) >= 2) {
+        bestRows = matrix;
+      }
+    });
+
+    if (bestRows.length < 2) {
+      return { sourceLabel, prefix, headers: [], rows: [] };
+    }
+
+    const rawHeaderRow = bestRows[0];
+    const headers: string[] = [];
+    const seenHeader = new Map<string, number>();
+    rawHeaderRow.forEach((h, idx) => {
+      const base = h || `Column_${idx + 1}`;
+      const count = (seenHeader.get(base) || 0) + 1;
+      seenHeader.set(base, count);
+      headers.push(count > 1 ? `${base}_${count}` : base);
+    });
+
+    const rows = bestRows.slice(1).map((cells) => {
+      const obj: Record<string, any> = {};
+      headers.forEach((h, idx) => {
+        obj[h] = cells[idx] ?? "";
+      });
+      return obj;
+    });
+
+    return { sourceLabel, prefix, headers, rows };
+  }
+
+  function buildPreviewSampleDataset(label: string, targetUrl: string, prefix?: string): RawRobotDataset {
+    const key = `${label} ${targetUrl}`.toLowerCase();
+    if (key.includes("balance") || key.includes("14")) {
+      return {
+        sourceLabel: label,
+        prefix,
+        headers: ["GP Name", "Mandal", "Opening Balance", "Total Credit", "Expenditure", "Closing Balance"],
+        rows: [
+          { "GP Name": "Chinnathumpally", Mandal: "Bheemini", "Opening Balance": 385000, "Total Credit": 215000, Expenditure: 180000, "Closing Balance": 420000 },
+          { "GP Name": "Bheemini", Mandal: "Bheemini", "Opening Balance": 640000, "Total Credit": 410000, Expenditure: 350000, "Closing Balance": 700000 },
+          { "GP Name": "Kannepally", Mandal: "Kannepally", "Opening Balance": 490000, "Total Credit": 195000, Expenditure: 210000, "Closing Balance": 475000 },
+          { "GP Name": "Dahegaon", Mandal: "Dahegaon", "Opening Balance": 520000, "Total Credit": 280000, Expenditure: 260000, "Closing Balance": 540000 },
+        ],
+      };
+    }
+    if (key.includes("dcb") || key.includes("tax") || key.includes("allgpdata")) {
+      return {
+        sourceLabel: label,
+        prefix,
+        headers: ["GP Name", "Assessments", "Total Demand", "Total Collection", "Balance", "Collection %"],
+        rows: [
+          { "GP Name": "Chinnathumpally GP", Assessments: 412, "Total Demand": 184500, "Total Collection": 168000, Balance: 16500, "Collection %": 91.1 },
+          { "GP Name": "Bheemini GP", Assessments: 685, "Total Demand": 312000, "Total Collection": 289000, Balance: 23000, "Collection %": 92.6 },
+          { "GP Name": "Kannepally", Assessments: 530, "Total Demand": 225000, "Total Collection": 176500, Balance: 48500, "Collection %": 78.4 },
+          { "GP Name": "Dahegaon", Assessments: 610, "Total Demand": 274000, "Total Collection": 241000, Balance: 33000, "Collection %": 88.0 },
+        ],
+      };
+    }
+    if (key.includes("dsr")) {
+      return {
+        sourceLabel: label,
+        prefix,
+        headers: ["GP Name", "Attendance Status", "Sanitation Workers", "Score %"],
+        rows: [
+          { "GP Name": "Chinnathumpally", "Attendance Status": "Submitted < 9AM", "Sanitation Workers": 4, "Score %": 100 },
+          { "GP Name": "Bheemini", "Attendance Status": "Submitted < 9AM", "Sanitation Workers": 6, "Score %": 100 },
+          { "GP Name": "Kannepally", "Attendance Status": "Late (10:15 AM)", "Sanitation Workers": 5, "Score %": 82 },
+          { "GP Name": "Dahegaon", "Attendance Status": "Submitted < 9AM", "Sanitation Workers": 5, "Score %": 96 },
+        ],
+      };
+    }
+    if (key.includes("inspection") || key.includes("visit")) {
+      return {
+        sourceLabel: label,
+        prefix,
+        headers: ["Mandal", "GP Name", "Inspections Done", "Pending Objections", "Compliance %"],
+        rows: [
+          { Mandal: "Bheemini", "GP Name": "Chinnathumpally", "Inspections Done": 3, "Pending Objections": 0, "Compliance %": 100 },
+          { Mandal: "Bheemini", "GP Name": "Bheemini", "Inspections Done": 4, "Pending Objections": 1, "Compliance %": 92 },
+          { Mandal: "Kannepally", "GP Name": "Kannepally", "Inspections Done": 2, "Pending Objections": 2, "Compliance %": 76 },
+          { Mandal: "Dahegaon", "GP Name": "Dahegaon", "Inspections Done": 3, "Pending Objections": 1, "Compliance %": 89 },
+        ],
+      };
+    }
+    return {
+      sourceLabel: label,
+      prefix,
+      headers: ["Mandal", "GP Name", "MAS Indicators Met", "Performance %"],
+      rows: [
+        { Mandal: "Bheemini", "GP Name": "Chinnathumpally", "MAS Indicators Met": "17 / 18", "Performance %": 94.4 },
+        { Mandal: "Bheemini", "GP Name": "Bheemini", "MAS Indicators Met": "18 / 18", "Performance %": 100 },
+        { Mandal: "Kannepally", "GP Name": "Kannepally", "MAS Indicators Met": "15 / 18", "Performance %": 83.3 },
+        { Mandal: "Dahegaon", "GP Name": "Dahegaon", "MAS Indicators Met": "16 / 18", "Performance %": 88.9 },
+      ],
+    };
+  }
+
+  app.post("/api/epanchayat/robot-mix", async (req, res) => {
+    const startMs = Date.now();
+    try {
+      const {
+        sources = [],
+        mergeMode = "join_key",
+        joinKeyHint = "GP Name",
+        includeSummaryRow = true,
+        epSessionId = "",
+        uaMode = "chrome",
+      } = req.body || {};
+
+      if (!Array.isArray(sources) || sources.length === 0) {
+        return res.status(400).json({ success: false, error: "కనీసం ఒక రిపోర్ట్ సోర్స్ అయినా ఉండాలి." });
+      }
+
+      // If active worker session exists, try delegating to Cloudflare Worker first
+      if (epSessionId) {
+        const workerMix = await proxyToCloudflareWorker("/api/epanchayat/robot-mix", "POST", {
+          sources,
+          mergeMode,
+          joinKeyHint,
+          includeSummaryRow,
+          sessionId: epSessionId,
+        });
+        if (workerMix && workerMix.success && Array.isArray(workerMix.rows)) {
+          return res.json({
+            ...workerMix,
+            elapsedMs: Date.now() - startMs,
+          });
+        }
+      }
+
+      const userAgent =
+        String(uaMode).toLowerCase() === "firefox"
+          ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) Gecko/20100101 Firefox/125.0"
+          : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+
+      let usedSimulatedFallback = false;
+
+      const fetchResults = await Promise.all(
+        sources.slice(0, 8).map(async (src: any, idx: number) => {
+          const label = String(src?.label || `Report ${idx + 1}`).trim();
+          const prefix = String(src?.prefix || label).trim();
+          const rawUrl = String(src?.targetUrl || "").trim();
+          const fullUrl = rawUrl.startsWith("http")
+            ? rawUrl
+            : rawUrl.startsWith("/")
+              ? `https://epanchayat.telangana.gov.in${rawUrl}`
+              : `https://${rawUrl}`;
+
+          let parsedDataset: RawRobotDataset | null = null;
+          let statusLabel = "live";
+
+          try {
+            const urlObj = new URL(fullUrl);
+            const hostCookies = browseHostCookies.get(urlObj.hostname) || {};
+            const cookieHeader = Object.entries(hostCookies)
+              .map(([k, v]) => `${k}=${v}`)
+              .join("; ");
+
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 8000);
+            const headers: Record<string, string> = {
+              "User-Agent": userAgent,
+              Referer: `${urlObj.origin}/`,
+            };
+            if (cookieHeader) headers["Cookie"] = cookieHeader;
+
+            const resp = await fetch(fullUrl, { headers, signal: controller.signal });
+            clearTimeout(timer);
+
+            const ct = (resp.headers.get("content-type") || "").toLowerCase();
+            if (
+              ct.includes("spreadsheet") ||
+              ct.includes("excel") ||
+              ct.includes("csv") ||
+              ct.includes("octet-stream") ||
+              /\.(xlsx?|csv)(\?|$)/i.test(fullUrl)
+            ) {
+              const buf = await resp.arrayBuffer();
+              const ds = parseWorkbookBufferToDataset(new Uint8Array(buf), label, prefix);
+              if (ds.rows.length > 0) parsedDataset = ds;
+            } else if (ct.includes("html") || ct.includes("text")) {
+              const html = await resp.text();
+              const looksLikeLogin = /txtuserid|department\s*login|enter\s*captcha/i.test(html);
+              if (!looksLikeLogin) {
+                const ds = parseHtmlToDataset(html, label, prefix);
+                if (ds.rows.length > 0) parsedDataset = ds;
+              } else {
+                statusLabel = "login_required_preview";
+              }
+            }
+          } catch {
+            statusLabel = "unreachable_preview";
+          }
+
+          if (!parsedDataset || parsedDataset.rows.length === 0) {
+            usedSimulatedFallback = true;
+            parsedDataset = buildPreviewSampleDataset(label, fullUrl, prefix);
+          }
+
+          return {
+            dataset: parsedDataset,
+            stat: {
+              label,
+              targetUrl: fullUrl,
+              status: statusLabel,
+              rowCount: parsedDataset.rows.length,
+              columnCount: parsedDataset.headers.length,
+            },
+          };
+        })
+      );
+
+      const merged = mergeRobotDatasets(
+        fetchResults.map((r) => r.dataset),
+        mergeMode === "append_consolidate" ? "append_consolidate" : "join_key",
+        String(joinKeyHint || "GP Name"),
+        Boolean(includeSummaryRow)
+      );
+
+      return res.json({
+        success: true,
+        elapsedMs: Date.now() - startMs,
+        isSimulatedPreview: usedSimulatedFallback,
+        sourceStats: fetchResults.map((r) => r.stat),
+        ...merged,
+      });
+    } catch (e: any) {
+      return res.status(500).json({
+        success: false,
+        error: e?.message || "Robot Multi-Sheet Merge failed",
+      });
     }
   });
 
@@ -2240,9 +2498,9 @@ const processIncomingTelemetry = (req: express.Request) => {
   const fileName = body.fileName || body.file_name || (fileLink ? (String(fileLink).split('/').pop()?.split('?')[0] || 'ఫైల్ డౌన్‌లోడ్') : null);
 
   const newRecord: any = {
+    ...body,
     slNo: body.slNo || ((telemetryLogsStore || []).length + 1),
     id: recordId,
-    pcId: pcId,
     livePresence: 'ONLINE',
     lastSeen: 'Just Now',
     lastHeartbeatEpoch: Math.floor(Date.now() / 1000),
@@ -2250,6 +2508,7 @@ const processIncomingTelemetry = (req: express.Request) => {
     serverReceivedTime: now.toLocaleTimeString(),
     date: dateFormatted,
     time: timeFormatted,
+    pcId,
     pcName,
     userName,
     officeLocation,
@@ -2296,17 +2555,6 @@ const processIncomingTelemetry = (req: express.Request) => {
     fileUrl: fileLink || null,
     fileName: fileName || null,
     hasFile: !!fileLink,
-    ...body,
-    pcId,
-    pcName,
-    userName,
-    officeLocation,
-    healthScore,
-    ramUsagePct,
-    dscStatus,
-    edgeIeMode,
-    edgePolicy: edgeIeMode,
-    status
   };
 
   // 1:1 Telegram notification deduplication (1 PC = 1 Report per day)

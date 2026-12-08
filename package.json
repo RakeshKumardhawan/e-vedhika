@@ -13,6 +13,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.679.0",
     "@google/genai": "^2.4.0",
+    "@pdfsmaller/pdf-encrypt-lite": "^1.2.0",
     "@supabase/supabase-js": "^2.45.6",
     "@tailwindcss/vite": "^4.0.0",
     "@types/canvas-confetti": "^1.9.0",
@@ -41,6 +42,7 @@
     "motion": "^11.11.11",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.9.16",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.8.69",
     "qrcode.react": "^4.1.0",
     "react": "^18.3.1",

@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Construction, Lock, ArrowRight, ShieldCheck } from "lucide-react";
+import { DEFAULT_PORTAL_ROLE_CONFIG, subscribePortalRoleConfig } from "../utils/portalRoleConfig";
 
 const ADMIN_SECRET = "ev2026secure"; // Change this to your preferred secret
 
@@ -34,11 +35,27 @@ export function checkAdminAccess(): boolean {
 interface GuardProps {
   children: React.ReactNode;
   isSuperAdmin?: boolean;
+  isAuthenticatedOfficer?: boolean;
 }
 
-export function OnlinePortalGuard({ children, isSuperAdmin = false }: GuardProps) {
+export function OnlinePortalGuard({
+  children,
+  isSuperAdmin = false,
+  isAuthenticatedOfficer = false,
+}: GuardProps) {
   const [unlocked, setUnlocked] = useState(() => checkAdminAccess());
-  if (isSuperAdmin || unlocked) {
+  const [publicOfficerAccess, setPublicOfficerAccess] = useState(
+    DEFAULT_PORTAL_ROLE_CONFIG.publicOfficerAccess
+  );
+
+  useEffect(() => {
+    const unsub = subscribePortalRoleConfig((cfg) => {
+      setPublicOfficerAccess(Boolean(cfg.publicOfficerAccess));
+    });
+    return () => unsub();
+  }, []);
+
+  if (isSuperAdmin || unlocked || (publicOfficerAccess && isAuthenticatedOfficer)) {
     return <>{children}</>;
   }
   return <UnderConstruction onAdminAccess={() => setUnlocked(true)} />;
