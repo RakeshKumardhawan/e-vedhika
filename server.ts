@@ -29,6 +29,7 @@ if (!(admin as any).auth) {
 }
 import * as cheerio from 'cheerio';
 import { fetchAndParseUbdLive } from './api/_lib/ubdLiveParser.js';
+import { checkPortalsBatchServer } from './api/_lib/portalHealthChecker.js';
 import {
   extractMergedTelemetryPayload,
   normalizeTelemetryRecord,
@@ -5511,131 +5512,7 @@ app.post('/api/portals/check-batch', publicFormLimiter, async (req, res) => {
     return res.json({ success: true, results: [] });
   }
 
-  const results = await Promise.all(
-    portals.slice(0, 15).map(async (p) => {
-      if (!p.url || !p.url.startsWith('http')) {
-        return {
-          id: p.id,
-          name: p.name,
-          url: p.url,
-          status: 'online',
-          latencyMs: 10,
-          httpCode: 200,
-          lastChecked: new Date().toLocaleTimeString('en-IN')
-        };
-      }
-
-      try {
-        assertSafeAllowlistedUrl(p.url, "download");
-      } catch (ssrfErr: any) {
-        return {
-          id: p.id,
-          name: p.name,
-          url: p.url,
-          status: 'blocked',
-          httpCode: 403,
-          latencyMs: 0,
-          shortReason: 'Blocked URL',
-          error: ssrfErr?.message || 'Blocked unsafe target URL',
-          lastChecked: new Date().toLocaleTimeString('en-IN')
-        };
-      }
-
-      const start = Date.now();
-      try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 8000);
-
-        const resp = await fetch(p.url, {
-          method: 'GET',
-          redirect: 'follow',
-          signal: controller.signal,
-          headers: {
-            'User-Agent':
-              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-          }
-        });
-        clearTimeout(timeoutId);
-
-        const latency = Date.now() - start;
-        const isOnline = resp.ok || (resp.status >= 200 && resp.status < 500);
-        return {
-          id: p.id,
-          name: p.name,
-          url: p.url,
-          status: isOnline ? (latency > 2500 ? 'slow' : 'online') : 'offline',
-          httpCode: resp.status,
-          latencyMs: latency,
-          shortReason: isOnline ? '' : `HTTP ${resp.status}`,
-          error: isOnline ? '' : `సర్వర్ HTTP ${resp.status} ఎర్రర్ ఇస్తోంది`,
-          lastChecked: new Date().toLocaleTimeString('en-IN')
-        };
-      } catch (err: any) {
-        const rawCode = String(err?.cause?.code || err?.code || '').toUpperCase();
-        const rawMsg = String(err?.cause?.message || err?.message || '').toLowerCase();
-        let shortReason = 'Server Down';
-        let errorReason = 'సర్వర్ రెస్పాండ్ కావడం లేదు';
-
-        if (err?.name === 'AbortError' || rawCode.includes('TIMEOUT') || rawMsg.includes('timeout')) {
-          shortReason = 'Timeout (>8s)';
-          errorReason = 'సర్వర్ 8 సెకన్లలో స్పందించలేదు (Timeout)';
-        } else if (rawCode.includes('CERT') || rawCode.includes('SSL') || rawMsg.includes('certificate') || rawMsg.includes('ssl') || rawMsg.includes('tls')) {
-          // Government NIC portals often omit intermediate CA certs; verify live TCP/HTTP reachability
-          try {
-            const sslFallback = await new Promise<{ ok: boolean; status: number }>((resolve) => {
-              const reqSsl = https.get(
-                p.url,
-                { rejectUnauthorized: false, timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0' } },
-                (r) => {
-                  const code = r.statusCode || 200;
-                  r.resume();
-                  resolve({ ok: code >= 200 && code < 500, status: code });
-                }
-              );
-              reqSsl.on('error', () => resolve({ ok: false, status: 0 }));
-              reqSsl.on('timeout', () => { reqSsl.destroy(); resolve({ ok: false, status: 0 }); });
-            });
-            if (sslFallback.ok) {
-              const latency = Date.now() - start;
-              return {
-                id: p.id,
-                name: p.name,
-                url: p.url,
-                status: latency > 2500 ? 'slow' : 'online',
-                httpCode: sslFallback.status,
-                latencyMs: latency,
-                shortReason: '',
-                error: '',
-                lastChecked: new Date().toLocaleTimeString('en-IN')
-              };
-            }
-          } catch {}
-          shortReason = 'SSL Error';
-          errorReason = 'SSL సర్టిఫికెట్ లోపం';
-        } else if (rawCode === 'ENOTFOUND' || rawCode === 'EAI_AGAIN') {
-          shortReason = 'DNS Error';
-          errorReason = 'డొమైన్ / DNS కనెక్షన్ లేదు';
-        } else if (rawCode === 'ECONNREFUSED' || rawCode === 'ECONNRESET') {
-          shortReason = rawCode === 'ECONNREFUSED' ? 'Refused' : 'Conn Reset';
-          errorReason = 'సర్వర్ కనెక్షన్ నిరాకరించింది / డౌన్ లో ఉంది';
-        }
-
-        return {
-          id: p.id,
-          name: p.name,
-          url: p.url,
-          status: 'offline',
-          httpCode: 0,
-          latencyMs: Date.now() - start,
-          shortReason,
-          error: errorReason,
-          lastChecked: new Date().toLocaleTimeString('en-IN')
-        };
-      }
-    })
-  );
-
+  const results = await checkPortalsBatchServer(portals, 8000);
   res.json({
     success: true,
     results,

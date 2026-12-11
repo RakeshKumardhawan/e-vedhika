@@ -30,6 +30,7 @@ import {
   DEFAULT_HERO_FEATURES,
   LiveWebsitesManager,
 } from "./admin/LiveWebsitesManager";
+import { checkPortalsBatch } from "../utils/portalHealth";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   Settings,
@@ -293,6 +294,8 @@ export function RoyalWelcomeHeroCard({
     .map((w) => `${w.id}::${w.url}`)
     .join("|");
 
+  const [healthCheckFailed, setHealthCheckFailed] = useState(false);
+
   // Automated background health ping whenever active portal list/URLs change and every 60s
   useEffect(() => {
     const activePortals = liveWebsites.filter((w) => w.active);
@@ -301,35 +304,30 @@ export function RoyalWelcomeHeroCard({
     let cancelled = false;
     const checkHealth = async () => {
       try {
-        const payload = {
-          portals: activePortals.map((w) => ({ id: w.id, name: w.name, url: w.url })),
-        };
-        const res = await fetch("/api/portals/check-batch", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (!cancelled && res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.results)) {
-            setHealthMap((prev) => {
-              const next = { ...prev };
-              data.results.forEach((r: any) => {
-                const key = `${r.id}::${r.url}`;
-                next[key] = {
-                  status: r.status,
-                  latencyMs: r.latencyMs,
-                  lastChecked: r.lastChecked,
-                  downReason: r.error || r.shortReason || "",
-                  shortReason: r.shortReason || "",
-                };
-              });
-              return next;
+        const resp = await checkPortalsBatch(
+          activePortals.map((w) => ({ id: w.id, name: w.name, url: w.url }))
+        );
+        if (!cancelled && resp.ok && resp.results.length > 0) {
+          setHealthCheckFailed(false);
+          setHealthMap((prev) => {
+            const next = { ...prev };
+            resp.results.forEach((r) => {
+              const key = `${r.id}::${r.url}`;
+              next[key] = {
+                status: r.status === "blocked" ? "offline" : r.status,
+                latencyMs: r.latencyMs,
+                lastChecked: r.lastChecked,
+                downReason: r.error || r.shortReason || "",
+                shortReason: r.shortReason || "",
+              };
             });
-          }
+            return next;
+          });
+        } else if (!cancelled && !resp.ok) {
+          setHealthCheckFailed(true);
         }
-      } catch (e) {
-        // Silent failover
+      } catch {
+        if (!cancelled) setHealthCheckFailed(true);
       }
     };
 
@@ -489,7 +487,7 @@ export function RoyalWelcomeHeroCard({
                         </span>
                         {isChecking ? (
                           <span className="text-[9px] px-1 py-0.2 rounded bg-slate-700/70 text-slate-300 font-bold">
-                            Checking...
+                            {healthCheckFailed ? "Open Portal" : "Checking..."}
                           </span>
                         ) : isDown ? (
                           <span
@@ -637,7 +635,7 @@ export function RoyalWelcomeHeroCard({
               </span>
               <span className="text-slate-600 hidden sm:inline">•</span>
               <span className="text-[11px] text-amber-300/90 hidden sm:inline font-medium">
-                🏛️ అధికారిక డిజిటల్ వేదిక
+                💻 డిజిటల్ సహాయ వేదిక
               </span>
             </div>
             <div className="flex items-center gap-2">

@@ -5,6 +5,10 @@
     "api/ubd-search.ts": {
       "maxDuration": 25,
       "includeFiles": "api/_lib/**"
+    },
+    "api/portals/check-batch.ts": {
+      "maxDuration": 25,
+      "includeFiles": "api/_lib/**"
     }
   },
   "rewrites": [

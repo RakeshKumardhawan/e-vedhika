@@ -896,6 +896,99 @@ export default {
       }
     }
 
+    // 0b. LIVE PORTAL BATCH HEALTH CHECK (Cloudflare Edge Backup)
+    if (url.pathname === "/api/portals/check-batch" && method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const portals = Array.isArray(body?.portals) ? body.portals : [];
+        if (portals.length === 0) {
+          return new Response(JSON.stringify({ success: true, results: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...corsHeaders }
+          });
+        }
+
+        const isPrivateHost = (host) => {
+          const h = String(host || "").toLowerCase().replace(/^\[|\]$/g, "");
+          if (!h || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
+          if (/^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+          return h === "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd");
+        };
+
+        const results = await Promise.all(
+          portals.slice(0, 15).map(async (p) => {
+            const checkedAt = new Date().toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
+            if (!p?.url || !String(p.url).startsWith("http")) {
+              return { id: p?.id || "", name: p?.name || "", url: p?.url || "", status: "online", latencyMs: 10, httpCode: 200, shortReason: "", error: "", lastChecked: checkedAt };
+            }
+            let parsed;
+            try {
+              parsed = new URL(p.url);
+              if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || isPrivateHost(parsed.hostname)) {
+                throw new Error("Blocked URL");
+              }
+            } catch (e) {
+              return { id: p.id, name: p.name, url: p.url, status: "blocked", latencyMs: 0, httpCode: 403, shortReason: "Blocked URL", error: e.message || "Blocked", lastChecked: checkedAt };
+            }
+
+            const start = Date.now();
+            try {
+              const ctrl = new AbortController();
+              const timer = setTimeout(() => ctrl.abort(), 8000);
+              const resp = await fetch(parsed.toString(), {
+                method: "GET",
+                redirect: "follow",
+                signal: ctrl.signal,
+                headers: {
+                  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+                }
+              });
+              clearTimeout(timer);
+              try { await resp.body?.cancel(); } catch (_) {}
+              const latency = Date.now() - start;
+              const isOnline = resp.ok || (resp.status >= 200 && resp.status < 500);
+              return {
+                id: p.id,
+                name: p.name,
+                url: p.url,
+                status: isOnline ? (latency > 2500 ? "slow" : "online") : "offline",
+                httpCode: resp.status,
+                latencyMs: latency,
+                shortReason: isOnline ? "" : `HTTP ${resp.status}`,
+                error: isOnline ? "" : `సర్వర్ HTTP ${resp.status} ఎర్రర్ ఇస్తోంది`,
+                lastChecked: checkedAt
+              };
+            } catch (err) {
+              const msg = String(err?.message || "").toLowerCase();
+              const isTimeout = err?.name === "AbortError" || msg.includes("timeout");
+              return {
+                id: p.id,
+                name: p.name,
+                url: p.url,
+                status: "offline",
+                httpCode: 0,
+                latencyMs: Date.now() - start,
+                shortReason: isTimeout ? "Timeout (>8s)" : "Server Down",
+                error: isTimeout ? "సర్వర్ 8 సెకన్లలో స్పందించలేదు (Timeout)" : "సర్వర్ రెస్పాండ్ కావడం లేదు",
+                lastChecked: checkedAt
+              };
+            }
+          })
+        );
+
+        return new Response(JSON.stringify({ success: true, results, checkedAt: new Date().toISOString(), source: "cloudflare_worker" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...corsHeaders }
+        });
+      } catch (err) {
+        return new Response(JSON.stringify({ success: false, error: err?.message || "Batch check error" }), {
+          status: 500,
+          headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders }
+        });
+      }
+    }
+
     const isReportingReceiver = url.pathname === "/api/reporting/receiver";
     const isTelemetryEndpoint =
       isReportingReceiver ||

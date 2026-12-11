@@ -36,6 +36,7 @@ import {
 import Swal from "sweetalert2";
 import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { db } from "../../../firebase";
+import { checkPortalsBatch } from "../../utils/portalHealth";
 
 // ==========================================
 // 1. Live Websites Types & Defaults
@@ -461,40 +462,31 @@ export function LiveWebsitesManager({
   const runLiveHealthCheck = async () => {
     setCheckingHealth(true);
     try {
-      const payload = {
-        portals: websites.map((w) => ({
+      const resp = await checkPortalsBatch(
+        websites.map((w) => ({
           id: w.id,
           name: w.name,
           url: w.url
         }))
-      };
+      );
 
-      const res = await fetch("/api/portals/check-batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.results)) {
-          const updated = websites.map((site) => {
-            const match = data.results.find((r: any) => r.id === site.id);
-            if (match) {
-              return {
-                ...site,
-                healthStatus: site.manualOverrideDown ? "offline" : match.status,
-                latencyMs: match.latencyMs,
-                lastChecked: match.lastChecked || new Date().toLocaleTimeString("en-IN")
-              };
-            }
-            return site;
-          });
-          await saveWebsitesToFirestore(updated);
-          if (addToast) addToast("లైవ్ హెల్త్ చెక్ విజయవంతంగా పూర్తయింది!", "success");
-        }
+      if (resp.ok && resp.results.length > 0) {
+        const updated = websites.map((site) => {
+          const match = resp.results.find((r) => r.id === site.id);
+          if (match) {
+            return {
+              ...site,
+              healthStatus: site.manualOverrideDown ? "offline" : (match.status === "blocked" ? "offline" : match.status),
+              latencyMs: match.latencyMs,
+              lastChecked: match.lastChecked || new Date().toLocaleTimeString("en-IN")
+            };
+          }
+          return site;
+        });
+        await saveWebsitesToFirestore(updated);
+        if (addToast) addToast("లైవ్ హెల్త్ చెక్ విజయవంతంగా పూర్తయింది!", "success");
       } else {
-        if (addToast) addToast("సర్వర్ రెస్పాన్స్ కోడ్: " + res.status, "info");
+        if (addToast) addToast("లైవ్ రిలే సర్వర్ అందుబాటులో లేదు.", "info");
       }
     } catch (err) {
       console.warn("Batch health check failed:", err);

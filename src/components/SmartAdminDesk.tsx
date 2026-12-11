@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { checkPortalsBatch } from "../utils/portalHealth";
 import {
   FileText,
   Printer,
@@ -541,33 +542,28 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
     if (!targetList || targetList.length === 0) return;
     setIsChecking(true);
     try {
-      const res = await fetch("/api/portals/check-batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          portals: targetList.map((p) => ({ id: p.id, name: p.name, url: p.url }))
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.results)) {
-          const updated = targetList.map((p) => {
-            const match = data.results.find((r: any) => r.id === p.id || r.url === p.url);
-            if (!match) return p;
-            const st = match.status === "offline" ? "OFFLINE" : match.status === "slow" ? "SLOW" : "ONLINE";
-            return {
-              ...p,
-              status: st,
-              ping: `${match.latencyMs || 0}ms`,
-              error: match.shortReason || match.error || ""
-            };
-          });
-          setPortals(updated);
-          localStorage.setItem("evedhika_prod_portals", JSON.stringify(updated));
-          if (showToast && addToast) addToast("⚡ అన్ని పోర్టల్స్ రియల్ లైవ్ తనిఖీ పూర్తయింది!");
-        }
+      const resp = await checkPortalsBatch(
+        targetList.map((p) => ({ id: p.id, name: p.name, url: p.url }))
+      );
+      if (resp.ok && resp.results.length > 0) {
+        const updated = targetList.map((p) => {
+          const match = resp.results.find((r) => r.id === p.id || r.url === p.url);
+          if (!match) return p;
+          const st = match.status === "offline" || match.status === "blocked" ? "OFFLINE" : match.status === "slow" ? "SLOW" : "ONLINE";
+          return {
+            ...p,
+            status: st,
+            ping: `${match.latencyMs || 0}ms`,
+            error: match.shortReason || match.error || ""
+          };
+        });
+        setPortals(updated);
+        localStorage.setItem("evedhika_prod_portals", JSON.stringify(updated));
+        if (showToast && addToast) addToast("⚡ అన్ని పోర్టల్స్ రియల్ లైవ్ తనిఖీ పూర్తయింది!");
+      } else if (showToast && addToast) {
+        addToast("లైవ్ సర్వర్ తనిఖీలో లోపం జరిగింది.");
       }
-    } catch (e) {
+    } catch {
       if (showToast && addToast) addToast("లైవ్ సర్వర్ తనిఖీలో లోపం జరిగింది.");
     } finally {
       setIsChecking(false);
