@@ -13,6 +13,7 @@ import {
 import { db } from '../../../firebase';
 import Swal from 'sweetalert2';
 import { notifySupportTicketToTelegram } from '../../services/supportTicketService';
+import { authFetch } from '../../utils/authFetch';
 
 interface SupportCenterProps {
   currentUser?: any;
@@ -176,7 +177,7 @@ export function SupportCenter({ currentUser, addToast }: SupportCenterProps) {
 
     try {
       // Send via primary API
-      const res = await fetch("/api/support/reply", {
+      const res = await authFetch("/api/support/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -227,7 +228,7 @@ export function SupportCenter({ currentUser, addToast }: SupportCenterProps) {
 
   const handleCreateTestTicket = async () => {
     try {
-      const res = await fetch("/api/support/create-test-ticket", { method: "POST" });
+      const res = await authFetch("/api/support/create-test-ticket", { method: "POST" });
       const data = await res.json();
       if (data.success) {
         if (addToast) addToast("Test ticket created successfully!", "success");
@@ -267,7 +268,7 @@ export function SupportCenter({ currentUser, addToast }: SupportCenterProps) {
     });
     if (res.isConfirmed) {
       try {
-        const response = await fetch("/api/support/delete-ticket", {
+        const response = await authFetch("/api/support/delete-ticket", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ticketId, isPostSource })
@@ -298,7 +299,7 @@ export function SupportCenter({ currentUser, addToast }: SupportCenterProps) {
 
   // 1. Listen to Real Firestore support_tickets Collection & private_support posts
   useEffect(() => {
-    fetch("/api/support/offline-tickets")
+    authFetch("/api/support/offline-tickets")
       .then(res => res.json())
       .then(data => {
         if (data.success && Array.isArray(data.tickets) && data.tickets.length > 0) {
@@ -545,7 +546,7 @@ export function SupportCenter({ currentUser, addToast }: SupportCenterProps) {
 
     try {
       // 2. Primary: Use Server API with Admin SDK (zero permission issues & instant Telegram alert)
-      const res = await fetch("/api/support/reply", {
+      const res = await authFetch("/api/support/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -619,7 +620,7 @@ export function SupportCenter({ currentUser, addToast }: SupportCenterProps) {
 
     try {
       // 2. Primary: Use Server API with Admin SDK (guarantees 100% permission pass & instant Telegram sync)
-      const res = await fetch("/api/support/reply", {
+      const res = await authFetch("/api/support/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

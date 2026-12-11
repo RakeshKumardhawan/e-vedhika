@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Send } from 'lucide-react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../../../firebase';
+import { authFetch } from '../../utils/authFetch';
 
 interface TelegramConfig {
   hasBotToken: boolean;
@@ -80,14 +81,32 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
 
   const fetchConfig = async () => {
     try {
-      const resp = await fetch('/api/telegram-config', { headers: { Accept: 'application/json' } });
+      const resp = await authFetch('/api/telegram-config', { headers: { Accept: 'application/json' } });
       if (resp.ok) {
         const data = await safeParseJson(resp);
         if (data?.success) {
-          setConfig(data);
-          setInputChatId(data.chatId || '');
-          setAutoNotify(data.autoNotifyOnTelemetry !== false);
-          return;
+          if (data.hasBotToken && data.chatId) {
+            setConfig(data);
+            setInputChatId(data.chatId || '');
+            setAutoNotify(data.autoNotifyOnTelemetry !== false);
+            return;
+          }
+          // Server has no token yet (e.g. fresh container) — check Firestore and auto-sync to server
+          try {
+            const snap = await getDoc(doc(db, 'settings', 'telegram_config'));
+            if (snap.exists() && snap.data()?.botToken) {
+              const fd = snap.data();
+              await authFetch('/api/telegram-config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  botToken: String(fd.botToken),
+                  chatId: String(fd.chatId || data.chatId || ''),
+                  autoNotifyOnTelemetry: fd.autoNotifyOnTelemetry !== false
+                })
+              }).catch(() => {});
+            }
+          } catch {}
         }
       }
     } catch {
@@ -98,7 +117,7 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
 
   const fetchPcFilters = async () => {
     try {
-      const resp = await fetch('/api/telegram-pc-filters', { headers: { Accept: 'application/json' } });
+      const resp = await authFetch('/api/telegram-pc-filters', { headers: { Accept: 'application/json' } });
       if (resp.ok) {
         const data = await safeParseJson(resp);
         if (data?.success) {
@@ -143,7 +162,7 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
   const handleTogglePcBlock = async (pcKey: string, isCurrentlyBlocked: boolean) => {
     const action = isCurrentlyBlocked ? 'allow' : 'block';
     try {
-      const resp = await fetch('/api/telegram-pc-filters', {
+      const resp = await authFetch('/api/telegram-pc-filters', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ pcKey, action })
@@ -188,19 +207,44 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
   const handleSaveConfig = async () => {
     setIsSaving(true);
     setStatusMsg(null);
+    const nextToken = inputBotToken.trim();
+    const masked = nextToken.length > 8 ? `${nextToken.slice(0, 5)}••••${nextToken.slice(-4)}` : config.botTokenMasked;
+    const firestorePayload: Record<string, any> = {
+      chatId: inputChatId.trim(),
+      autoNotifyOnTelemetry: autoNotify,
+      updatedAt: Date.now()
+    };
+    if (nextToken) {
+      firestorePayload.botToken = nextToken;
+      firestorePayload.botTokenMasked = masked;
+      firestorePayload.hasBotToken = true;
+    }
+
     try {
-      const resp = await fetch('/api/telegram-config', {
+      const resp = await authFetch('/api/telegram-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          botToken: inputBotToken ? inputBotToken.trim() : undefined,
+          botToken: nextToken || undefined,
           chatId: inputChatId.trim(),
           autoNotifyOnTelemetry: autoNotify
         })
       });
       const data = await safeParseJson(resp);
+
+      // Always keep Admin-only Firestore settings/telegram_config synced for cloud redeploys/fallbacks
+      setDoc(doc(db, 'settings', 'telegram_config'), firestorePayload, { merge: true }).catch(() => {});
+
       if (resp.ok && data?.success) {
-        const msg = '✅ Telegram Bot configuration saved successfully!';
+        const nextCfg: TelegramConfig = {
+          hasBotToken: Boolean(data.hasBotToken ?? nextToken ?? config.hasBotToken),
+          botTokenMasked: data.botTokenMasked || masked || config.botTokenMasked,
+          chatId: String(data.chatId ?? inputChatId.trim()),
+          autoNotifyOnTelemetry: data.autoNotifyOnTelemetry !== false
+        };
+        localStorage.setItem('evd_telegram_config_v1', JSON.stringify(nextCfg));
+        setConfig(nextCfg);
+        const msg = '✅ Telegram Bot Token & Config saved! Telemetry, Support, UBD & Two-Way Bot alerts అన్నీ వెంటనే అప్‌డేట్ అయ్యాయి.';
         setStatusMsg({ type: 'success', text: msg });
         if (addToast) addToast(msg, "success");
         setInputBotToken('');
@@ -208,20 +252,14 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
         return;
       }
 
-      // If running statically (GitHub Pages 404/HTML), save to Firebase Firestore
-      const nextToken = inputBotToken.trim();
-      const masked = nextToken.length > 8 ? `${nextToken.slice(0, 5)}••••${nextToken.slice(-4)}` : config.botTokenMasked;
-      const payload: Record<string, any> = {
-        chatId: inputChatId.trim(),
-        autoNotifyOnTelemetry: autoNotify,
-        updatedAt: Date.now()
-      };
-      if (nextToken) {
-        payload.botToken = nextToken;
-        payload.botTokenMasked = masked;
-        payload.hasBotToken = true;
+      if (!resp.ok && data?.error) {
+        setStatusMsg({ type: 'error', text: data.error });
+        if (addToast) addToast(data.error, "error");
+        return;
       }
-      await setDoc(doc(db, 'settings', 'telegram_config'), payload, { merge: true });
+
+      // If running statically (GitHub Pages 404/HTML), save to Firebase Firestore
+      await setDoc(doc(db, 'settings', 'telegram_config'), firestorePayload, { merge: true });
       const nextCfg: TelegramConfig = {
         hasBotToken: Boolean(nextToken || config.hasBotToken),
         botTokenMasked: masked || config.botTokenMasked,
@@ -252,7 +290,7 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
       `🌐 <b>Portal:</b> www.e-vedhika.in\n`;
 
     try {
-      const resp = await fetch('/api/telegram-notify', {
+      const resp = await authFetch('/api/telegram-notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({

@@ -2,12 +2,50 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    match /{allPaths=**} {
-      // Allows anyone to view and download attachments, files, and GOs
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdminUser() {
+      return isSignedIn() && (
+        request.auth.token.email == 'admin@e-vedhika.in' ||
+        request.auth.token.email == 'rakeshkumardhawan@gmail.com' ||
+        request.auth.token.email == 'rakeshkumardhawan123@gmail.com'
+      );
+    }
+
+    function isSafeContentUpload() {
+      return request.resource != null
+        && request.resource.size <= 150 * 1024 * 1024
+        && (
+          !('contentType' in request.resource) ||
+          request.resource.contentType == null ||
+          !request.resource.contentType.matches('.*(html|xhtml|javascript|ecmascript|vbscript|svg).*')
+        );
+    }
+
+    // Public read access for shared portal assets, GOs, formats, and software downloads
+    match /uploads/{allPaths=**} {
       allow read: if true;
-      
-      // Requires user to be logged in to upload or delete files
-      allow write: if request.auth != null;
+      allow create, update: if isSignedIn() && isSafeContentUpload();
+      allow delete: if isAdminUser();
+    }
+
+    match /software_hub/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdminUser() && (request.resource == null || request.resource.size <= 500 * 1024 * 1024);
+    }
+
+    match /deployments/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdminUser() && (request.resource == null || request.resource.size <= 500 * 1024 * 1024);
+    }
+
+    // Fallback rule for other buckets/folders: require sign-in & block HTML/SVG/JS uploads; deletes restricted to admins
+    match /{allPaths=**} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && isSafeContentUpload();
+      allow delete: if isAdminUser();
     }
   }
 }

@@ -1,5 +1,6 @@
 import { collection, query, where, getDocs, doc, getDoc, updateDoc, addDoc, setDoc, orderBy } from "firebase/firestore";
 import { db } from "../../firebase";
+import { authFetch } from "../utils/authFetch";
 
 /**
  * Generates a clean, human-readable, unique Support Ticket tracking number.
@@ -36,7 +37,7 @@ export async function pushPostToSupportSystem(
 
   // 1. Try Server API with Admin SDK first (guarantees 100% bypass of client permission glitches)
   try {
-    const serverRes = await fetch("/api/support/push-post", {
+    const serverRes = await authFetch("/api/support/push-post", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ post, adminUser, customNote, trackingNumber })
@@ -203,6 +204,21 @@ export async function trackTicketByCode(inputCode: string): Promise<{
   }
 
   try {
+    // 0. Server-side secure single-ticket lookup (works for guests without exposing ticket list)
+    try {
+      const trackRes = await fetch(`/api/support/track?code=${encodeURIComponent(code)}`);
+      if (trackRes.ok) {
+        const trackData = await trackRes.json();
+        if (trackData?.found && trackData?.ticket) {
+          return {
+            found: true,
+            ticket: trackData.ticket,
+            messages: trackData.messages || [],
+          };
+        }
+      }
+    } catch {}
+
     let matchedTicket: any = null;
 
     // 1. Try trackingNumber match

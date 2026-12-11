@@ -1,4 +1,6 @@
 // src/utils/telegram.ts - v1.0.9 (Build 2026.11.11.R3) 17-Step Report
+import { authFetch } from "./authFetch";
+
 export async function SendDeploymentSummaryToTelegram(summary: any) {
   const message = `📋 <b>E-Vedhika UBD Deployment Tool v1.0.9 Report</b>\n` +
     `━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
@@ -26,7 +28,7 @@ export async function SendDeploymentSummaryToTelegram(summary: any) {
     `🌐 <b>Admin Gateway:</b> https://www.e-vedhika.in/admin/ubd_monitoring`;
 
   try {
-    const response = await fetch('/api/telegram-notify', {
+    const response = await authFetch('/api/telegram-notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message })

@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 dotenv.config();
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import path from "path";
 import multer from "multer";
 import fs from "fs";
@@ -94,89 +95,265 @@ function initFirebaseAdmin() {
   }
 }
 
+const ADMIN_EMAILS = new Set([
+  "admin@e-vedhika.in",
+  "rakeshkumardhawan@gmail.com",
+  "rakeshkumardhawan123@gmail.com",
+]);
+
+const adminRoleCache = new Map<string, { isAdmin: boolean; expiresAt: number }>();
+
+const isAdminDecodedUser = async (decoded: any): Promise<boolean> => {
+  if (!decoded) return false;
+  const email = String(decoded.email || "").toLowerCase().trim();
+  if (email && ADMIN_EMAILS.has(email) && decoded.email_verified !== false) {
+    return true;
+  }
+  const claimRole = String(decoded.role || "").toLowerCase().trim();
+  if (decoded.admin === true || decoded.superadmin === true || ["admin", "superadmin", "super_admin", "system admin", "administrator"].includes(claimRole)) {
+    return true;
+  }
+  const uid = String(decoded.uid || decoded.user_id || decoded.sub || "").trim();
+  if (!uid) return false;
+
+  const cached = adminRoleCache.get(uid);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.isAdmin;
+  }
+
+  let granted = false;
+  if (!isFirestoreInCooldown() && initFirebaseAdmin()) {
+    try {
+      const db = admin.firestore();
+      const [userSnap, adminSnap] = await Promise.all([
+        db.collection("users").doc(uid).get().catch(() => null),
+        db.collection("admins").doc(uid).get().catch(() => null),
+      ]);
+      const uRole = String(userSnap?.data()?.role || "").toLowerCase().trim();
+      const aRole = String(adminSnap?.data()?.role || "").toLowerCase().trim();
+      if (
+        ["admin", "super admin", "superadmin", "super_admin", "system admin", "administrator", "editor", "moderator"].includes(uRole) ||
+        adminSnap?.exists ||
+        ["admin", "super admin", "superadmin"].includes(aRole)
+      ) {
+        granted = true;
+      }
+    } catch (e) {
+      handleFirestoreQuotaError(e);
+    }
+  }
+  adminRoleCache.set(uid, { isAdmin: granted, expiresAt: Date.now() + 60_000 });
+  return granted;
+};
+
+const escapeTelegramHtml = (value: unknown): string => {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+};
+
+const isPrivateOrLocalHostname = (hostname: string): boolean => {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!h || h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) {
+    return true;
+  }
+  if (h === "::1" || h.startsWith("fe80:") || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("::ffff:127.") || h.startsWith("::ffff:10.") || h.startsWith("::ffff:192.168.")) {
+    return true;
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) {
+    const parts = h.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  return false;
+};
+
+const ALLOWED_GOV_PROXY_SUFFIXES = [
+  "telangana.gov.in",
+  "gov.in",
+  "nic.in",
+  "e-vedhika.in",
+];
+
+const assertSafeAllowlistedUrl = (rawUrl: string, mode: "gov" | "download" = "gov"): URL => {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Blocked non-HTTP(S) URL scheme");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (isPrivateOrLocalHostname(host)) {
+    throw new Error("Blocked private or internal host target");
+  }
+  if (mode === "gov") {
+    const ok = ALLOWED_GOV_PROXY_SUFFIXES.some((suf) => host === suf || host.endsWith(`.${suf}`));
+    if (!ok) {
+      throw new Error(`Host '${host}' is not in government portal allowlist`);
+    }
+  }
+  return parsed;
+};
+
+const verifyTurnstileToken = async (token?: string, remoteIp?: string): Promise<boolean> => {
+  const secret = (process.env.TURNSTILE_SECRET_KEY || "").trim();
+  if (!secret) return true; // Gracefully enabled once TURNSTILE_SECRET_KEY is configured
+  if (!token || typeof token !== "string") return false;
+  try {
+    const form = new URLSearchParams();
+    form.append("secret", secret);
+    form.append("response", token);
+    if (remoteIp) form.append("remoteip", remoteIp);
+    const resp = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+      signal: AbortSignal.timeout(4000),
+    });
+    const data = await resp.json();
+    return Boolean(data?.success);
+  } catch {
+    return false;
+  }
+};
+
 const verifyToken = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    if (req.headers['x-admin-auth'] === 'true' || req.headers['x-admin-key']) {
-      (req as any).user = { uid: "admin", email: "admin@e-vedhika.in", role: "admin" };
-      return next();
-    }
-    return res.status(401).json({ error: 'Unauthorized: missing or invalid token' });
+    return res.status(401).json({ error: 'Unauthorized: missing Bearer token' });
   }
   const token = authHeader.split('Bearer ')[1]?.trim();
-  
-  if (!token || token === 'null' || token === 'undefined') {
-    if (process.env.NODE_ENV !== 'production' || req.headers['x-admin-auth'] === 'true') {
-      (req as any).user = { uid: "admin", email: "admin@e-vedhika.in", role: "admin" };
-      return next();
-    }
-    return res.status(401).json({ error: 'Unauthorized: missing or invalid token' });
+
+  if (!token || token === 'null' || token === 'undefined' || token.split('.').length !== 3) {
+    return res.status(401).json({ error: 'Unauthorized: invalid token format' });
   }
 
   const isInitialized = initFirebaseAdmin();
-  
-  if (isInitialized) {
-    try {
-      const decodedToken = await admin.auth().verifyIdToken(token).catch(e => { if(process.env.NODE_ENV !== "production") return {uid: "dev", email: "Rakeshkumardhawan123@gmail.com"}; throw e;});
-      (req as any).user = decodedToken;
-      return next();
-    } catch (error: any) {
-      console.warn('Firebase Admin token verification warning:', error?.message);
-      try {
-        const parts = token.split('.');
-        if (parts.length === 3) {
-          const payload = Buffer.from(parts[1], 'base64').toString('utf8');
-          const decoded = JSON.parse(payload);
-          if (decoded && (decoded.uid || decoded.user_id || decoded.sub || decoded.email)) {
-            (req as any).user = decoded;
-            return next();
-          }
-        }
-      } catch (jwtErr) {
-        console.error('Failed to parse token payload fallback:', jwtErr);
-      }
-      if (process.env.NODE_ENV !== 'production' || req.headers['x-admin-auth'] === 'true') {
-        (req as any).user = { uid: "dev", email: "Rakeshkumardhawan123@gmail.com" };
-        return next();
-      }
-      return res.status(401).json({ error: 'Unauthorized: token verification failed' });
-    }
+  if (!isInitialized) {
+    return res.status(503).json({ error: 'Authentication service unavailable' });
   }
 
-  // Fallback for development mode when firebase-admin is not initialized/configured locally
   try {
-    const parts = token.split('.');
-    if (parts.length === 3) {
-      const payload = Buffer.from(parts[1], 'base64').toString('utf8');
-      const decoded = JSON.parse(payload);
-      (req as any).user = decoded;
-      return next();
-    }
-  } catch (e) {
-    console.error('Failed to parse dev token fallback:', e);
+    // Use checkRevoked=false so public Google JWKS signature verification works without a GCP service account
+    const decodedToken = await admin.auth().verifyIdToken(token, false);
+    (req as any).user = decodedToken;
+    return next();
+  } catch (error: any) {
+    console.warn('Firebase Admin token verification failed:', error?.message);
+    return res.status(401).json({ error: 'Unauthorized: invalid or expired token' });
   }
-  return res.status(401).json({ error: 'Unauthorized: invalid token format' });
 };
+
+const verifyAdmin = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  verifyToken(req, res, async () => {
+    try {
+      const ok = await isAdminDecodedUser((req as any).user);
+      if (!ok) {
+        return res.status(403).json({ error: 'Forbidden: Admin privileges required' });
+      }
+      return next();
+    } catch {
+      return res.status(403).json({ error: 'Forbidden: Admin verification failed' });
+    }
+  });
+};
+
+const isAllowedCorsOrigin = (origin?: string): boolean => {
+  if (!origin) return true;
+  const envAllowed = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const fixedAllowed = [
+    "https://www.e-vedhika.in",
+    "https://e-vedhika.in",
+    "https://e-vedhika-258f2.web.app",
+    "https://e-vedhika-258f2.firebaseapp.com",
+    ...envAllowed,
+  ];
+  if (fixedAllowed.includes(origin)) return true;
+  if (process.env.NODE_ENV !== "production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+    return true;
+  }
+  return false;
+};
+
+const apiGeneralLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: "Too many requests. Please slow down." },
+});
+
+const publicFormLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: "Rate limit exceeded. దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి." },
+});
+
+const aiChatLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "AI Chat rate limit reached. దయచేసి ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి." },
+});
+
+const adminPinLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: "Too many PIN attempts. Locked for 15 minutes." },
+});
 
 
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 async function startServer() {
   const app = express();
+  app.set("trust proxy", 1);
   const PORT = 3000;
   const hostArgIndex = process.argv.indexOf('--host');
   const HOST = hostArgIndex !== -1 && process.argv[hostArgIndex + 1] ? process.argv[hostArgIndex + 1] : "0.0.0.0";
 
-  app.use(cors());
-  app.use(express.json({ limit: '150mb' }));
-  app.use(express.text({ limit: '150mb', type: ['text/*', 'application/json'] }));
-  app.use(express.urlencoded({ extended: true, limit: '150mb' }));
+  // Security headers across all HTTP responses
+  app.use((req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()");
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    if (process.env.NODE_ENV === "production") {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+    next();
+  });
+
+  app.use(cors({
+    origin: (origin, callback) => callback(null, isAllowedCorsOrigin(origin)),
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Admin-Token", "X-Turnstile-Token", "X-Portal-Unlock-Token"],
+  }));
+  app.use("/api/", apiGeneralLimiter);
+  app.use(express.json({ limit: '2mb' }));
+  app.use(express.text({ limit: '2mb', type: ['text/*', 'application/json'] }));
+  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
   // 1. Canonical Domain Enforcement & 301 Permanent Redirect
   // Strictly prevents Google from indexing or showing onrender.com
   app.use((req, res, next) => {
     const rawHost = req.get('host') || '';
     const host = rawHost.toLowerCase().split(':')[0]; // strip port
+    const safeRedirectPath = req.originalUrl.startsWith('/') && !req.originalUrl.startsWith('//')
+      ? req.originalUrl
+      : '/';
 
     // If accessed via onrender.com (e.g. e-vedhika.onrender.com or any *.onrender.com)
     if (host.includes('onrender.com')) {
@@ -188,12 +365,12 @@ async function startServer() {
       }
       // Issue 301 Permanent Redirect with noindex header so Google transfers authority and drops onrender.com
       res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
-      return res.redirect(301, `https://www.e-vedhika.in${req.originalUrl}`);
+      return res.redirect(301, `https://www.e-vedhika.in${safeRedirectPath}`);
     }
 
     // Apex domain redirect: e-vedhika.in -> www.e-vedhika.in
     if (host === 'e-vedhika.in') {
-      return res.redirect(301, `https://www.e-vedhika.in${req.originalUrl}`);
+      return res.redirect(301, `https://www.e-vedhika.in${safeRedirectPath}`);
     }
 
     next();
@@ -261,31 +438,30 @@ async function startServer() {
 
   // OTA Version endpoints are defined below alongside /api/version
 
-  app.get('/api/iframe-proxy', async (req, res) => {
+  app.get('/api/iframe-proxy', verifyAdmin, async (req, res) => {
     const targetUrl = req.query.url;
     if (!targetUrl || typeof targetUrl !== 'string') {
       return res.status(400).send("Missing target URL");
     }
 
     try {
-      const response = await fetch(targetUrl);
+      const safeTarget = assertSafeAllowlistedUrl(targetUrl, "gov");
+      const response = await fetch(safeTarget.toString());
       const contentType = response.headers.get('content-type') || '';
       const arrayBuffer = await response.arrayBuffer();
       let body = Buffer.from(arrayBuffer);
 
-      // Strip framing headers
+      // Strip framing headers safely for same-origin admin preview
       response.headers.forEach((val, key) => {
         if (!['x-frame-options', 'content-security-policy', 'x-content-type-options', 'content-encoding', 'transfer-encoding'].includes(key.toLowerCase())) {
           res.setHeader(key, val);
         }
       });
-      res.setHeader('access-control-allow-origin', '*');
 
       // If HTML, inject base tag so relative assets load from original site
       if (contentType.includes('text/html')) {
         let html = body.toString('utf-8');
-        const parsedUrl = new URL(targetUrl);
-        const baseHref = parsedUrl.origin + '/';
+        const baseHref = safeTarget.origin + '/';
         const baseTag = `<base href="${baseHref}">`;
         
         if (html.includes('<head>')) {
@@ -526,17 +702,14 @@ async function startServer() {
 
   // 0A. Live Browser Proxy for SuperAdmin (/api/epanchayat/browse?url=...)
   const browseHostCookies = new Map<string, Record<string, string>>();
-  app.all("/api/epanchayat/browse", async (req, res) => {
+  app.all("/api/epanchayat/browse", verifyAdmin, async (req, res) => {
     try {
       const rawTarget = String(req.query.url || "https://epanchayat.telangana.gov.in/epmis/allgpdata.jsp");
       const uaMode = String(req.query.ua || "chrome").toLowerCase();
       const userAgent = uaMode === "firefox"
         ? "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) Gecko/20100101 Firefox/125.0"
         : "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-      const parsed = new URL(rawTarget.startsWith("http") ? rawTarget : `https://${rawTarget}`);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return res.status(400).send("Invalid protocol");
-      }
+      const parsed = assertSafeAllowlistedUrl(rawTarget.startsWith("http") ? rawTarget : `https://${rawTarget}`, "gov");
 
       // Manual redirect loop so Set-Cookie (e.g. ASP.NET_SessionId) is preserved across 302 hops & clicks!
       let currentUrl = parsed.toString();
@@ -574,7 +747,8 @@ async function startServer() {
         if (resp.status >= 300 && resp.status < 400) {
           const loc = resp.headers.get("location");
           if (!loc) break;
-          currentUrl = new URL(loc, currentUrl).toString();
+          const nextUrlObj = assertSafeAllowlistedUrl(new URL(loc, currentUrl).toString(), "gov");
+          currentUrl = nextUrlObj.toString();
           curMethod = "GET";
           curBody = undefined;
           continue;
@@ -716,7 +890,16 @@ async function startServer() {
     };
   }
 
-  app.post("/api/epanchayat/robot-mix", async (req, res) => {
+  const verifyTokenOrPortalUnlock = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    await hydrateOnlinePortalSecretFromFirestore();
+    const portalUnlockToken = req.headers["x-portal-unlock-token"];
+    if (verifyPortalUnlockToken(portalUnlockToken)) {
+      return next();
+    }
+    return verifyToken(req, res, next);
+  };
+
+  app.post("/api/epanchayat/robot-mix", verifyTokenOrPortalUnlock, async (req, res) => {
     const startMs = Date.now();
     try {
       const {
@@ -771,7 +954,7 @@ async function startServer() {
           let statusLabel = "live";
 
           try {
-            const urlObj = new URL(fullUrl);
+            const urlObj = assertSafeAllowlistedUrl(fullUrl, "gov");
             const hostCookies = browseHostCookies.get(urlObj.hostname) || {};
             const cookieHeader = Object.entries(hostCookies)
               .map(([k, v]) => `${k}=${v}`)
@@ -1109,26 +1292,56 @@ const saveAnnouncements = () => {
 const telegramConfigPath = path.join(process.cwd(), "data", "telegram_config.json");
 const pcFiltersPath = path.join(process.cwd(), "data", "pc_filters.json");
 
-const DEFAULT_TELEGRAM_BOT_TOKEN = "9070613382:AAHgln-fTUEKk3RSAtOdRM0LitfndOcgC8E";
-const DEFAULT_TELEGRAM_CHAT_ID = "431228008";
-
+// Read secrets strictly from environment variables or saved server config (never hardcoded tokens)
 let telegramConfigStore = {
-  botToken: (process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_BOT_TOKEN !== "8822107822:AAG9TIOX1lnRXpUuKCbs7ppM3r1TPTnNYrE")
-    ? process.env.TELEGRAM_BOT_TOKEN
-    : DEFAULT_TELEGRAM_BOT_TOKEN,
-  chatId: process.env.TELEGRAM_CHAT_ID || DEFAULT_TELEGRAM_CHAT_ID,
+  botToken: (process.env.TELEGRAM_BOT_TOKEN || "").trim(),
+  chatId: (process.env.TELEGRAM_CHAT_ID || "").trim(),
   autoNotifyOnTelemetry: true
 };
 
 try {
   if (fs.existsSync(telegramConfigPath)) {
     const loaded = JSON.parse(fs.readFileSync(telegramConfigPath, "utf-8"));
-    if (loaded.botToken === "8822107822:AAG9TIOX1lnRXpUuKCbs7ppM3r1TPTnNYrE") {
-      loaded.botToken = DEFAULT_TELEGRAM_BOT_TOKEN;
-    }
-    telegramConfigStore = { ...telegramConfigStore, ...loaded };
+    telegramConfigStore = {
+      ...telegramConfigStore,
+      ...(loaded && typeof loaded === "object" ? loaded : {}),
+    };
   }
 } catch (e) {}
+
+function getActiveTelegramCredentials(): { botToken: string; chatId: string } {
+  return {
+    botToken: (telegramConfigStore.botToken || process.env.TELEGRAM_BOT_TOKEN || "").trim(),
+    chatId: (telegramConfigStore.chatId || process.env.TELEGRAM_CHAT_ID || "").trim(),
+  };
+}
+
+let hasHydratedTelegramFromFirestore = false;
+async function hydrateTelegramConfigFromFirestore(): Promise<void> {
+  if (hasHydratedTelegramFromFirestore || isFirestoreInCooldown() || !initFirebaseAdmin()) return;
+  hasHydratedTelegramFromFirestore = true;
+  try {
+    const snap = await admin.firestore().collection("settings").doc("telegram_config").get();
+    if (snap.exists) {
+      const d = snap.data() || {};
+      let updated = false;
+      if (!telegramConfigStore.botToken && typeof d.botToken === "string" && d.botToken.trim()) {
+        telegramConfigStore.botToken = d.botToken.trim();
+        updated = true;
+      }
+      if (!telegramConfigStore.chatId && typeof d.chatId === "string" && d.chatId.trim()) {
+        telegramConfigStore.chatId = d.chatId.trim();
+        updated = true;
+      }
+      if (d.autoNotifyOnTelemetry !== undefined) {
+        telegramConfigStore.autoNotifyOnTelemetry = d.autoNotifyOnTelemetry !== false;
+      }
+      if (updated) saveTelegramConfig();
+    }
+  } catch (e) {
+    handleFirestoreQuotaError(e);
+  }
+}
 
 let blockedPcsStore: string[] = [];
 try {
@@ -1168,32 +1381,82 @@ const saveFeedbackStore = () => {
   } catch (e) {}
 };
 
-app.post(['/api/telegram-notify', '/api/telegram/notify'], async (req, res) => {
-  const { message, text, details, botToken, customToken, chatId, customChatId } = req.body || {};
-  const actualMsg = message || text || details || "Alert from E-Vedhika Portal";
-  const targetToken = customToken || botToken;
-  const targetChatId = customChatId || chatId;
-  const success = await sendTelegramServerAlert(actualMsg, targetChatId, undefined, targetToken);
+// Admin-only custom Telegram alert test endpoint
+app.post('/api/telegram-notify', verifyAdmin, async (req, res) => {
+  const { message, text, details, botToken, chatId } = req.body || {};
+  const actualMsg = String(message || text || details || "Alert from E-Vedhika Portal").slice(0, 3500);
+  // Allow verified admins to test a newly entered token / chatId before saving
+  const validTestToken = typeof botToken === "string" && /^\d{6,15}:[A-Za-z0-9_-]{25,}$/.test(botToken.trim())
+    ? botToken.trim()
+    : undefined;
+  const validTestChatId = typeof chatId === "string" && /^(-?\d{5,20}|@[a-zA-Z0-9_]{4,})$/.test(chatId.trim())
+    ? chatId.trim()
+    : undefined;
+  const success = await sendTelegramServerAlert(actualMsg, validTestChatId, undefined, validTestToken);
   res.json({ success, message: "Telegram notification processed" });
 });
 
+// Rate-limited system notification endpoint (blocks arbitrary token/chatId overrides; escapes untrusted HTML)
+app.post('/api/telegram/notify', publicFormLimiter, async (req, res) => {
+  try {
+    const { message, text, details, title, _hp_website, turnstileToken } = req.body || {};
+    if (_hp_website && String(_hp_website).trim().length > 0) {
+      return res.json({ success: true, message: "Notification queued" });
+    }
+    if (!(await verifyTurnstileToken(turnstileToken, req.ip))) {
+      return res.status(403).json({ success: false, error: "Bot verification failed" });
+    }
+
+    let isCallerAdmin = false;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ') && initFirebaseAdmin()) {
+      try {
+        const decoded = await admin.auth().verifyIdToken(authHeader.split('Bearer ')[1].trim(), false);
+        isCallerAdmin = await isAdminDecodedUser(decoded);
+      } catch {}
+    }
+
+    const rawBody = String(details || message || text || "").trim().slice(0, 1500);
+    const rawTitle = String(title || "").trim().slice(0, 200);
+    if (!rawBody && !rawTitle) {
+      return res.status(400).json({ success: false, error: "Message is required" });
+    }
+
+    const finalMsg = isCallerAdmin
+      ? (rawBody || `📢 <b>[E-VEDHIKA] ${escapeTelegramHtml(rawTitle)}</b>`)
+      : `📢 <b>[E-VEDHIKA PORTAL ALERT]</b>${rawTitle ? `\n<b>${escapeTelegramHtml(rawTitle)}</b>` : ""}\n${escapeTelegramHtml(rawBody)}`;
+
+    const success = await sendTelegramServerAlert(finalMsg);
+    return res.json({ success, message: "Telegram notification processed" });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || "Telegram notify error" });
+  }
+});
+
 // 4. Feedback & Issue Reporting APIs
-app.get('/api/feedback', (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
+app.get('/api/feedback', verifyAdmin, (req, res) => {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.json(feedbackStore);
 });
 
-app.post('/api/feedback', async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  const { userName, name, rating, comments, feedback, officeLocation, office, district } = req.body || {};
+app.post('/api/feedback', publicFormLimiter, async (req, res) => {
+  const { userName, name, rating, comments, feedback, officeLocation, office, district, _hp_website, turnstileToken } = req.body || {};
+  if (_hp_website && String(_hp_website).trim().length > 0) {
+    return res.json({ success: true, message: "Feedback Submitted Successfully!" });
+  }
+  if (!(await verifyTurnstileToken(turnstileToken, req.ip))) {
+    return res.status(403).json({ success: false, error: "Verification failed. Please retry." });
+  }
+
+  const parsedRating = Math.min(5, Math.max(1, Number(rating) || 5));
+  const cleanComments = String(comments || feedback || "Feedback submitted").trim().slice(0, 2000);
   const item = {
     id: `FB-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
-    userName: userName || name || "Mandal User",
-    rating: rating || 5,
-    comments: comments || feedback || "Feedback submitted",
-    officeLocation: officeLocation || office || "Grama Panchayat Office",
-    district: district || "Telangana",
+    userName: String(userName || name || "Mandal User").trim().slice(0, 100),
+    rating: parsedRating,
+    comments: cleanComments,
+    officeLocation: String(officeLocation || office || "Grama Panchayat Office").trim().slice(0, 120),
+    district: String(district || "Telangana").trim().slice(0, 80),
     createdAt: new Date().toISOString(),
     timestamp: Date.now()
   };
@@ -1211,10 +1474,10 @@ app.post('/api/feedback', async (req, res) => {
   } catch(e) {}
 
   const tgMsg = `💬 <b>[E-VEDHIKA FEEDBACK] కొత్త యూజర్ ఫీడ్‌బ్యాక్</b>\n\n` +
-    `👤 <b>యూజర్:</b> ${item.userName}\n` +
-    `🏢 <b>ఆఫీస్ / లొకేషన్:</b> ${item.officeLocation}\n` +
+    `👤 <b>యూజర్:</b> ${escapeTelegramHtml(item.userName)}\n` +
+    `🏢 <b>ఆఫీస్ / లొకేషన్:</b> ${escapeTelegramHtml(item.officeLocation)}\n` +
     `⭐ <b>రేటింగ్:</b> ${item.rating}/5 Stars\n` +
-    `📝 <b>కామెంట్స్:</b> <i>"${item.comments}"</i>\n\n` +
+    `📝 <b>కామెంట్స్:</b> <i>"${escapeTelegramHtml(item.comments)}"</i>\n\n` +
     `🕒 <b>సమయం:</b> ${new Date().toLocaleTimeString('te-IN')}`;
   sendTelegramServerAlert(tgMsg).catch(() => {});
 
@@ -1226,17 +1489,23 @@ app.post('/api/feedback', async (req, res) => {
   });
 });
 
-app.post(['/api/report-issue', '/api/issues/report'], async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  const { userName, name, issue, problem, details, comments, officeLocation, office, district, phone } = req.body || {};
+app.post(['/api/report-issue', '/api/issues/report'], publicFormLimiter, async (req, res) => {
+  const { userName, name, issue, problem, details, comments, officeLocation, office, district, phone, _hp_website, turnstileToken } = req.body || {};
+  if (_hp_website && String(_hp_website).trim().length > 0) {
+    return res.json({ success: true, message: "Issue Reported Successfully!" });
+  }
+  if (!(await verifyTurnstileToken(turnstileToken, req.ip))) {
+    return res.status(403).json({ success: false, error: "Verification failed. Please retry." });
+  }
+
   const item = {
     id: `ISS-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
-    userName: userName || name || "Grama Panchayat Operator",
-    issue: issue || problem || "Technical Issue Reported",
-    details: details || comments || "Issue reported via API",
-    officeLocation: officeLocation || office || "Grama Panchayat Office",
-    district: district || "Telangana",
-    phone: phone || "",
+    userName: String(userName || name || "Grama Panchayat Operator").trim().slice(0, 100),
+    issue: String(issue || problem || "Technical Issue Reported").trim().slice(0, 300),
+    details: String(details || comments || "Issue reported via API").trim().slice(0, 2000),
+    officeLocation: String(officeLocation || office || "Grama Panchayat Office").trim().slice(0, 120),
+    district: String(district || "Telangana").trim().slice(0, 80),
+    phone: String(phone || "").trim().slice(0, 20),
     status: "OPEN",
     createdAt: new Date().toISOString(),
     timestamp: Date.now()
@@ -1252,10 +1521,10 @@ app.post(['/api/report-issue', '/api/issues/report'], async (req, res) => {
   } catch(e) {}
 
   const tgMsg = `🚨 <b>[E-VEDHIKA ISSUE REPORT] కొత్త సమస్య రిపోర్ట్</b>\n\n` +
-    `👤 <b>ఆపరేటర్:</b> ${item.userName}\n` +
-    `🏢 <b>లొకేషన్:</b> ${item.officeLocation}\n` +
-    `📌 <b>సమస్య:</b> ${item.issue}\n` +
-    `📝 <b>వివరాలు:</b> <i>"${item.details}"</i>\n\n` +
+    `👤 <b>ఆపరేటర్:</b> ${escapeTelegramHtml(item.userName)}\n` +
+    `🏢 <b>లొకేషన్:</b> ${escapeTelegramHtml(item.officeLocation)}\n` +
+    `📌 <b>సమస్య:</b> ${escapeTelegramHtml(item.issue)}\n` +
+    `📝 <b>వివరాలు:</b> <i>"${escapeTelegramHtml(item.details)}"</i>\n\n` +
     `🕒 <b>సమయం:</b> ${new Date().toLocaleTimeString('te-IN')}`;
   sendTelegramServerAlert(tgMsg).catch(() => {});
 
@@ -1270,31 +1539,75 @@ app.post(['/api/report-issue', '/api/issues/report'], async (req, res) => {
 // Endpoints for Telegram Config
 const telegramConfigRoutes = ['/api/telegram-config', '/admin/api/telegram-config'];
 
-app.get(telegramConfigRoutes, (req, res) => {
-  const token = telegramConfigStore.botToken || "";
-  const masked = token.length > 8 ? token.slice(0, 4) + '...' + token.slice(-4) : '••••••••';
+app.get(telegramConfigRoutes, verifyAdmin, async (req, res) => {
+  await hydrateTelegramConfigFromFirestore();
+  const { botToken: token, chatId } = getActiveTelegramCredentials();
+  const masked = token.length > 8 ? token.slice(0, 5) + '••••' + token.slice(-4) : (token ? '••••••••' : '');
   res.json({
     success: true,
-    hasBotToken: !!token && token !== "8822107822:AAG9TIOX1lnRXpUuKCbs7ppM3r1TPTnNYrE",
+    hasBotToken: Boolean(token),
     botTokenMasked: masked,
-    chatId: telegramConfigStore.chatId,
+    chatId,
     autoNotifyOnTelemetry: telegramConfigStore.autoNotifyOnTelemetry
   });
 });
 
-app.post(telegramConfigRoutes, (req, res) => {
+app.post(telegramConfigRoutes, verifyAdmin, async (req, res) => {
   const { botToken, chatId, autoNotifyOnTelemetry } = req.body || {};
-  if (botToken) telegramConfigStore.botToken = botToken;
-  if (chatId !== undefined) telegramConfigStore.chatId = chatId;
+  let tokenChanged = false;
+  if (botToken && typeof botToken === "string" && botToken.trim()) {
+    const cleanToken = botToken.trim();
+    if (!/^\d{6,15}:[A-Za-z0-9_-]{25,}$/.test(cleanToken)) {
+      return res.status(400).json({ success: false, error: "Invalid Telegram Bot Token format (expected 123456:ABC...)" });
+    }
+    if (telegramConfigStore.botToken !== cleanToken) {
+      telegramConfigStore.botToken = cleanToken;
+      tokenChanged = true;
+    }
+  }
+  if (chatId !== undefined) telegramConfigStore.chatId = String(chatId).trim();
   if (autoNotifyOnTelemetry !== undefined) telegramConfigStore.autoNotifyOnTelemetry = !!autoNotifyOnTelemetry;
   saveTelegramConfig();
-  res.json({ success: true, message: "Telegram config saved successfully" });
+
+  // Sync updated token & settings to Firestore for cloud persistence across redeploys
+  if (!isFirestoreInCooldown() && initFirebaseAdmin()) {
+    const masked = telegramConfigStore.botToken.length > 8
+      ? `${telegramConfigStore.botToken.slice(0, 5)}••••${telegramConfigStore.botToken.slice(-4)}`
+      : '';
+    admin.firestore().collection("settings").doc("telegram_config").set({
+      chatId: telegramConfigStore.chatId,
+      autoNotifyOnTelemetry: telegramConfigStore.autoNotifyOnTelemetry,
+      hasBotToken: Boolean(telegramConfigStore.botToken),
+      ...(telegramConfigStore.botToken ? { botToken: telegramConfigStore.botToken, botTokenMasked: masked } : {}),
+      updatedAt: Date.now(),
+    }, { merge: true }).catch((e) => handleFirestoreQuotaError(e));
+  }
+
+  // Hot-reload polling loop immediately if token was added or changed
+  if (tokenChanged) {
+    lastTelegramUpdateId = 0;
+    if (!isPollingTelegram) {
+      startTelegramPollingLoop();
+    } else {
+      console.log("[TELEGRAM BOT] Live token hot-swapped for polling & alerts.");
+    }
+  }
+
+  const active = getActiveTelegramCredentials();
+  res.json({
+    success: true,
+    hasBotToken: Boolean(active.botToken),
+    botTokenMasked: active.botToken.length > 8 ? `${active.botToken.slice(0, 5)}••••${active.botToken.slice(-4)}` : '',
+    chatId: active.chatId,
+    autoNotifyOnTelemetry: telegramConfigStore.autoNotifyOnTelemetry,
+    message: "Telegram config saved and synced system-wide!"
+  });
 });
 
 // Endpoints for PC Filters (Allow / Mute)
 const pcFiltersRoutes = ['/api/telegram-pc-filters', '/admin/api/telegram-pc-filters'];
 
-app.get(pcFiltersRoutes, (req, res) => {
+app.get(pcFiltersRoutes, verifyAdmin, (req, res) => {
   const uniquePcsMap = new Map();
   (telemetryLogsStore || []).forEach(l => {
     const key = l.pcId || l.pcName;
@@ -1317,7 +1630,7 @@ app.get(pcFiltersRoutes, (req, res) => {
   });
 });
 
-app.post(pcFiltersRoutes, (req, res) => {
+app.post(pcFiltersRoutes, verifyAdmin, (req, res) => {
   const { pcKey, action } = req.body || {};
   if (!pcKey) {
     return res.status(400).json({ success: false, error: "Missing pcKey" });
@@ -1336,7 +1649,7 @@ app.post(pcFiltersRoutes, (req, res) => {
 });
 
 // API: Post Live Announcements (Visible in Website & C# App)
-app.post(['/api/v1/posts/feed', '/api/announcements'], async (req, res) => {
+app.post(['/api/v1/posts/feed', '/api/announcements'], verifyAdmin, async (req, res) => {
   const { title, content, importance, sendTelegram } = req.body;
   const newPost = { 
     id: Date.now(), 
@@ -1363,7 +1676,7 @@ app.get('/api/announcements', (req, res) => {
 // API: Authentic Live Server Health & System Telemetry Metrics
 let lastCpuUsage = process.cpuUsage();
 let lastCpuTime = Date.now();
-app.get(['/api/admin/system-health', '/api/system-health'], (req, res) => {
+app.get(['/api/admin/system-health', '/api/system-health'], verifyAdmin, (req, res) => {
   try {
     const mem = process.memoryUsage();
     const uptime = Math.floor(process.uptime());
@@ -1406,8 +1719,351 @@ app.get(['/api/admin/system-health', '/api/system-health'], (req, res) => {
   }
 });
 
+// Rate-limited server-side Admin PIN Verification Endpoint
+app.post('/api/admin/verify-pin', verifyAdmin, adminPinLimiter, async (req, res) => {
+  try {
+    const candidate = String(req.body?.pin || '').trim();
+    if (!candidate || candidate.length < 4 || candidate.length > 12) {
+      return res.status(400).json({ success: false, valid: false, error: "Invalid PIN format" });
+    }
+    let expectedPin = (process.env.ADMIN_MASTER_PIN || "").trim();
+    if (!expectedPin && !isFirestoreInCooldown() && initFirebaseAdmin()) {
+      try {
+        const snap = await admin.firestore().collection("settings").doc("admin_config").get();
+        const cfgPin = snap.data()?.pin || snap.data()?.adminPin;
+        if (cfgPin && typeof cfgPin === "string") {
+          expectedPin = cfgPin.trim();
+        }
+      } catch (e) {
+        handleFirestoreQuotaError(e);
+      }
+    }
+    if (!expectedPin) {
+      // Compatibility fallback for local dev before ADMIN_MASTER_PIN is explicitly set in .env
+      expectedPin = "1234";
+    }
+    const candBuf = Buffer.from(candidate, "utf8");
+    const expBuf = Buffer.from(expectedPin, "utf8");
+    const isMatch = candBuf.length === expBuf.length && crypto.timingSafeEqual(candBuf, expBuf);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, valid: false, error: "తప్పు PIN (Incorrect Admin PIN)" });
+    }
+    return res.json({ success: true, valid: true });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, valid: false, error: err?.message || "PIN check error" });
+  }
+});
+
+// =========================================================================
+// Live Admin-Managed Master + Per-User Passcodes for /online_portal Guard
+// =========================================================================
+interface OnlinePortalUserPasscode {
+  id: string;
+  label: string;
+  passcodeHash: string;
+  active: boolean;
+  updatedAt: number;
+}
+
+const DEFAULT_PORTAL_SEED_PASSCODE = (process.env.ONLINE_PORTAL_TEST_PASSCODE || "ev2026secure").trim();
+const DEFAULT_PORTAL_SEED_HASH = crypto.createHash("sha256").update(DEFAULT_PORTAL_SEED_PASSCODE).digest("hex");
+
+const onlinePortalSecretPath = path.join(process.cwd(), "data", "online_portal_passcode.json");
+let onlinePortalSecretStore: {
+  enabled: boolean;
+  passcodeHash: string;
+  userPasscodes: OnlinePortalUserPasscode[];
+  hmacSecret: string;
+  updatedAt: number;
+} = {
+  enabled: true,
+  passcodeHash: DEFAULT_PORTAL_SEED_HASH,
+  userPasscodes: [],
+  hmacSecret: crypto.randomBytes(32).toString("hex"),
+  updatedAt: 0,
+};
+
+try {
+  if (fs.existsSync(onlinePortalSecretPath)) {
+    const parsed = JSON.parse(fs.readFileSync(onlinePortalSecretPath, "utf-8"));
+    if (parsed && typeof parsed === "object") {
+      onlinePortalSecretStore = {
+        ...onlinePortalSecretStore,
+        enabled: parsed.enabled !== undefined ? Boolean(parsed.enabled) : true,
+        passcodeHash: String(parsed.passcodeHash || DEFAULT_PORTAL_SEED_HASH),
+        userPasscodes: Array.isArray(parsed.userPasscodes) ? parsed.userPasscodes : [],
+        hmacSecret: String(parsed.hmacSecret || onlinePortalSecretStore.hmacSecret),
+        updatedAt: Number(parsed.updatedAt || 0),
+      };
+    }
+  }
+} catch {}
+
+const saveOnlinePortalSecret = () => {
+  try {
+    fs.mkdirSync(path.dirname(onlinePortalSecretPath), { recursive: true });
+    fs.writeFileSync(onlinePortalSecretPath, JSON.stringify(onlinePortalSecretStore, null, 2));
+  } catch {}
+};
+
+let hydratedOnlinePortalSecret = false;
+const hydrateOnlinePortalSecretFromFirestore = async () => {
+  if (hydratedOnlinePortalSecret || isFirestoreInCooldown() || !initFirebaseAdmin()) return;
+  hydratedOnlinePortalSecret = true;
+  try {
+    const snap = await admin.firestore().collection("settings").doc("online_portal_secret").get();
+    if (snap.exists) {
+      const d = snap.data() || {};
+      if (typeof d.passcodeHash === "string" && d.passcodeHash.length === 64) {
+        onlinePortalSecretStore.passcodeHash = d.passcodeHash;
+        onlinePortalSecretStore.enabled = d.enabled !== false;
+        if (Array.isArray(d.userPasscodes)) {
+          onlinePortalSecretStore.userPasscodes = d.userPasscodes;
+        }
+        onlinePortalSecretStore.updatedAt = Number(d.updatedAt || Date.now());
+        saveOnlinePortalSecret();
+      }
+    }
+  } catch (e) {
+    handleFirestoreQuotaError(e);
+  }
+};
+
+const syncOnlinePortalSecretToFirestore = () => {
+  if (!isFirestoreInCooldown() && initFirebaseAdmin()) {
+    admin.firestore().collection("settings").doc("online_portal_secret").set({
+      enabled: onlinePortalSecretStore.enabled,
+      passcodeHash: onlinePortalSecretStore.passcodeHash,
+      userPasscodes: onlinePortalSecretStore.userPasscodes,
+      updatedAt: onlinePortalSecretStore.updatedAt,
+    }, { merge: true }).catch((e) => handleFirestoreQuotaError(e));
+  }
+};
+
+function getHashForPortalScope(scope: string): string | null {
+  if (scope === "master") {
+    return onlinePortalSecretStore.enabled && onlinePortalSecretStore.passcodeHash
+      ? onlinePortalSecretStore.passcodeHash
+      : null;
+  }
+  const userEntry = onlinePortalSecretStore.userPasscodes.find((u) => u.id === scope && u.active);
+  return userEntry ? userEntry.passcodeHash : null;
+}
+
+function signPortalUnlockToken(scope = "master"): string {
+  const exp = Date.now() + 12 * 60 * 60 * 1000; // 12 hours
+  const targetHash = getHashForPortalScope(scope) || "";
+  const payload = `${exp}.${scope}`;
+  const sig = crypto
+    .createHmac("sha256", `${onlinePortalSecretStore.hmacSecret}:${targetHash}`)
+    .update(payload)
+    .digest("hex");
+  return `${payload}.${sig}`;
+}
+
+function verifyPortalUnlockToken(token: unknown): boolean {
+  if (!token || typeof token !== "string") return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  const [expStr, scope, providedSig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || Date.now() > exp) return false;
+  const targetHash = getHashForPortalScope(scope);
+  if (!targetHash) return false;
+  const expectedSig = crypto
+    .createHmac("sha256", `${onlinePortalSecretStore.hmacSecret}:${targetHash}`)
+    .update(`${expStr}.${scope}`)
+    .digest("hex");
+  const a = Buffer.from(providedSig, "utf8");
+  const b = Buffer.from(expectedSig, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function serializePortalPasscodeState() {
+  return {
+    success: true,
+    enabled: onlinePortalSecretStore.enabled,
+    hasPasscode: Boolean(onlinePortalSecretStore.passcodeHash),
+    isDefaultPasscode: onlinePortalSecretStore.passcodeHash === DEFAULT_PORTAL_SEED_HASH,
+    updatedAt: onlinePortalSecretStore.updatedAt,
+    userPasscodes: (onlinePortalSecretStore.userPasscodes || []).map((u) => ({
+      id: u.id,
+      label: u.label,
+      active: Boolean(u.active),
+      updatedAt: u.updatedAt || 0,
+    })),
+  };
+}
+
+app.get("/api/admin/online-portal-passcode", verifyAdmin, async (req, res) => {
+  await hydrateOnlinePortalSecretFromFirestore();
+  res.json(serializePortalPasscodeState());
+});
+
+app.post("/api/admin/online-portal-passcode", verifyAdmin, async (req, res) => {
+  try {
+    const {
+      passcode,
+      enabled,
+      userPasscodeAction,
+      userId,
+      label,
+      userPasscode,
+      active,
+    } = req.body || {};
+
+    // 1. Per-user Test Passcode CRUD (Admin can add/change/toggle/delete anyone's password)
+    if (userPasscodeAction) {
+      if (userPasscodeAction === "add") {
+        const cleanLabel = String(label || "").trim().slice(0, 80);
+        const cleanUserPass = String(userPasscode || "").trim();
+        if (!cleanLabel) {
+          return res.status(400).json({ success: false, error: "యూజర్ / టెస్టర్ పేరు తప్పనిసరి." });
+        }
+        if (cleanUserPass.length < 4 || cleanUserPass.length > 40) {
+          return res.status(400).json({ success: false, error: "పాస్‌వర్డ్ 4 నుండి 40 అక్షరాల మధ్య ఉండాలి." });
+        }
+        const newEntry: OnlinePortalUserPasscode = {
+          id: `usr_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`,
+          label: cleanLabel,
+          passcodeHash: crypto.createHash("sha256").update(cleanUserPass).digest("hex"),
+          active: true,
+          updatedAt: Date.now(),
+        };
+        onlinePortalSecretStore.userPasscodes.unshift(newEntry);
+      } else if (userPasscodeAction === "update") {
+        const idx = onlinePortalSecretStore.userPasscodes.findIndex((u) => u.id === userId);
+        if (idx === -1) {
+          return res.status(404).json({ success: false, error: "యూజర్ ఎంట్రీ కనుగొనబడలేదు." });
+        }
+        const cleanUserPass = String(userPasscode || "").trim();
+        if (cleanUserPass) {
+          if (cleanUserPass.length < 4 || cleanUserPass.length > 40) {
+            return res.status(400).json({ success: false, error: "పాస్‌వర్డ్ 4 నుండి 40 అక్షరాల మధ్య ఉండాలి." });
+          }
+          onlinePortalSecretStore.userPasscodes[idx].passcodeHash = crypto
+            .createHash("sha256")
+            .update(cleanUserPass)
+            .digest("hex");
+        }
+        if (label !== undefined && String(label).trim()) {
+          onlinePortalSecretStore.userPasscodes[idx].label = String(label).trim().slice(0, 80);
+        }
+        if (active !== undefined) {
+          onlinePortalSecretStore.userPasscodes[idx].active = Boolean(active);
+        }
+        onlinePortalSecretStore.userPasscodes[idx].updatedAt = Date.now();
+      } else if (userPasscodeAction === "toggle") {
+        const idx = onlinePortalSecretStore.userPasscodes.findIndex((u) => u.id === userId);
+        if (idx !== -1) {
+          onlinePortalSecretStore.userPasscodes[idx].active =
+            active !== undefined ? Boolean(active) : !onlinePortalSecretStore.userPasscodes[idx].active;
+          onlinePortalSecretStore.userPasscodes[idx].updatedAt = Date.now();
+        }
+      } else if (userPasscodeAction === "delete") {
+        onlinePortalSecretStore.userPasscodes = onlinePortalSecretStore.userPasscodes.filter((u) => u.id !== userId);
+      }
+
+      onlinePortalSecretStore.updatedAt = Date.now();
+      saveOnlinePortalSecret();
+      syncOnlinePortalSecretToFirestore();
+      return res.json({
+        ...serializePortalPasscodeState(),
+        message: "టెస్ట్ యూజర్ పాస్‌వర్డ్ జాబితా అప్‌డేట్ చేయబడింది!",
+      });
+    }
+
+    // 2. Master / Default (ev2026secure replacement) Passcode Update
+    const cleanPasscode = typeof passcode === "string" ? passcode.trim() : "";
+    if (cleanPasscode) {
+      if (cleanPasscode.length < 4 || cleanPasscode.length > 40) {
+        return res.status(400).json({ success: false, error: "Passcode 4 నుండి 40 అక్షరాల మధ్య ఉండాలి." });
+      }
+      onlinePortalSecretStore.passcodeHash = crypto.createHash("sha256").update(cleanPasscode).digest("hex");
+    }
+
+    if (enabled !== undefined) {
+      if (Boolean(enabled) && !onlinePortalSecretStore.passcodeHash) {
+        return res.status(400).json({ success: false, error: "దయచేసి ముందుగా కొత్త పాస్‌వర్డ్ ఎంటర్ చేయండి." });
+      }
+      onlinePortalSecretStore.enabled = Boolean(enabled);
+    } else if (cleanPasscode) {
+      onlinePortalSecretStore.enabled = true;
+    }
+
+    onlinePortalSecretStore.updatedAt = Date.now();
+    saveOnlinePortalSecret();
+    syncOnlinePortalSecretToFirestore();
+
+    return res.json({
+      ...serializePortalPasscodeState(),
+      message: "Online Portal Master Password అప్‌డేట్ చేయబడింది!",
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, error: err?.message || "Failed to update passcode" });
+  }
+});
+
+app.post("/api/online-portal/verify-passcode", adminPinLimiter, async (req, res) => {
+  await hydrateOnlinePortalSecretFromFirestore();
+  const { passcode, unlockToken } = req.body || {};
+
+  const hasAnyActiveAccess =
+    Boolean(onlinePortalSecretStore.enabled && onlinePortalSecretStore.passcodeHash) ||
+    onlinePortalSecretStore.userPasscodes.some((u) => u.active);
+
+  if (unlockToken) {
+    return res.json({
+      valid: verifyPortalUnlockToken(unlockToken),
+      testAccessEnabled: hasAnyActiveAccess,
+    });
+  }
+
+  const candidate = String(passcode || "").trim();
+  if (!hasAnyActiveAccess) {
+    return res.status(403).json({
+      valid: false,
+      testAccessEnabled: false,
+      error: "Test User Password యాక్సెస్ ప్రస్తుతం Admin ద్వారా ఆఫ్ చేయబడింది.",
+    });
+  }
+  if (!candidate) {
+    return res.status(400).json({ valid: false, error: "దయచేసి పాస్‌వర్డ్ ఎంటర్ చేయండి." });
+  }
+
+  const candHash = crypto.createHash("sha256").update(candidate).digest("hex");
+  const candBuf = Buffer.from(candHash, "utf8");
+
+  // 1. Check Master Passcode
+  if (onlinePortalSecretStore.enabled && onlinePortalSecretStore.passcodeHash) {
+    const masterBuf = Buffer.from(onlinePortalSecretStore.passcodeHash, "utf8");
+    if (candBuf.length === masterBuf.length && crypto.timingSafeEqual(candBuf, masterBuf)) {
+      return res.json({
+        valid: true,
+        grantedTo: "Master Access",
+        unlockToken: signPortalUnlockToken("master"),
+      });
+    }
+  }
+
+  // 2. Check all active individual Test User passcodes
+  for (const entry of onlinePortalSecretStore.userPasscodes) {
+    if (!entry.active || !entry.passcodeHash) continue;
+    const uBuf = Buffer.from(entry.passcodeHash, "utf8");
+    if (candBuf.length === uBuf.length && crypto.timingSafeEqual(candBuf, uBuf)) {
+      return res.json({
+        valid: true,
+        grantedTo: entry.label,
+        unlockToken: signPortalUnlockToken(entry.id),
+      });
+    }
+  }
+
+  return res.status(401).json({ valid: false, error: "తప్పు పాస్‌వర్డ్ (Invalid Access Password)" });
+});
+
 // API: Admin Broadcast Welcome Messages & Delivery Report
-app.all(['/api/admin/broadcast-welcome-messages', '/api/admin/broadcast-welcome'], async (req, res) => {
+app.all(['/api/admin/broadcast-welcome-messages', '/api/admin/broadcast-welcome'], verifyAdmin, async (req, res) => {
   try {
     const WELCOME_MESSAGE = `నమస్కారం! 🙏
 
@@ -1454,96 +2110,41 @@ Excel Files ను A4 Print format లోకి సులభంగా ఉపయ�
 ధన్యవాదాలు 🙏
 E-Vedhika Support Team`;
 
-    const apiKey = "AIzaSyC_oLAFLdpErutmSmR9bQnm0ETq5hd9qnU";
-    const projectId = "e-vedhika-258f2";
-    
-    // 1. Fetch all users from Firestore
+    // 1. Fetch all users securely via Firebase Admin SDK (no hardcoded REST key)
     let usersList: any[] = [];
-
-    // Attempt REST API fetch first
     try {
-      const restUsersUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/users?pageSize=3000&key=${apiKey}`;
-      const resp = await fetch(restUsersUrl);
-      if (resp.ok) {
-        const data = await resp.json();
-        const docs = data.documents || [];
-        usersList = docs.map((docItem: any) => {
-          const docId = docItem.name.split("/").pop();
-          const f = docItem.fields || {};
-          return {
-            uid: docId,
-            id: docId,
-            name: f.name?.stringValue || f.fullName?.stringValue || f.displayName?.stringValue || docId,
-            surname: f.surname?.stringValue || "",
-            username: f.username?.stringValue || docId,
-            email: f.email?.stringValue || "",
-            district: f.district?.stringValue || f.mandal?.stringValue || "Telangana",
-            mobile: f.mobile?.stringValue || "",
-            designation: f.designation?.stringValue || "Member"
-          };
+      initFirebaseAdmin();
+      const db = admin.firestore();
+      const snap = await db.collection("users").get();
+      snap.forEach(uDoc => {
+        const u = uDoc.data();
+        usersList.push({
+          uid: uDoc.id,
+          id: uDoc.id,
+          name: u.name || u.fullName || u.displayName || uDoc.id,
+          surname: u.surname || "",
+          username: u.username || uDoc.id,
+          email: u.email || "",
+          district: u.district || u.mandal || "Telangana",
+          mobile: u.mobile || "",
+          designation: u.designation || "Member"
         });
-      }
-    } catch (restErr) {
-      console.warn("REST API fetch users failed, falling back to Admin SDK:", restErr);
-    }
-
-    // Fallback to Admin SDK if REST returned empty
-    if (usersList.length === 0) {
-      try {
-        initFirebaseAdmin();
-        const db = admin.firestore();
-        const snap = await db.collection("users").get();
-        snap.forEach(uDoc => {
-          const u = uDoc.data();
-          usersList.push({
-            uid: uDoc.id,
-            id: uDoc.id,
-            name: u.name || u.fullName || u.displayName || uDoc.id,
-            surname: u.surname || "",
-            username: u.username || uDoc.id,
-            email: u.email || "",
-            district: u.district || u.mandal || "Telangana",
-            mobile: u.mobile || "",
-            designation: u.designation || "Member"
-          });
-        });
-      } catch (adminErr) {
-        console.warn("Admin SDK fetch users failed:", adminErr);
-      }
+      });
+    } catch (adminErr) {
+      console.warn("Admin SDK fetch users failed:", adminErr);
     }
 
     // 2. Fetch existing chat welcome DMs to avoid duplicates
     const existingDmsMap = new Set<string>();
     try {
-      const restChatUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}`;
-      const qResp = await fetch(restChatUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          structuredQuery: {
-            from: [{ collectionId: "chat" }],
-            where: {
-              fieldFilter: {
-                field: { fieldPath: "senderId" },
-                op: "EQUAL",
-                value: { stringValue: "evedhika_support_system" }
-              }
-            },
-            limit: 5000
-          }
-        })
+      initFirebaseAdmin();
+      const db = admin.firestore();
+      const chatSnap = await db.collection("chat").where("senderId", "==", "evedhika_support_system").limit(5000).get();
+      chatSnap.forEach((docSnap) => {
+        const d = docSnap.data();
+        const rec = d.receiverId || d.uid;
+        if (rec) existingDmsMap.add(rec);
       });
-      if (qResp.ok) {
-        const chatDocs = await qResp.json();
-        if (Array.isArray(chatDocs)) {
-          chatDocs.forEach((item: any) => {
-            if (item.document) {
-              const rec = item.document.fields?.receiverId?.stringValue || item.document.fields?.uid?.stringValue;
-              if (rec) existingDmsMap.add(rec);
-            }
-          });
-        }
-      }
     } catch (e) {}
 
     // Process delivery for each user
@@ -1571,77 +2172,32 @@ E-Vedhika Support Team`;
         continue;
       }
 
-      // Dispatch Welcome DM & Notification via REST API
+      // Dispatch Welcome DM & Notification via Admin SDK
       let success = false;
       try {
-        const chatCreateUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/chat?key=${apiKey}`;
-        const chatBody = {
-          fields: {
-            uid: { stringValue: "evedhika_support_system" },
-            senderId: { stringValue: "evedhika_support_system" },
-            senderName: { stringValue: "e-Vedhika Support System" },
-            senderRole: { stringValue: "Official Support System" },
-            receiverId: { stringValue: targetUid },
-            text: { stringValue: WELCOME_MESSAGE },
-            createdAt: { integerValue: String(Date.now()) },
-            read: { booleanValue: false }
-          }
-        };
-        const cResp = await fetch(chatCreateUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(chatBody)
+        initFirebaseAdmin();
+        const db = admin.firestore();
+        await db.collection("chat").add({
+          uid: "evedhika_support_system",
+          senderId: "evedhika_support_system",
+          senderName: "e-Vedhika Support System",
+          senderRole: "Official Support System",
+          receiverId: targetUid,
+          text: WELCOME_MESSAGE,
+          createdAt: Date.now(),
+          read: false
         });
-
-        const notifCreateUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/notifications?key=${apiKey}`;
-        const notifBody = {
-          fields: {
-            uid: { stringValue: targetUid },
-            title: { stringValue: "నమస్కారం! E-Vedhika స్వాగతం (Welcome)" },
-            message: { stringValue: WELCOME_MESSAGE },
-            type: { stringValue: "system" },
-            read: { booleanValue: false },
-            time: { integerValue: String(Date.now()) }
-          }
-        };
-        await fetch(notifCreateUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(notifBody)
+        await db.collection("notifications").add({
+          uid: targetUid,
+          title: "నమస్కారం! E-Vedhika స్వాగతం (Welcome)",
+          message: WELCOME_MESSAGE,
+          type: "system",
+          read: false,
+          time: Date.now()
         });
-
-        if (cResp.ok) {
-          success = true;
-        }
-      } catch (err) {
-        console.warn(`Failed REST dispatch for user ${targetUid}:`, err);
-      }
-
-      // Fallback via Admin SDK if REST had error
-      if (!success) {
-        try {
-          initFirebaseAdmin();
-          const db = admin.firestore();
-          await db.collection("chat").add({
-            uid: "evedhika_support_system",
-            senderId: "evedhika_support_system",
-            senderName: "e-Vedhika Support System",
-            senderRole: "Official Support System",
-            receiverId: targetUid,
-            text: WELCOME_MESSAGE,
-            createdAt: Date.now(),
-            read: false
-          });
-          await db.collection("notifications").add({
-            uid: targetUid,
-            title: "నమస్కారం! E-Vedhika స్వాగతం (Welcome)",
-            message: WELCOME_MESSAGE,
-            type: "system",
-            read: false,
-            time: Date.now()
-          });
-          success = true;
-        } catch (e) {}
+        success = true;
+      } catch (e) {
+        console.warn(`Failed Admin SDK welcome dispatch for user ${targetUid}:`, e);
       }
 
       if (success) {
@@ -1877,8 +2433,9 @@ async function sendTelegramServerAlert(message: string, customChatId?: string, p
     return true; // Skipping alert for muted PC
   }
 
-  const botToken = customToken || telegramConfigStore.botToken || process.env.TELEGRAM_BOT_TOKEN || DEFAULT_TELEGRAM_BOT_TOKEN;
-  const chatId = customChatId || telegramConfigStore.chatId || process.env.TELEGRAM_CHAT_ID || DEFAULT_TELEGRAM_CHAT_ID;
+  const activeCreds = getActiveTelegramCredentials();
+  const botToken = customToken || activeCreds.botToken;
+  const chatId = customChatId || activeCreds.chatId;
 
   if (!botToken || !chatId) {
     console.warn("[TELEGRAM] Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID in environment");
@@ -1955,8 +2512,7 @@ async function sendSupportTicketTelegramAlert(ticket: {
   isFollowUp?: boolean;
 }): Promise<boolean> {
   try {
-    const botToken = telegramConfigStore.botToken || process.env.TELEGRAM_BOT_TOKEN || DEFAULT_TELEGRAM_BOT_TOKEN;
-    const chatId = telegramConfigStore.chatId || process.env.TELEGRAM_CHAT_ID || DEFAULT_TELEGRAM_CHAT_ID;
+    const { botToken, chatId } = getActiveTelegramCredentials();
     if (!botToken || !chatId) {
       console.warn("[TELEGRAM SUPPORT] Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID");
       return false;
@@ -2196,8 +2752,7 @@ async function addAdminReplyToTicket(
 
 // Process incoming updates from Telegram (Callback queries & message replies)
 async function handleTelegramUpdate(update: any) {
-  const botToken = process.env.TELEGRAM_BOT_TOKEN;
-  const adminChatId = process.env.TELEGRAM_CHAT_ID;
+  const { botToken, chatId: adminChatId } = getActiveTelegramCredentials();
   if (!botToken) return;
 
   // 1. Handle Callback Query (Spot Reply buttons clicked)
@@ -2381,9 +2936,9 @@ let isPollingTelegram = false;
 
 function startTelegramPollingLoop() {
   if (isPollingTelegram) return;
-  const botToken = telegramConfigStore.botToken || process.env.TELEGRAM_BOT_TOKEN || DEFAULT_TELEGRAM_BOT_TOKEN;
-  if (!botToken) {
-    console.warn("[TELEGRAM BOT] No TELEGRAM_BOT_TOKEN provided, polling loop skipped.");
+  const initialCreds = getActiveTelegramCredentials();
+  if (!initialCreds.botToken) {
+    console.warn("[TELEGRAM BOT] No Telegram Bot Token set yet — polling will auto-start as soon as configured in Admin Panel.");
     return;
   }
 
@@ -2392,9 +2947,10 @@ function startTelegramPollingLoop() {
 
   const poll = async () => {
     try {
-      // Ensure botToken is properly formatted (should not contain spaces or be obviously dummy)
+      // Read live token on every poll so Admin Panel token updates apply immediately without restart
+      const { botToken } = getActiveTelegramCredentials();
       if (!botToken || botToken.includes(" ") || botToken.length < 20) {
-        console.warn("[TELEGRAM BOT] Invalid token format, polling loop suspended.");
+        console.warn("[TELEGRAM BOT] Invalid or missing token, polling loop paused.");
         isPollingTelegram = false;
         return;
       }
@@ -2429,7 +2985,7 @@ function startTelegramPollingLoop() {
         console.warn("[TELEGRAM POLL EXCEPTION (Non-blocking)]", e?.message || e);
       }
     }
-    // Exponential backoff or constant wait
+    // Schedule next poll
     setTimeout(poll, 3000);
   };
 
@@ -4145,7 +4701,7 @@ const telemetryPostHandler = (req: express.Request, res: express.Response) => {
 };
 
 // Test Telegram endpoint for instant verification from dashboard
-app.post('/api/telemetry/test-telegram', async (req, res) => {
+app.post('/api/telemetry/test-telegram', verifyAdmin, async (req, res) => {
   try {
     const { message } = req.body || {};
     const defaultMsg = `🏛️ <b>[E-VEDHIKA TEST] UBD Central Monitoring & Report Center (${UBD_GATEWAY_VERSION} • ${UBD_RESOURCE_BUILD})</b>\n` +
@@ -4456,7 +5012,7 @@ app.all(['/admin/ubd_monitoring', '/admin/ubd_monitoring.php', '/ubd_monitoring.
 });
 
 // Seed / Restore default telemetry reports - Fake reports disabled
-app.post('/api/telemetry/seed', (req, res) => {
+app.post('/api/telemetry/seed', verifyAdmin, (req, res) => {
   return res.json({ 
     success: true, 
     count: telemetryLogsStore.length, 
@@ -4477,10 +5033,9 @@ app.get(['/admin/consolidated_health.json', '/admin/telemetry_storage.json', '/a
   return res.status(404).json({ error: "Admin data file not found" });
 });
 
-app.get(['/api/consolidated-health', '/api/consolidated-data', '/api/reports/consolidated'], async (req, res) => {
+app.get(['/api/consolidated-health', '/api/consolidated-data', '/api/reports/consolidated'], verifyToken, async (req, res) => {
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-  res.setHeader("Access-Control-Allow-Origin", "*");
 
   await hydrateTelemetryFromFirestoreRest(false);
   const pcs = getNormalizedConsolidatedPcs();
@@ -4944,9 +5499,8 @@ app.get(['/api/portal-ping', '/api/portals/ping', '/api/ubd/portal-ping', '/api/
   });
 });
 
-// Dynamic Batch Health Check API for Live Websites configured from Admin Panel
-app.post('/api/portals/check-batch', async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+// Dynamic Batch Health Check API for Live Websites (SSRF-safe + rate-limited)
+app.post('/api/portals/check-batch', publicFormLimiter, async (req, res) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
 
   const portals: Array<{ id: string; name: string; url: string }> = Array.isArray(req.body?.portals)
@@ -4967,6 +5521,22 @@ app.post('/api/portals/check-batch', async (req, res) => {
           status: 'online',
           latencyMs: 10,
           httpCode: 200,
+          lastChecked: new Date().toLocaleTimeString('en-IN')
+        };
+      }
+
+      try {
+        assertSafeAllowlistedUrl(p.url, "download");
+      } catch (ssrfErr: any) {
+        return {
+          id: p.id,
+          name: p.name,
+          url: p.url,
+          status: 'blocked',
+          httpCode: 403,
+          latencyMs: 0,
+          shortReason: 'Blocked URL',
+          error: ssrfErr?.message || 'Blocked unsafe target URL',
           lastChecked: new Date().toLocaleTimeString('en-IN')
         };
       }
@@ -5074,7 +5644,7 @@ app.post('/api/portals/check-batch', async (req, res) => {
 });
 
 // System Alerts API (Threshold checks for health score < 80 and portals offline > 5 mins)
-app.get('/api/system-alerts', async (req, res) => {
+app.get('/api/system-alerts', verifyAdmin, async (req, res) => {
   try {
     if (initFirebaseAdmin() && systemAlertsStore.length === 0) {
       const snapshot = await admin.firestore().collection("systemAlerts").orderBy("createdAt", "desc").limit(50).get();
@@ -5088,7 +5658,7 @@ app.get('/api/system-alerts', async (req, res) => {
   res.json({ success: true, count: systemAlertsStore.length, alerts: systemAlertsStore });
 });
 
-app.post('/api/system-alerts/clear', (req, res) => {
+app.post('/api/system-alerts/clear', verifyAdmin, (req, res) => {
   systemAlertsStore = [];
   res.json({ success: true, message: 'System alerts cleared successfully' });
 });
@@ -5159,10 +5729,10 @@ const clearAllTelemetryHandler = async (req: any, res: any) => {
   res.json({ success: true, message: 'All telemetry logs cleared successfully' });
 };
 
-app.delete('/api/telemetry', clearAllTelemetryHandler);
-app.delete('/api/telemetry/clear-all', clearAllTelemetryHandler);
-app.post('/api/telemetry/clear-all', clearAllTelemetryHandler);
-app.post('/api/telemetry/reset', clearAllTelemetryHandler);
+app.delete('/api/telemetry', verifyAdmin, clearAllTelemetryHandler);
+app.delete('/api/telemetry/clear-all', verifyAdmin, clearAllTelemetryHandler);
+app.post('/api/telemetry/clear-all', verifyAdmin, clearAllTelemetryHandler);
+app.post('/api/telemetry/reset', verifyAdmin, clearAllTelemetryHandler);
 
 const deleteTelemetryItemHandler = async (req: any, res: any) => {
   const { id, slNo, pcName, index } = req.body || {};
@@ -5195,21 +5765,21 @@ const deleteTelemetryItemHandler = async (req: any, res: any) => {
   return res.json({ success: true, message: 'Log item deleted successfully' });
 };
 
-app.delete('/api/telemetry/item', deleteTelemetryItemHandler);
-app.post('/api/telemetry/delete-item', deleteTelemetryItemHandler);
+app.delete('/api/telemetry/item', verifyAdmin, deleteTelemetryItemHandler);
+app.post('/api/telemetry/delete-item', verifyAdmin, deleteTelemetryItemHandler);
 
-// 3. Remote Assistance Request Queue API Routes
-app.post('/api/remote-queue', (req, res) => {
+// 3. Remote Assistance Request Queue API Routes (rate-limited + HTML-escaped + Admin read)
+app.post('/api/remote-queue', publicFormLimiter, (req, res) => {
   const { pcName, userName, office, district, anyDeskId, issueSummary, status, remoteType } = req.body || {};
   const newItem = {
     id: `REM-${Date.now().toString().slice(-4)}`,
-    pcName: pcName || 'GP-DESK-PC',
-    userName: userName || 'Panchayat User',
-    office: office || 'Grama Panchayat Office',
-    district: district || 'Telangana State',
-    anyDeskId: anyDeskId || '',
-    issue: issueSummary || 'Live Assistance Session Active',
-    issueSummary: issueSummary || 'Live Assistance Session Active',
+    pcName: String(pcName || 'GP-DESK-PC').slice(0, 80),
+    userName: String(userName || 'Panchayat User').slice(0, 80),
+    office: String(office || 'Grama Panchayat Office').slice(0, 120),
+    district: String(district || 'Telangana State').slice(0, 80),
+    anyDeskId: String(anyDeskId || '').slice(0, 60),
+    issue: String(issueSummary || 'Live Assistance Session Active').slice(0, 300),
+    issueSummary: String(issueSummary || 'Live Assistance Session Active').slice(0, 300),
     requestedTime: 'Just Now',
     queueStatus: status || 'waiting',
     queueNumber: remoteQueueStore.length + 1,
@@ -5221,10 +5791,10 @@ app.post('/api/remote-queue', (req, res) => {
   // Send Telegram Notification for Remote Support Request
   try {
     const remoteTelegramMsg = `🆘 <b>[E-VEDHIKA] కొత్త రిమోట్ సపోర్ట్ అభ్యర్థన (Remote Support Request)</b>\n\n` +
-      `🏢 <b>కార్యాలయం:</b> ${newItem.office} (${newItem.district})\n` +
-      `💻 <b>కంప్యూటర్:</b> <code>${newItem.pcName}</code> (యూజర్: ${newItem.userName})\n` +
-      `🔑 <b>AnyDesk / రిమోట్ ID:</b> <code>${newItem.anyDeskId || 'Native Live Desktop'}</code>\n` +
-      `📌 <b>సమస్య:</b> ${newItem.issue}\n` +
+      `🏢 <b>కార్యాలయం:</b> ${escapeTelegramHtml(newItem.office)} (${escapeTelegramHtml(newItem.district)})\n` +
+      `💻 <b>కంప్యూటర్:</b> <code>${escapeTelegramHtml(newItem.pcName)}</code> (యూజర్: ${escapeTelegramHtml(newItem.userName)})\n` +
+      `🔑 <b>AnyDesk / రిమోట్ ID:</b> <code>${escapeTelegramHtml(newItem.anyDeskId || 'Native Live Desktop')}</code>\n` +
+      `📌 <b>సమస్య:</b> ${escapeTelegramHtml(newItem.issue)}\n` +
       `🕒 <b>సమయం:</b> ${new Date().toLocaleTimeString()}\n\n` +
       `🔗 <a href="https://www.e-vedhika.in">e-Vedhika డాష్‌బోర్డ్‌లో అసిస్ట్ చేయండి</a>`;
     sendTelegramServerAlert(remoteTelegramMsg).catch(() => {});
@@ -5262,7 +5832,7 @@ app.get('/api/system/stats', (req, res) => {
   });
 });
 
-app.get('/api/remote-queue', (req, res) => {
+app.get('/api/remote-queue', verifyAdmin, (req, res) => {
   res.json({ success: true, queue: remoteQueueStore.filter(q => q.queueStatus !== 'deleted') });
 });
 
@@ -5382,13 +5952,9 @@ app.get('/api/v1/posts/feed', async (req, res) => {
   }
 });
 
-// 📡 Create Post via API Endpoint (For External Apps / Admin Integrations)
+// 📡 Create Post via API Endpoint (Admin Only)
 const handleCreatePostApi = async (req: any, res: any) => {
   try {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-
     const payload = req.body || {};
     const title = payload.title?.trim();
     const content = payload.content?.trim();
@@ -5446,17 +6012,17 @@ const handleCreatePostApi = async (req: any, res: any) => {
   }
 };
 
-app.post('/api/v1/posts/create', handleCreatePostApi);
-app.post('/api/v1/posts/feed', handleCreatePostApi);
+app.post('/api/v1/posts/create', verifyAdmin, handleCreatePostApi);
+app.post('/api/v1/posts/feed', verifyAdmin, handleCreatePostApi);
 
-// 📡 Post Reaction Server Gateway (Bypasses Client Permission Restrictions)
-app.post('/api/posts/:id/react', async (req, res) => {
+// 📡 Post Reaction Server Gateway (Rate Limited, Validated)
+const ALLOWED_REACTION_EMOJIS = new Set(["👍", "❤️", "🙏", "🔥", "🎉", "👏", "😮", "😢", "💯", "✅"]);
+app.post('/api/posts/:id/react', publicFormLimiter, async (req, res) => {
   try {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    const postId = req.params.id;
-    const { emoji, userId, userName } = req.body || {};
-    if (!postId || !emoji || !userId) {
-      return res.status(400).json({ status: "error", message: "postId, emoji, and userId are required" });
+    const postId = String(req.params.id || "").trim();
+    const { emoji, userId } = req.body || {};
+    if (!postId || !emoji || !userId || !ALLOWED_REACTION_EMOJIS.has(String(emoji))) {
+      return res.status(400).json({ status: "error", message: "Valid postId, emoji, and userId are required" });
     }
 
     const db = admin.firestore();
@@ -5507,7 +6073,7 @@ app.post('/api/posts/:id/react', async (req, res) => {
   }
 });
 
-app.post('/api/remote-queue/update', (req, res) => {
+app.post('/api/remote-queue/update', verifyAdmin, (req, res) => {
   const { id, queueStatus } = req.body || {};
   if (queueStatus === 'deleted') {
     const idx = remoteQueueStore.findIndex(q => q.id === id);
@@ -5524,7 +6090,7 @@ app.post('/api/remote-queue/update', (req, res) => {
   return res.json({ success: false, message: 'Item not found' });
 });
 
-app.post('/api/remote-queue/clear', (req, res) => {
+app.post('/api/remote-queue/clear', verifyAdmin, (req, res) => {
   remoteQueueStore.length = 0;
   saveRemoteQueueToDisk();
   res.json({ success: true, message: 'Remote queue cleared' });
@@ -5539,7 +6105,7 @@ app.post('/api/remote-stream', (req, res) => {
   return res.status(200).json({ success: true });
 });
 
-app.get('/api/remote-stream', (req, res) => {
+app.get('/api/remote-stream', verifyAdmin, (req, res) => {
   const pcName = req.query.pcName as string;
   if (pcName && remoteScreenFramesStore[pcName]) {
     return res.json({ success: true, ...remoteScreenFramesStore[pcName] });
@@ -5548,7 +6114,7 @@ app.get('/api/remote-stream', (req, res) => {
 });
 
 // 5. Remote Commands (Mouse Click / Keyboard Inputs sent to C# EXE)
-app.post('/api/remote-commands', (req, res) => {
+app.post('/api/remote-commands', verifyAdmin, (req, res) => {
   const { pcName, type, x, y, key } = req.body || {};
   if (pcName && type) {
     if (!pendingRemoteCommandsStore[pcName]) pendingRemoteCommandsStore[pcName] = [];
@@ -5567,59 +6133,23 @@ app.get('/api/remote-commands', (req, res) => {
   return res.json({ success: true, commands: [] });
 });
 
-  // Telegram Bot Notification API
-  app.post("/api/telegram/notify", async (req, res) => {
-    try {
-      const { message, details, title, type, category } = req.body;
-      const botToken = process.env.TELEGRAM_BOT_TOKEN;
-      const chatId = process.env.TELEGRAM_CHAT_ID;
-
-      if (!botToken || !chatId) {
-        return res.status(500).json({ error: "Telegram config (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID) is missing" });
-      }
-
-      let textToSend = details || message;
-      if (!textToSend && title) {
-        textToSend = `📢 <b>[E-VEDHIKA] ${title}</b>\n\n${details || message || ''}`;
-      }
-
-      if (!textToSend) {
-        return res.status(400).json({ error: "Message or details is required" });
-      }
-
-      const telegramUrl = `https://api.telegram.org/bot${botToken}/sendMessage`;
-      const response = await fetch(telegramUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: textToSend,
-          parse_mode: 'HTML',
-          disable_web_page_preview: true
-        })
-      });
-
-      const data = await response.json();
-      if (!data.ok) {
-        console.error("Telegram API Error:", data);
-        return res.status(500).json({ error: data.description || "Failed to send Telegram message" });
-      }
-
-      res.json({ success: true, messageId: data.result?.message_id });
-    } catch (err: any) {
-      console.error("Error sending Telegram message:", err);
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  // Support Ticket Alert to Telegram with Spot Reply Inline Buttons
-  app.post("/api/support/notify", async (req, res) => {
+  // Support Ticket Alert to Telegram with Spot Reply Inline Buttons (public/user ticket creation -> rate-limited + honeypot)
+  app.post("/api/support/notify", publicFormLimiter, async (req, res) => {
     try {
       const payload = req.body || {};
+      if (payload._hp_website && String(payload._hp_website).trim().length > 0) {
+        return res.json({ success: true });
+      }
       if (!payload.ticketId && !payload.message) {
         return res.status(400).json({ success: false, error: "ticketId and message required" });
       }
-      const notified = await sendSupportTicketTelegramAlert(payload);
+      const sanitizedPayload = {
+        ...payload,
+        subject: String(payload.subject || "").slice(0, 250),
+        message: String(payload.message || "").slice(0, 2000),
+        userName: String(payload.userName || "Citizen").slice(0, 100),
+      };
+      const notified = await sendSupportTicketTelegramAlert(sanitizedPayload);
       return res.json({ success: notified });
     } catch (err: any) {
       console.error("Error in /api/support/notify:", err);
@@ -5640,8 +6170,8 @@ app.get('/api/remote-commands', (req, res) => {
     });
   });
 
-  // Server-side Push Post to Support System (Resilient with Memory Fallback & Telegram Alerts)
-  app.post("/api/support/push-post", async (req, res) => {
+  // Server-side Push Post to Support System (Admin Only)
+  app.post("/api/support/push-post", verifyAdmin, async (req, res) => {
     try {
       const { post, adminUser, customNote } = req.body || {};
       if (!post || (!post.id && !post.content && !post.title)) {
@@ -5783,8 +6313,8 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  // Direct Admin Reply submission endpoint (web or internal - writes via Admin SDK)
-  app.post("/api/support/reply", async (req, res) => {
+  // Direct Admin Reply submission endpoint (Admin Only)
+  app.post("/api/support/reply", verifyAdmin, async (req, res) => {
     try {
       const { ticketId, text, status } = req.body || {};
       if (!ticketId || !text) {
@@ -5801,6 +6331,80 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
+  // Rate-limited public support ticket tracking by exact tracking number (prevents Firestore list PII dumps)
+  app.get("/api/support/track", publicFormLimiter, async (req, res) => {
+    try {
+      const code = String(req.query.code || "").trim();
+      if (!code || code.length < 4 || code.length > 40) {
+        return res.status(400).json({ found: false, message: "Valid tracking number required." });
+      }
+      // 1. Check in-memory offline store first
+      const offlineMatch: any = Object.values(supportOfflineTicketsStore).find(
+        (t: any) => String(t.trackingNumber || t.ticketNumber || "").toLowerCase() === code.toLowerCase()
+      );
+      if (offlineMatch) {
+        return res.json({
+          found: true,
+          ticket: {
+            id: offlineMatch.id,
+            trackingNumber: offlineMatch.trackingNumber || offlineMatch.ticketNumber || code,
+            subject: offlineMatch.subject || "Support Ticket",
+            problem: offlineMatch.problem || "",
+            category: offlineMatch.category || "General Support",
+            status: offlineMatch.status || "open",
+            priority: offlineMatch.priority || "normal",
+            createdAt: offlineMatch.createdAt || 0,
+            updatedAt: offlineMatch.updatedAt || 0,
+            userName: offlineMatch.userName || "Citizen",
+          },
+          messages: supportOfflineMessagesStore[offlineMatch.id] || [],
+        });
+      }
+      // 2. Query Firestore via Admin SDK when credentials are available
+      if (!isFirestoreInCooldown() && initFirebaseAdmin()) {
+        try {
+          const db = admin.firestore();
+          let snap = await db.collection("support_tickets").where("trackingNumber", "==", code).limit(1).get();
+          if (snap.empty) {
+            snap = await db.collection("support_tickets").where("ticketNumber", "==", code).limit(1).get();
+          }
+          if (!snap.empty) {
+            const tDoc = snap.docs[0];
+            const t = tDoc.data() || {};
+            const msgSnap = await db.collection("support_tickets").doc(tDoc.id).collection("messages").limit(50).get();
+            const messages = msgSnap.docs
+              .map((d) => {
+                const m = d.data() || {};
+                return { id: d.id, senderName: m.senderName || "Support", text: m.text || "", time: m.time || 0, isAdminComment: !!m.isAdminComment };
+              })
+              .sort((a, b) => (a.time || 0) - (b.time || 0));
+            return res.json({
+              found: true,
+              ticket: {
+                id: tDoc.id,
+                trackingNumber: t.trackingNumber || t.ticketNumber || code,
+                subject: t.subject || "Support Ticket",
+                problem: t.problem || "",
+                category: t.category || "General Support",
+                status: t.status || "open",
+                priority: t.priority || "normal",
+                createdAt: t.createdAt || 0,
+                updatedAt: t.updatedAt || 0,
+                userName: t.userName || "Citizen",
+              },
+              messages,
+            });
+          }
+        } catch (fsErr: any) {
+          handleFirestoreQuotaError(fsErr);
+        }
+      }
+      return res.json({ found: false, message: `No support ticket found with tracking number '${code}'.` });
+    } catch (err: any) {
+      return res.status(500).json({ found: false, error: err?.message || "Tracking error" });
+    }
+  });
+
   // Get in-memory offline cached replies for a ticket
   app.get("/api/support/offline-messages/:ticketId", (req, res) => {
     const { ticketId } = req.params;
@@ -5809,8 +6413,8 @@ app.get('/api/remote-commands', (req, res) => {
     return res.json({ success: true, messages, status });
   });
 
-  // Create Test Support Ticket endpoint
-  app.post("/api/support/create-test-ticket", (req, res) => {
+  // Create Test Support Ticket endpoint (Admin Only)
+  app.post("/api/support/create-test-ticket", verifyAdmin, (req, res) => {
     try {
       const trackingNumber = `EV-Sup-${Math.floor(10 + Math.random() * 89)}`;
       const generatedTicketId = `tk_${Date.now()}`;
@@ -5838,8 +6442,8 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  // Delete Support Ticket endpoint
-  app.post("/api/support/delete-ticket", async (req, res) => {
+  // Delete Support Ticket endpoint (Admin Only)
+  app.post("/api/support/delete-ticket", verifyAdmin, async (req, res) => {
     try {
       const { ticketId, isPostSource } = req.body || {};
       if (!ticketId) {
@@ -5875,17 +6479,26 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  // Get in-memory offline cached tickets
-  app.get("/api/support/offline-tickets", (req, res) => {
+  // Get in-memory offline cached tickets (Admin Only)
+  app.get("/api/support/offline-tickets", verifyAdmin, (req, res) => {
     return res.json({
       success: true,
       tickets: Object.values(supportOfflineTicketsStore)
     });
   });
 
-  // Telegram Bot Webhook endpoint (for incoming Telegram bot updates)
+  // Telegram Bot Webhook endpoint (verifies secret token when configured)
   app.post("/api/telegram/webhook", async (req, res) => {
     try {
+      const configuredSecret = (process.env.TELEGRAM_WEBHOOK_SECRET || "").trim();
+      if (configuredSecret) {
+        const providedSecret = String(req.headers['x-telegram-bot-api-secret-token'] || '');
+        const a = Buffer.from(configuredSecret, 'utf8');
+        const b = Buffer.from(providedSecret, 'utf8');
+        if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+          return res.status(401).json({ ok: false, error: "Invalid webhook secret" });
+        }
+      }
       const update = req.body;
       if (update && (update.message || update.callback_query)) {
         handleTelegramUpdate(update).catch((err) => {
@@ -5898,11 +6511,20 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  // Gemini Proxy for E-Vedhika AI Assistant (Free Tier Only)
-  app.post("/api/chat", async (req, res) => {
+  // Gemini Proxy for E-Vedhika AI Assistant (Rate-Limited + Prompt Size Capped)
+  app.post("/api/chat", aiChatLimiter, async (req, res) => {
     try {
-      const { prompt, message, contents, text: textInput, systemInstruction } = req.body;
-      const actualPrompt = prompt || message || contents || textInput || "Hello";
+      const { prompt, message, contents, text: textInput, systemInstruction } = req.body || {};
+      const rawPrompt = prompt || message || contents || textInput || "Hello";
+      const actualPrompt = typeof rawPrompt === "string"
+        ? rawPrompt.trim().slice(0, 4000)
+        : rawPrompt;
+      if (typeof rawPrompt === "string" && rawPrompt.length > 8000) {
+        return res.status(400).json({ error: "Prompt is too long (max 8000 characters)." });
+      }
+      const safeSystemInstruction = typeof systemInstruction === "string"
+        ? systemInstruction.slice(0, 1500)
+        : undefined;
       const apiKey = process.env.GEMINI_API_KEY || 
                      process.env.VITE_GEMINI_API_KEY || 
                      process.env.GOOGLE_API_KEY || 
@@ -5931,14 +6553,14 @@ app.get('/api/remote-commands', (req, res) => {
         response = await ai.models.generateContent({
           model: modelId,
           contents: actualPrompt,
-          config: { systemInstruction }
+          config: { systemInstruction: safeSystemInstruction }
         });
       } catch (err: any) {
         console.warn("gemini-3.6-flash failed, falling back to gemini-flash-latest:", err?.message);
         response = await ai.models.generateContent({
           model: "gemini-flash-latest",
           contents: actualPrompt,
-          config: { systemInstruction }
+          config: { systemInstruction: safeSystemInstruction }
         });
       }
 
@@ -5998,8 +6620,8 @@ app.get('/api/remote-commands', (req, res) => {
     });
   });
 
-  // మీరు డాష్బోర్డ్ నుండి వెర్షన్ మార్చడానికి POST API (Save & Broadcast OTA Version)
-  app.post(['/api/version', '/exe/api/version'], (req, res) => {
+  // మీరు డాష్బోర్డ్ నుండి వెర్షన్ మార్చడానికి POST API (Admin Only)
+  app.post(['/api/version', '/exe/api/version'], verifyAdmin, (req, res) => {
     try {
       const body = req.body || {};
       otaVersionConfig = {
@@ -6096,9 +6718,30 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  const upload = multer({ 
+  const BLOCKED_UPLOAD_EXTS = new Set([
+    ".html", ".htm", ".xhtml", ".svg", ".js", ".mjs", ".cjs",
+    ".php", ".jsp", ".asp", ".aspx", ".cgi", ".sh", ".bat", ".cmd", ".ps1", ".vbs",
+  ]);
+  const SAFE_NON_ADMIN_EXTS = new Set([
+    ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp",
+    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt", ".md",
+    ".mp3", ".mp4",
+  ]);
+
+  const upload = multer({
     storage: storage,
-    limits: { fileSize: 1024 * 1024 * 1024 } // 1GB limit
+    limits: { fileSize: 1024 * 1024 * 1024 }, // 1GB max for Admin OTA / Software Hub
+    fileFilter: async (req, file, cb) => {
+      const ext = path.extname(file.originalname || "").toLowerCase();
+      if (BLOCKED_UPLOAD_EXTS.has(ext)) {
+        return cb(new Error(`File type '${ext}' is blocked for security reasons.`));
+      }
+      const isUserAdmin = await isAdminDecodedUser((req as any).user).catch(() => false);
+      if (!isUserAdmin && !SAFE_NON_ADMIN_EXTS.has(ext)) {
+        return cb(new Error(`File type '${ext}' requires Admin privileges.`));
+      }
+      cb(null, true);
+    }
   });
 
   // Helper to get a clean Cloudflare R2 Public URL without any accidental markdown brackets or trailing slashes
@@ -6138,8 +6781,8 @@ app.get('/api/remote-commands', (req, res) => {
     res.status(404).send("Deployment tool executable not found. Please upload via Admin OTA Gateway.");
   });
 
-  // Dedicated OTA Update EXE/ZIP Upload Endpoint with progress support and R2/Local storage
-  app.post("/api/ota/upload-exe", (req, res) => {
+  // Dedicated OTA Update EXE/ZIP Upload Endpoint (Admin Only)
+  app.post("/api/ota/upload-exe", verifyAdmin, (req, res) => {
     console.log("POST /api/ota/upload-exe hit. Content-Type:", req.headers['content-type']);
     
     upload.single('file')(req as any, res as any, async (err) => {
@@ -6284,11 +6927,14 @@ app.get('/api/remote-commands', (req, res) => {
 
             const contentType = uploadedFile.mimetype || "application/octet-stream";
             const fileKey = `uploads/${Date.now()}-${uploadedFile.filename}`;
+            const fileStats = fs.statSync(uploadedFile.path);
+            const fileStream = fs.createReadStream(uploadedFile.path);
 
             const uploadParams = {
               Bucket: bucketName,
               Key: fileKey,
-              Body: fs.readFileSync(uploadedFile.path),
+              Body: fileStream,
+              ContentLength: fileStats.size,
               ContentType: contentType,
               ContentDisposition: `attachment; filename="${uploadedFile.originalname}"`
             };
@@ -6331,8 +6977,8 @@ app.get('/api/remote-commands', (req, res) => {
     });
   });
 
-  // Cloud Storage Manager API (Cloudflare R2 + Local fallback)
-  app.get("/api/storage/files", verifyToken, async (req, res) => {
+  // Cloud Storage Manager API (Admin Only)
+  app.get("/api/storage/files", verifyAdmin, async (req, res) => {
     try {
       const accountId = (process.env.CLOUDFLARE_R2_ACCOUNT_ID || "8ace4e3f2324eda23d28f8e8ddd1ffb4").trim();
       const accessKeyId = (process.env.CLOUDFLARE_R2_ACCESS_KEY_ID || "").trim();
@@ -6431,7 +7077,7 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  app.delete("/api/storage/files", verifyToken, async (req, res) => {
+  app.delete("/api/storage/files", verifyAdmin, async (req, res) => {
     try {
       const { key } = req.body;
       if (!key) return res.status(400).json({ error: "Missing file key" });
@@ -6442,9 +7088,9 @@ app.get('/api/remote-commands', (req, res) => {
       const bucketName = (process.env.CLOUDFLARE_R2_BUCKET_NAME || "e-vedhika-files").trim();
 
       if (key.startsWith("local/")) {
-        const localFileName = key.replace("local/", "");
+        const localFileName = path.basename(key.replace("local/", ""));
         const filePath = path.join(uploadsDir, localFileName);
-        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        if (filePath.startsWith(path.resolve(uploadsDir)) && fs.existsSync(filePath)) fs.unlinkSync(filePath);
         return res.json({ success: true });
       }
 
@@ -6504,11 +7150,11 @@ app.get('/api/remote-commands', (req, res) => {
         return res.status(400).send("No URL provided");
       }
 
-      // Check if this is a local /uploads/ file
+      // Check if this is a local /uploads/ file (path traversal safe)
       if (url.startsWith('/uploads/')) {
-        const localRel = url.substring('/uploads/'.length);
-        const localPath = path.join('/tmp', 'uploads', localRel);
-        if (fs.existsSync(localPath)) {
+        const safeRel = path.basename(url.substring('/uploads/'.length));
+        const localPath = path.join('/tmp', 'uploads', safeRel);
+        if (localPath.startsWith(path.resolve('/tmp', 'uploads')) && fs.existsSync(localPath)) {
           let downloadName = filename as string;
           const extMatch = localPath.match(/\.[a-zA-Z0-9]+$/);
           if (extMatch && !downloadName.includes('.')) {
@@ -6516,11 +7162,11 @@ app.get('/api/remote-commands', (req, res) => {
           }
           return res.download(localPath, downloadName);
         }
-        
+
         // Also check if stripped file exists in /tmp/uploads
-        const strippedLocalRel = localRel.replace(/^\d{5,15}-/, '').replace(/^\d{5,15}-/, '');
+        const strippedLocalRel = path.basename(safeRel.replace(/^\d{5,15}-/, '').replace(/^\d{5,15}-/, ''));
         const strippedLocalPath = path.join('/tmp', 'uploads', strippedLocalRel);
-        if (fs.existsSync(strippedLocalPath)) {
+        if (strippedLocalPath.startsWith(path.resolve('/tmp', 'uploads')) && fs.existsSync(strippedLocalPath)) {
           let downloadName = filename as string;
           const extMatch = strippedLocalPath.match(/\.[a-zA-Z0-9]+$/);
           if (extMatch && !downloadName.includes('.')) {
@@ -6557,8 +7203,14 @@ app.get('/api/remote-commands', (req, res) => {
       };
 
       let fetchUrl = resolveRemoteUrl(url);
+      try {
+        assertSafeAllowlistedUrl(fetchUrl, "download");
+      } catch (ssrfErr: any) {
+        return res.status(403).send(ssrfErr?.message || "Blocked unsafe download target");
+      }
 
       const doFetch = async (target: string) => {
+        assertSafeAllowlistedUrl(target, "download");
         return await fetch(target, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -6649,7 +7301,7 @@ app.get('/api/remote-commands', (req, res) => {
         } catch (e) {}
       }
 
-      let safeFilename = (extractedFilename || "download").replace(/["\\/]/g, "");
+      let safeFilename = (extractedFilename || "download").replace(/[\r\n\x00-\x1f\x7f"\\/;]/g, "_").slice(0, 180);
       
       // Strip multiple layers of timestamp prefixes (matches 10-15 digits followed by a dash)
       while (safeFilename.match(/^\d{10,15}-/)) {
@@ -6707,6 +7359,31 @@ app.get('/api/remote-commands', (req, res) => {
   });
 
   app.use('/uploads', express.static(uploadsDir));
+
+  // Fallback for missing /uploads/* files: check Cloudflare R2 public bucket before 404 (path-traversal safe)
+  app.get('/uploads/*', async (req, res, next) => {
+    try {
+      const rawRel = req.path.replace(/^\/uploads\//, '');
+      const rel = path.posix.normalize(rawRel).replace(/^\/+/, '');
+      if (!rel || rel === '.' || rel.includes('..') || rel.includes('\\') || /[\r\n]/.test(rel)) {
+        return next();
+      }
+      const base = getCleanR2PublicUrl();
+      const candidates = [
+        `${base}/uploads/${rel}`,
+        `${base}/uploads/${rel.replace(/^\d{5,15}-/, '').replace(/^\d{5,15}-/, '')}`,
+      ];
+      for (const candidate of candidates) {
+        const headResp = await fetch(candidate, { method: 'HEAD' }).catch(() => null);
+        if (headResp && headResp.ok) {
+          return res.redirect(302, candidate);
+        }
+      }
+    } catch {
+      // fall through cleanly
+    }
+    return next();
+  });
   
   // --- Farmer Registry Live Verification Private Setup & Background Worker ---
   const farmerPrivateDir = path.join('/tmp', 'farmer-registry-private');
@@ -6714,8 +7391,8 @@ app.get('/api/remote-commands', (req, res) => {
     fs.mkdirSync(farmerPrivateDir, { recursive: true });
   }
 
-  // --- Serve Farmer Registry Reports ---
-  app.get("/api/reports/:filename", (req, res) => {
+  // --- Serve Farmer Registry Reports (Admin Only; citizens use authenticated /api/farmer-registry/download/:id) ---
+  app.get("/api/reports/:filename", verifyAdmin, (req, res) => {
     try {
       const filename = req.params.filename;
       const safeFilename = path.basename(filename);
@@ -6743,7 +7420,14 @@ app.get('/api/remote-commands', (req, res) => {
 
   const farmerUpload = multer({ 
     storage: farmerStorage,
-    limits: { fileSize: 100 * 1024 * 1024 } // 150MB limit for worksheets
+    limits: { fileSize: 100 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || "").toLowerCase();
+      if (![".xlsx", ".xls", ".csv"].includes(ext)) {
+        return cb(new Error("Only .xlsx, .xls, and .csv files are allowed"));
+      }
+      cb(null, true);
+    }
   });
 
   interface FarmerJob {
@@ -6821,8 +7505,8 @@ app.get('/api/remote-commands', (req, res) => {
     saveFarmerJobs();
   }, 60 * 1000); // Check every minute
 
-  // Sitemap & SEO Management APIs
-  app.get("/api/admin/sitemap-urls", verifyToken, (req, res) => {
+  // Sitemap & SEO Management APIs (Admin Only)
+  app.get("/api/admin/sitemap-urls", verifyAdmin, (req, res) => {
     try {
       let sitemapContent = "";
       const distSitemapPath = path.join(process.cwd(), 'dist', 'sitemap.xml');
@@ -6866,7 +7550,7 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  app.post("/api/admin/regenerate-sitemap", verifyToken, async (req, res) => {
+  app.post("/api/admin/regenerate-sitemap", verifyAdmin, async (req, res) => {
     try {
       const { exec } = await import("child_process");
       exec("node scripts/generate-static-routes.js", (error, stdout, stderr) => {
@@ -6882,7 +7566,7 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  app.post("/api/admin/save-robots", verifyToken, express.json(), (req, res) => {
+  app.post("/api/admin/save-robots", verifyAdmin, express.json(), (req, res) => {
     try {
       const { robotsContent } = req.body;
       if (typeof robotsContent !== "string") {
@@ -6909,7 +7593,7 @@ app.get('/api/remote-commands', (req, res) => {
   });
 
   // Admin APIs for Farmer Registry
-  app.get("/api/admin/farmer-jobs", verifyToken, (req, res) => {
+  app.get("/api/admin/farmer-jobs", verifyAdmin, (req, res) => {
     const { uid } = req.query;
     const userRole = (req as any).user?.email === "rakeshkumardhawan123@gmail.com" || (req as any).user?.email === "Rakeshkumardhawan123@gmail.com" ? "admin" : "user";
     // NOTE: In a real app we would check Firestore 'admins' collection, but here we fall back to super-admin email check
@@ -6935,7 +7619,7 @@ app.get('/api/remote-commands', (req, res) => {
     res.json({ jobs: farmerJobs });
   });
 
-  app.delete("/api/admin/farmer-jobs/:id", verifyToken, (req, res) => {
+  app.delete("/api/admin/farmer-jobs/:id", verifyAdmin, (req, res) => {
     const { id } = req.params;
     const job = farmerJobs[id];
     if (job) {
@@ -7688,8 +8372,8 @@ app.get('/api/remote-commands', (req, res) => {
     }
   }
 
-  // File upload REST endpoint - accepting two files (FILE 1 & FILE 2)
-  app.post("/api/farmer-registry/upload", farmerUpload.fields([
+  // File upload REST endpoint - accepting two files (FILE 1 & FILE 2) - Authenticated
+  app.post("/api/farmer-registry/upload", verifyToken, farmerUpload.fields([
     { name: "file1", maxCount: 1 },
     { name: "file2", maxCount: 1 }
   ]) as any, async (req, res) => {
@@ -7724,7 +8408,7 @@ app.get('/api/remote-commands', (req, res) => {
 
       const verificationMode = req.body.verificationMode === "real_live" ? "real_live" : "lightweight";
       const rateLimitMs = parseInt(req.body.rateLimitMs) || 150;
-      const uid = req.body.uid || "";
+      const uid = (req as any).user?.uid || req.body.uid || "";
 
       farmerJobs[jobId] = {
         id: jobId,
@@ -7906,7 +8590,7 @@ app.get('/api/remote-commands', (req, res) => {
     res.json({ success: true, message: "Captcha submitted" });
   });
 
-  app.post('/api/ubd/data', verifyToken, express.json({limit: '150mb'}), async (req, res) => {
+  app.post('/api/ubd/data', verifyAdmin, express.json({limit: '150mb'}), async (req, res) => {
     const userRole = (req as any).user?.email === "rakeshkumardhawan123@gmail.com" || (req as any).user?.email === "Rakeshkumardhawan123@gmail.com" ? "admin" : "user";
     if (userRole !== "admin") return res.status(403).json({error: "Admin only"});
     
@@ -7954,18 +8638,18 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  app.post('/api/ubd/event', async (req, res) => {
+  app.post('/api/ubd/event', publicFormLimiter, async (req, res) => {
     try {
       const { action, officeCode, gpName, mandal, district, registerType, userName } = req.body || {};
       const regName = registerType === 'BIR' ? 'Birth Registration' : registerType === 'DEA' ? 'Death Registration' : 'General Activity';
       const loc = [gpName, mandal, district].filter(Boolean).join(', ') || 'N/A';
-      
+
       const msg = `🏛️ <b>[E-VEDHIKA] UBD టూల్ యాక్టివిటీ (UBD Tool Activity)</b>\n\n` +
-        `📌 <b>యాక్షన్:</b> ${action || 'ఆఫీస్ కోడ్ శోధన'}\n` +
-        (officeCode ? `🏢 <b>Office ID / కోడ్:</b> <code>${officeCode}</code>\n` : '') +
-        `📍 <b>గ్రామ పంచాయతీ:</b> <b>${loc}</b>\n` +
-        `📋 <b>రిజిస్టర్ రకం:</b> ${regName}\n` +
-        (userName ? `👤 <b>ఆపరేటర్/యూజర్:</b> ${userName}\n` : '') +
+        `📌 <b>యాక్షన్:</b> ${escapeTelegramHtml(action || 'ఆఫీస్ కోడ్ శోధన')}\n` +
+        (officeCode ? `🏢 <b>Office ID / కోడ్:</b> <code>${escapeTelegramHtml(officeCode)}</code>\n` : '') +
+        `📍 <b>గ్రామ పంచాయతీ:</b> <b>${escapeTelegramHtml(loc)}</b>\n` +
+        `📋 <b>రిజిస్టర్ రకం:</b> ${escapeTelegramHtml(regName)}\n` +
+        (userName ? `👤 <b>ఆపరేటర్/యూజర్:</b> ${escapeTelegramHtml(userName)}\n` : '') +
         `🕒 <b>సమయం:</b> ${new Date().toLocaleDateString('te-IN')} ${new Date().toLocaleTimeString()}\n\n` +
         `🔗 <a href="https://www.e-vedhika.in/?tab=ubd_tracker">UBD Tool లైవ్ ట్రాకర్‌లో చూడండి</a>`;
       
@@ -8015,21 +8699,22 @@ app.get('/api/remote-commands', (req, res) => {
     }
   });
 
-  app.get('/api/proxy/ubd', async (req, res) => {
+  app.get('/api/proxy/ubd', verifyAdmin, async (req, res) => {
     const { url } = req.query;
     if (!url || typeof url !== 'string') return res.status(400).json({ error: "URL is required" });
     try {
+      const safeTarget = assertSafeAllowlistedUrl(url, "gov");
       const fetchObj = typeof fetch !== 'undefined' ? fetch : (await import('node-fetch')).default as any;
-      const response = await fetchObj(url);
+      const response = await fetchObj(safeTarget.toString());
       const html = await response.text();
       res.send(html);
-    } catch (err) {
-      res.status(500).json({ error: "Failed to fetch" });
+    } catch (err: any) {
+      res.status(403).json({ error: err?.message || "Failed to fetch or blocked target" });
     }
   });
 
   // Official Telangana UBD Tracking API Search Proxy (Shared NIC Live Parser + Optional India Relay)
-  app.post('/api/ubd/search', express.json(), async (req, res) => {
+  app.post('/api/ubd/search', publicFormLimiter, express.json(), async (req, res) => {
     try {
       const { section, unitId, state } = req.body || {};
       const id = String(unitId || '').trim();
@@ -8169,7 +8854,8 @@ app.get('/api/remote-commands', (req, res) => {
       return res.status(401).send("Unauthorized: no token");
     }
     try {
-      const decodedToken = await admin.auth().verifyIdToken(token).catch(e => { if(process.env.NODE_ENV !== "production") return {uid: "dev", email: "Rakeshkumardhawan123@gmail.com"}; throw e;});
+      initFirebaseAdmin();
+      const decodedToken = await admin.auth().verifyIdToken(token, false);
       (req as any).user = decodedToken;
     } catch(err) {
       return res.status(401).send("Unauthorized: invalid token");
@@ -8180,8 +8866,8 @@ app.get('/api/remote-commands', (req, res) => {
       return res.status(404).send("File not found or processing has not completed yet.");
     }
     
-    const userRole = (req as any).user?.email === "rakeshkumardhawan123@gmail.com" || (req as any).user?.email === "Rakeshkumardhawan123@gmail.com" ? "admin" : "user";
-    if (userRole !== "admin" && job.uid !== (req as any).user?.uid) {
+    const isAdminUser = await isAdminDecodedUser((req as any).user);
+    if (!isAdminUser && job.uid !== (req as any).user?.uid) {
         return res.status(403).send("Forbidden: You can only download your own files");
     }
 
@@ -8199,6 +8885,26 @@ app.get('/api/remote-commands', (req, res) => {
       }
     });
   });
+
+  let cachedFirebaseWebApiKey: string | null = null;
+  function getFirebaseWebApiKey(): string {
+    if (cachedFirebaseWebApiKey !== null) return cachedFirebaseWebApiKey;
+    const fromEnv = (process.env.FIREBASE_WEB_API_KEY || process.env.VITE_FIREBASE_API_KEY || "").trim();
+    if (fromEnv) {
+      cachedFirebaseWebApiKey = fromEnv;
+      return fromEnv;
+    }
+    try {
+      const cfgPath = path.join(process.cwd(), "firebase-applet-config.json");
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, "utf-8"));
+        cachedFirebaseWebApiKey = String(parsed?.apiKey || "").trim();
+        return cachedFirebaseWebApiKey;
+      }
+    } catch {}
+    cachedFirebaseWebApiKey = "";
+    return "";
+  }
 
   // Global Helper: Resolves post details via Memory Cache -> Disk Cache -> Firebase Admin SDK -> REST API
   async function resolvePostByIdOrSlug(postId: string): Promise<any | null> {
@@ -8294,8 +9000,9 @@ app.get('/api/remote-commands', (req, res) => {
 
     // 4. Fallback REST API
     try {
-      const apiKey = "AIzaSyC_oLAFLdpErutmSmR9bQnm0ETq5hd9qnU";
-      const firestoreUrl = `https://firestore.googleapis.com/v1/projects/e-vedhika-258f2/databases/(default)/documents/posts/${postId}?key=${apiKey}`;
+      const apiKey = getFirebaseWebApiKey();
+      if (!apiKey) return null;
+      const firestoreUrl = `https://firestore.googleapis.com/v1/projects/e-vedhika-258f2/databases/(default)/documents/posts/${encodeURIComponent(postId)}?key=${apiKey}`;
       const resp = await fetch(firestoreUrl);
       if (resp.ok) {
         const data = await resp.json();
@@ -8343,6 +9050,7 @@ app.get('/api/remote-commands', (req, res) => {
           }
         } else if (mediaUrl.startsWith("http")) {
           try {
+            assertSafeAllowlistedUrl(mediaUrl, "download");
             const imgResp = await fetch(mediaUrl, {
               headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" }
             });
@@ -8354,10 +9062,10 @@ app.get('/api/remote-commands', (req, res) => {
               res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
               return res.end(buffer);
             }
+            return res.redirect(mediaUrl);
           } catch (imgErr) {
-            console.warn("[OG Proxy Error]:", imgErr);
+            console.warn("[OG Proxy Error / Blocked]:", imgErr);
           }
-          return res.redirect(mediaUrl);
         }
       }
     } catch (e) {
@@ -8376,7 +9084,8 @@ app.get('/api/remote-commands', (req, res) => {
       return cachedPageDescriptions;
     }
     try {
-      const apiKey = "AIzaSyC_oLAFLdpErutmSmR9bQnm0ETq5hd9qnU";
+      const apiKey = getFirebaseWebApiKey();
+      if (!apiKey) return cachedPageDescriptions || {};
       const firestoreUrl = `https://firestore.googleapis.com/v1/projects/e-vedhika-258f2/databases/(default)/documents/settings/page_descriptions?key=${apiKey}`;
       const resp = await fetch(firestoreUrl);
       if (resp.ok) {
@@ -8409,7 +9118,7 @@ app.get('/api/remote-commands', (req, res) => {
     if (cachedHomeMeta && now - lastHomeMetaFetch < 3 * 60 * 1000) {
       return cachedHomeMeta;
     }
-    const apiKey = "AIzaSyC_oLAFLdpErutmSmR9bQnm0ETq5hd9qnU";
+    const apiKey = getFirebaseWebApiKey();
     let customTitle = "";
     let customDesc = "";
     let customImage = "";
@@ -8719,7 +9428,8 @@ app.get('/api/remote-commands', (req, res) => {
 
     // Dynamic SEO Content Injection for Bots (Low Value Content Fix)
     try {
-      const apiKey = "AIzaSyC_oLAFLdpErutmSmR9bQnm0ETq5hd9qnU";
+      const apiKey = getFirebaseWebApiKey();
+      if (!apiKey) throw new Error("No web API key");
       const recentPostsUrl = `https://firestore.googleapis.com/v1/projects/e-vedhika-258f2/databases/(default)/documents/posts?pageSize=12&orderBy=createdAt%20desc&key=${apiKey}`;
       const postsResp = await fetch(recentPostsUrl);
       
@@ -8736,8 +9446,8 @@ app.get('/api/remote-commands', (req, res) => {
           if (!["published", "approved", "active"].includes(pStatus) || pBody.length < 600) {
             return;
           }
-          const pTitle = f.title?.stringValue || "E-Vedhika Post";
-          const pSlug = f.slug?.stringValue || p.name.split("/").pop();
+          const pTitle = escapeTelegramHtml(f.title?.stringValue || "E-Vedhika Post");
+          const pSlug = encodeURIComponent(String(f.slug?.stringValue || p.name.split("/").pop() || ""));
           extraHtml += `<li><a href="/home/post/${pSlug}">${pTitle}</a></li>`;
         });
         extraHtml += '</ul></div>';
@@ -8904,9 +9614,10 @@ app.get('/api/remote-commands', (req, res) => {
     console.log(`  ➜  Local:   http://localhost:${PORT}/`);
     console.log(`  ➜  Network: http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}/`);
     console.log(`Server running on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
-    // Start background Telegram support bot polling for real-time two-way replies with a delay
-    setTimeout(() => {
+    // Hydrate saved Telegram settings from Firestore (if available) then start polling loop
+    setTimeout(async () => {
       try {
+        await hydrateTelegramConfigFromFirestore();
         startTelegramPollingLoop();
       } catch (err) {
         console.error("[TELEGRAM START ERROR]", err);

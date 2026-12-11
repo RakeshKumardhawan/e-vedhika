@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useToast } from './Toast';
 import { getDeviceHardwareIdentity } from '../utils/hardwareIdentity';
+import { authFetch } from '../utils/authFetch';
 
 interface MachineRecord {
   pcId: string;
@@ -49,7 +50,7 @@ export const UbdSettingManagerView: React.FC = () => {
     setRefreshing(true);
     try {
       let json: any = null;
-      const res = await fetch('/api/consolidated-health', { headers: { Accept: 'application/json' } });
+      const res = await authFetch('/api/consolidated-health', { headers: { Accept: 'application/json' } });
       if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
         json = await res.json();
       } else {

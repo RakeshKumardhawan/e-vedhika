@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { db } from '../../firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
+import { sanitizeRichHtml } from '../utils/sanitizeHtml';
 
 interface DynamicSectionProps {
   id: string;
@@ -29,9 +30,9 @@ export function DynamicSection({ id }: DynamicSectionProps) {
   if (!htmlContent) return null;
 
   return (
-    <div 
-      className="e-vedhika-dynamic-section" 
-      dangerouslySetInnerHTML={{ __html: htmlContent }} 
+    <div
+      className="e-vedhika-dynamic-section"
+      dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(htmlContent) }}
     />
   );
 }

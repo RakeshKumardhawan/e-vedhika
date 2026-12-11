@@ -584,6 +584,9 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
       url.endsWith(".rar") ||
       url.endsWith(".pdf") ||
       url.endsWith(".dll") ||
+      url.endsWith(".iso") ||
+      url.endsWith(".crt") ||
+      url.startsWith("/uploads/") ||
       url.includes("firebasestorage") ||
       url.includes("r2.cloudflarestorage") ||
       url.includes("r2.dev")
@@ -591,6 +594,33 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
       return "file";
     }
     return "link";
+  };
+
+  // Preserve file extension cleanly for download attribute and /api/download
+  const resolveDownloadFilename = (item: SoftwareItem): string => {
+    const cleanBase = (item.name || "software").replace(/[\\/:*?"<>|]/g, "_").trim();
+    const rawUrl = (item.downloadUrl || "").split("?")[0];
+    const urlExtMatch = rawUrl.match(/\.(exe|msi|zip|rar|7z|iso|crt|pdf|dll|bat|ps1)$/i);
+    if (urlExtMatch) {
+      return cleanBase.toLowerCase().endsWith(urlExtMatch[0].toLowerCase())
+        ? cleanBase
+        : `${cleanBase}${urlExtMatch[0].toLowerCase()}`;
+    }
+    if (item.fileFormat && /^[a-z0-9]{2,5}$/i.test(item.fileFormat)) {
+      const ext = `.${item.fileFormat.toLowerCase()}`;
+      return cleanBase.toLowerCase().endsWith(ext) ? cleanBase : `${cleanBase}${ext}`;
+    }
+    return cleanBase;
+  };
+
+  // Route relative /uploads/... files through /api/download (checks local disk + Cloudflare R2 fallback)
+  const resolveDownloadHref = (item: SoftwareItem): string => {
+    const raw = (item.downloadUrl || "").trim();
+    if (raw.startsWith("/uploads/")) {
+      const targetName = resolveDownloadFilename(item);
+      return `/api/download?url=${encodeURIComponent(raw)}&name=${encodeURIComponent(targetName)}`;
+    }
+    return raw;
   };
 
   const getDomainFromUrl = (url: string) => {
@@ -1223,12 +1253,12 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
 
                       {isFile ? (
                         <a
-                          href={item.downloadUrl}
-                          download={item.name}
-                          target={item.downloadUrl.startsWith("/") ? undefined : "_blank"}
-                          rel={item.downloadUrl.startsWith("/") ? undefined : "noopener noreferrer"}
+                          href={resolveDownloadHref(item)}
+                          download={resolveDownloadFilename(item)}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-xs hover:shadow transition-all active:scale-95"
-                          title="Direct File Download"
+                          title={item.downloadUrl.startsWith("/uploads/") ? "Server / R2 File Download" : "Direct File Download"}
                         >
                           <Download size={14} />
                           <span>Download File ({item.fileSize})</span>

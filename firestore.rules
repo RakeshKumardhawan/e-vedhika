@@ -1,248 +1,1293 @@
 rules_version = '2';
 
+// =============================================================================
+// E-Vedhika Cloud Firestore Security Rules (Hardened Production Prototype)
+// =============================================================================
+//
+// Assumed Data Models & Access Architecture:
+//
+// 1. admins/{userId}
+//    - Fields: role (string, optional), email (string, optional), name (string, optional),
+//              addedAt (number/timestamp, optional), addedBy (string, optional)
+//    - Access: Owner get, SuperAdmin read/write.
+//
+// 2. users/{userId}
+//    - Fields: uid, id, name, surname, fullName, displayName, username, email,
+//              mobile, phone, gender, designation, state, district, mandal, village,
+//              office, bio, photoURL, coverPhotoURL, theme, notifications,
+//              profileCompleted, profileCompletedAt, profileSkipped,
+//              welcomeNotificationSent, welcomeMessageSent, status, role,
+//              isAdmin, isSuperAdmin, verified, isApproved, banned, isDeleted,
+//              roleUpdatedBy, bannedBy, isOnline, lastActive, timeSpentMinutes,
+//              time, loginCount, lastLoginTime, notifClearedBefore,
+//              dismissedNotifIds, updatedAt
+//    - Access: Authenticated read (for directory/DMs/@mentions), Owner create/update
+//              with strict privilege-escalation & immutable role protection, Admin full.
+//
+// 3. usernames/{username}
+//    - Fields: uid (string, required)
+//    - Access: Authenticated read, owner/admin create/update/delete.
+//
+// 4. user_pins/{userId}
+//    - Fields: pin (string, 4-12 chars), role (string, optional),
+//              updatedAt (number/timestamp, optional), updatedBy (string, optional)
+//    - Access: Owner or Admin read/write ONLY. Never exposed to other users.
+//
+// 5. typing_status/{pairId} (format: "{senderUid}_{receiverUid}")
+//    - Fields: isTyping (bool, required), updatedAt (number/timestamp, required)
+//    - Access: Sender/Receiver participants or Admin read; Sender create/update.
+//
+// 6. settings/{settingId}
+//    - Sensitive docs ('telegram_config', 'telegram_pc_filters', 'admin_config', 'online_portal_secret'):
+//      Admin read/write ONLY (never leaked to public or regular users).
+//    - 'site_stats': Public read, atomic +1 visitCount update, Admin write.
+//    - Public config docs ('page_descriptions', 'landing_page', 'static_pages',
+//      'rbac_permissions', 'locations', 'notification_sounds',
+//      'suggestion_categories', 'site_config', 'seo_meta', etc.):
+//      Public read, Admin write.
+//
+// 7. site_config/{id}, site_settings/{id}, system_config/{id}
+//    - Public read for portal configuration & emergency banner, Admin write.
+//
+// 8. Public CMS & Portal Content Collections:
+//    - epanchayat_portal_links, customMenus, customMenuCards, home_sections,
+//      updates, gos_formats, tool_tutorials, software_repository,
+//      software_folders, gallery_media, exe_releases, gpdp_plans
+//    - Access: Public read, Admin/Staff write with schema & size validation.
+//
+// 9. custom_code/{fileId} (+ history/{historyId})
+//    - Access: Public read for active custom CSS/widgets, Admin-only write
+//      (prevents stored XSS by non-admins). History readable/creatable by Admin.
+//
+// 10. forms/{formId}
+//    - Access: Public read, Authenticated create (uid == auth.uid), Owner/Admin update/delete.
+//
+// 11. posts/{postId} (+ comments/{commentId})
+//    - Access: Public read, Authenticated create (non-staff forced to 'pending'),
+//      Staff/Owner edit, isolated public/auth updates for views, shares, reactions,
+//      and commentCount/comments. Comments: Public read, Authenticated create,
+//      Owner/Staff edit/delete, Authenticated reply/reaction updates.
+//
+// 12. polls/{pollId}
+//    - Access: Public read, Authenticated create, single-vote-per-user update on
+//      ['options', 'votedBy'], Admin delete.
+//
+// 13. problems/{id}, requests/{id}
+//    - Access: Owner or Staff read; Authenticated create (uid == auth.uid);
+//      Staff/Owner update; Admin delete.
+//
+// 14. suggestions/{id}, feedback/{id}
+//    - Access: Suggestions public read/create (strictly bounded, status == 'pending',
+//      no adminReply on create), Admin update/delete. Feedback Admin read/write +
+//      validated create.
+//
+// 15. support_tickets/{ticketId} (+ messages/{messageId})
+//    - Access: Ticket get by Admin/Owner/guest-ticket; list by Admin or scoped Owner;
+//      validated create; Admin/Owner/guest follow-up update; Admin delete.
+//
+// 16. chat/{messageId}, support_direct_chats/{messageId}
+//    - Access: Non-anonymous authenticated read (required for live collection listeners),
+//      strictly validated sender-scoped create, receiver-only read-receipt update,
+//      Owner/Admin delete.
+//
+// 17. notifications/{notifId}
+//    - Access: Admin read all, or target uid == auth.uid, or broadcast uid == 'all'.
+//      Non-anonymous create with strict size limits; Admin/Owner/readBy/dismissedBy
+//      updates; Admin/Owner delete.
+//
+// 18. Security, Audit, Telemetry, Errors, Backups & Admin Inbox:
+//    - security_logs, system_errors: Admin read/update/delete; bounded client create.
+//    - admin_inbox, admin_notifications, audit_logs, app_errors, systemAlerts,
+//      system_alerts, system_issues, telemetryLogs, deploymentLogs, remoteQueue,
+//      ubdDataChunks, visitor_logs, daily_traffic, user_tracking, system_backups:
+//      Admin read/write ONLY.
+// =============================================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // -------------------------------------------------------------------------
-    // GLOBAL DEFAULT DENY CATCH-ALL (First rule as per Fortress pattern)
-    // -------------------------------------------------------------------------
-    match /{document=**} {
-      allow read, write: if true;
-    }
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
 
-    // -------------------------------------------------------------------------
-    // AUTH & ROLE HELPERS
-    // -------------------------------------------------------------------------
-    function isSignedIn() {
+    function isAuthenticated() {
       return request.auth != null;
     }
 
+    function isNonAnonymous() {
+      return isAuthenticated() &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isVerifiedEmail() {
+      return isNonAnonymous() &&
+        request.auth.token.email != null &&
+        request.auth.token.email_verified == true;
+    }
+
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isNonAnonymous() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isNonAnonymous() &&
+        (('uid' in resource.data && resource.data.uid == request.auth.uid) ||
+         ('userId' in resource.data && resource.data.userId == request.auth.uid));
+    }
+
+    function uidNotModified() {
+      return (!('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid) &&
+             (!('userId' in request.resource.data) || request.resource.data.userId == resource.data.userId);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isOptionalNumber(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number;
+    }
+
+    function isOptionalTime(data, field) {
+      return !(field in data) || data[field] == null || data[field] is number || data[field] is timestamp;
+    }
+
+    function isValidList(val, maxSize) {
+      return val is list && val.size() <= maxSize;
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) || data[field] == null || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptionalMap(data, field, maxSize) {
+      return !(field in data) || data[field] == null || (data[field] is map && data[field].size() <= maxSize);
+    }
+
+    // -------------------------------------------------------------------------
+    // TRUSTED AUTHORITY / RBAC HELPERS
+    // -------------------------------------------------------------------------
+    function isSuperAdminEmail() {
+      return isVerifiedEmail() &&
+        request.auth.token.email.lower() in [
+          'rakeshkumardhawan123@gmail.com',
+          'rakeshkumardhawan@gmail.com',
+          'admin@e-vedhika.in'
+        ];
+    }
+
+    function hasAdminDoc() {
+      return isNonAnonymous() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function getAdminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return isNonAnonymous() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
     function isSuperAdmin() {
-      return true;
+      return isSuperAdminEmail() ||
+        (isNonAnonymous() && request.auth.token.superadmin == true) ||
+        (hasAdminDoc() && ('role' in getAdminDoc()) && getAdminDoc().role in ['super_admin', 'superadmin', 'Super Admin']) ||
+        (hasUserDoc() && ('role' in getUserDoc()) && getUserDoc().role in ['super_admin', 'superadmin', 'Super Admin']);
     }
 
     function isAdmin() {
-      return true;
+      return isSuperAdmin() ||
+        (isNonAnonymous() && request.auth.token.admin == true) ||
+        (hasAdminDoc() && (
+          !('role' in getAdminDoc()) ||
+          getAdminDoc().role in ['admin', 'super_admin', 'superadmin', 'administrator', 'system admin', 'Admin', 'Super Admin']
+        )) ||
+        (hasUserDoc() && ('role' in getUserDoc()) &&
+          getUserDoc().role in ['admin', 'super_admin', 'superadmin', 'administrator', 'system admin', 'Admin', 'Super Admin']);
     }
 
-    // -------------------------------------------------------------------------
-    // 1. USERS COLLECTION (Directory & Profiles)
-    // -------------------------------------------------------------------------
-    match /users/{userId} {
-      allow read, write: if true;
+    function isStaff() {
+      return isAdmin() ||
+        (hasAdminDoc() && ('role' in getAdminDoc()) && getAdminDoc().role in ['editor', 'moderator', 'Editor', 'Moderator']) ||
+        (hasUserDoc() && ('role' in getUserDoc()) && getUserDoc().role in ['editor', 'moderator', 'Editor', 'Moderator']);
     }
+
+    // =========================================================================
+    // DOMAIN VALIDATORS
+    // =========================================================================
+
+    function isValidAdminDoc(data) {
+      return hasOnlyAllowedFields(['role', 'email', 'name', 'uid', 'addedAt', 'updatedAt', 'addedBy']) &&
+        isOptionalString(data, 'role', 1, 50) &&
+        isOptionalString(data, 'email', 0, 200) &&
+        isOptionalString(data, 'name', 0, 150) &&
+        isOptionalString(data, 'uid', 1, 128) &&
+        isOptionalString(data, 'addedBy', 0, 200) &&
+        isOptionalTime(data, 'addedAt') &&
+        isOptionalTime(data, 'updatedAt');
+    }
+
+    function isUnprivilegedUserCreate(data) {
+      return (!('role' in data) || data.role in ['user', 'User', '']) &&
+        (!('isAdmin' in data) || data.isAdmin == false) &&
+        (!('isSuperAdmin' in data) || data.isSuperAdmin == false) &&
+        (!('verified' in data) || data.verified == false) &&
+        (!('isApproved' in data) || data.isApproved == false) &&
+        (!('banned' in data) || data.banned == false) &&
+        (!('isDeleted' in data) || data.isDeleted == false);
+    }
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'id', 'name', 'surname', 'fullName', 'displayName', 'username',
+          'email', 'mobile', 'phone', 'gender', 'designation', 'state', 'district',
+          'mandal', 'village', 'office', 'bio', 'photoURL', 'coverPhotoURL', 'theme',
+          'notifications', 'profileCompleted', 'profileCompletedAt', 'profileSkipped',
+          'welcomeNotificationSent', 'welcomeMessageSent', 'status', 'role',
+          'isAdmin', 'isSuperAdmin', 'verified', 'isApproved', 'banned', 'isDeleted',
+          'roleUpdatedBy', 'bannedBy', 'isOnline', 'lastActive', 'timeSpentMinutes',
+          'time', 'loginCount', 'lastLoginTime', 'notifClearedBefore',
+          'dismissedNotifIds', 'updatedAt', 'createdAt'
+        ]) &&
+        isOptionalString(data, 'uid', 1, 128) &&
+        isOptionalString(data, 'id', 1, 128) &&
+        isOptionalString(data, 'name', 0, 150) &&
+        isOptionalString(data, 'surname', 0, 150) &&
+        isOptionalString(data, 'fullName', 0, 200) &&
+        isOptionalString(data, 'displayName', 0, 200) &&
+        isOptionalString(data, 'username', 0, 100) &&
+        isOptionalString(data, 'email', 0, 200) &&
+        isOptionalString(data, 'mobile', 0, 30) &&
+        isOptionalString(data, 'phone', 0, 30) &&
+        isOptionalString(data, 'gender', 0, 30) &&
+        isOptionalString(data, 'designation', 0, 150) &&
+        isOptionalString(data, 'state', 0, 100) &&
+        isOptionalString(data, 'district', 0, 100) &&
+        isOptionalString(data, 'mandal', 0, 100) &&
+        isOptionalString(data, 'village', 0, 150) &&
+        isOptionalString(data, 'office', 0, 200) &&
+        isOptionalString(data, 'bio', 0, 1000) &&
+        isOptionalString(data, 'photoURL', 0, 300000) &&
+        isOptionalString(data, 'coverPhotoURL', 0, 300000) &&
+        isOptionalString(data, 'theme', 0, 30) &&
+        isOptionalString(data, 'status', 0, 50) &&
+        isOptionalString(data, 'role', 0, 50) &&
+        isOptionalString(data, 'roleUpdatedBy', 0, 200) &&
+        isOptionalString(data, 'bannedBy', 0, 200) &&
+        isOptionalBool(data, 'notifications') &&
+        isOptionalBool(data, 'profileCompleted') &&
+        isOptionalBool(data, 'profileSkipped') &&
+        isOptionalBool(data, 'welcomeNotificationSent') &&
+        isOptionalBool(data, 'welcomeMessageSent') &&
+        isOptionalBool(data, 'isAdmin') &&
+        isOptionalBool(data, 'isSuperAdmin') &&
+        isOptionalBool(data, 'verified') &&
+        isOptionalBool(data, 'isApproved') &&
+        isOptionalBool(data, 'banned') &&
+        isOptionalBool(data, 'isDeleted') &&
+        isOptionalBool(data, 'isOnline') &&
+        isOptionalTime(data, 'profileCompletedAt') &&
+        isOptionalTime(data, 'lastActive') &&
+        isOptionalNumber(data, 'timeSpentMinutes') &&
+        isOptionalTime(data, 'time') &&
+        isOptionalNumber(data, 'loginCount') &&
+        isOptionalTime(data, 'lastLoginTime') &&
+        isOptionalNumber(data, 'notifClearedBefore') &&
+        isOptionalTime(data, 'updatedAt') &&
+        isOptionalTime(data, 'createdAt') &&
+        isOptionalList(data, 'dismissedNotifIds', 1000);
+    }
+
+    function isValidUsernameDoc(data, username) {
+      return isValidString(username, 2, 60) &&
+        hasOnlyAllowedFields(['uid', 'updatedAt']) &&
+        hasRequiredFields(['uid']) &&
+        isValidString(data.uid, 1, 128) &&
+        isOptionalTime(data, 'updatedAt');
+    }
+
+    function isValidUserPin(data) {
+      return hasOnlyAllowedFields(['pin', 'role', 'uid', 'updatedAt', 'updatedBy']) &&
+        hasRequiredFields(['pin']) &&
+        isValidString(data.pin, 4, 16) &&
+        isOptionalString(data, 'role', 0, 50) &&
+        isOptionalString(data, 'uid', 1, 128) &&
+        isOptionalString(data, 'updatedBy', 0, 200) &&
+        isOptionalTime(data, 'updatedAt');
+    }
+
+    function isValidTypingStatus(data) {
+      return hasOnlyAllowedFields(['isTyping', 'updatedAt']) &&
+        hasRequiredFields(['isTyping', 'updatedAt']) &&
+        data.isTyping is bool &&
+        (data.updatedAt is number || data.updatedAt is timestamp);
+    }
+
+    function isValidForm(data) {
+      return hasOnlyAllowedFields(['name', 'purpose', 'usage', 'uid', 'userName', 'time', 'url', 'fileUrl', 'category']) &&
+        hasRequiredFields(['name', 'purpose', 'usage', 'uid', 'time']) &&
+        isValidString(data.name, 1, 200) &&
+        isValidString(data.purpose, 1, 1000) &&
+        isValidString(data.usage, 1, 2000) &&
+        isValidString(data.uid, 1, 128) &&
+        isOptionalString(data, 'userName', 0, 150) &&
+        isOptionalString(data, 'url', 0, 2000) &&
+        isOptionalString(data, 'fileUrl', 0, 2000) &&
+        isOptionalString(data, 'category', 0, 100) &&
+        (data.time is number || data.time is timestamp);
+    }
+
+    function isValidPost(data) {
+      return isOptionalString(data, 'title', 0, 500) &&
+        isOptionalString(data, 'content', 0, 350000) &&
+        isOptionalString(data, 'description', 0, 50000) &&
+        isOptionalString(data, 'contentUrl', 0, 2000) &&
+        isOptionalString(data, 'category', 0, 200) &&
+        isOptionalString(data, 'subCategory', 0, 200) &&
+        isOptionalString(data, 'slug', 0, 300) &&
+        isOptionalString(data, 'websiteName', 0, 200) &&
+        isOptionalString(data, 'youtubeUrl', 0, 2000) &&
+        isOptionalString(data, 'embedUrl', 0, 2000) &&
+        isOptionalString(data, 'mediaUrl', 0, 500000) &&
+        isOptionalString(data, 'mediaType', 0, 100) &&
+        isOptionalString(data, 'mediaName', 0, 300) &&
+        isOptionalString(data, 'version', 0, 100) &&
+        isOptionalString(data, 'versionStatus', 0, 100) &&
+        isOptionalString(data, 'downloadStyle', 0, 100) &&
+        isOptionalString(data, 'submissionType', 0, 100) &&
+        isOptionalString(data, 'userPhone', 0, 30) &&
+        isOptionalString(data, 'uid', 0, 128) &&
+        isOptionalString(data, 'userEmail', 0, 200) &&
+        isOptionalString(data, 'userName', 0, 200) &&
+        isOptionalString(data, 'userPhoto', 0, 300000) &&
+        isOptionalString(data, 'status', 0, 60) &&
+        isOptionalString(data, 'trackingNumber', 0, 100) &&
+        isOptionalString(data, 'ticketNumber', 0, 100) &&
+        isOptionalString(data, 'pushedBy', 0, 200) &&
+        isOptionalBool(data, 'isAdminPost') &&
+        isOptionalBool(data, 'isContentExternal') &&
+        isOptionalBool(data, 'verified') &&
+        isOptionalBool(data, 'pinned') &&
+        isOptionalNumber(data, 'likes') &&
+        isOptionalNumber(data, 'views') &&
+        isOptionalNumber(data, 'shares') &&
+        isOptionalNumber(data, 'commentCount') &&
+        isOptionalNumber(data, 'postNumber') &&
+        isOptionalTime(data, 'time') &&
+        isOptionalTime(data, 'createdAt') &&
+        isOptionalTime(data, 'updatedAt') &&
+        isOptionalTime(data, 'lastEditedAt') &&
+        isOptionalTime(data, 'pushedToSupportAt') &&
+        isOptionalList(data, 'categories', 30) &&
+        isOptionalList(data, 'tags', 50) &&
+        isOptionalList(data, 'attachments', 50) &&
+        isOptionalList(data, 'likedBy', 10000) &&
+        isOptionalList(data, 'viewedBy', 10000) &&
+        isOptionalList(data, 'sharedBy', 10000) &&
+        isOptionalList(data, 'comments', 500) &&
+        isOptionalMap(data, 'reactions', 25) &&
+        data.size() <= 75;
+    }
+
+    function isValidComment(data) {
+      return hasOnlyAllowedFields([
+          'text', 'time', 'uid', 'userName', 'isAdminComment',
+          'likes', 'reactions', 'replies', 'edited', 'mediaUrl'
+        ]) &&
+        hasRequiredFields(['uid', 'time']) &&
+        isValidString(data.uid, 1, 128) &&
+        isOptionalString(data, 'text', 0, 10000) &&
+        isOptionalString(data, 'userName', 0, 150) &&
+        isOptionalString(data, 'mediaUrl', 0, 500000) &&
+        isOptionalBool(data, 'isAdminComment') &&
+        isOptionalBool(data, 'edited') &&
+        isOptionalList(data, 'likes', 5000) &&
+        isOptionalList(data, 'replies', 200) &&
+        isOptionalMap(data, 'reactions', 25) &&
+        (data.time is number || data.time is timestamp);
+    }
+
+    function isValidPoll(data) {
+      return hasOnlyAllowedFields(['question', 'options', 'votedBy', 'createdBy', 'createdAt']) &&
+        hasRequiredFields(['question', 'options', 'votedBy', 'createdBy', 'createdAt']) &&
+        isValidString(data.question, 1, 500) &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidList(data.options, 20) &&
+        data.options.size() >= 2 &&
+        data.votedBy is map &&
+        data.votedBy.size() <= 10000 &&
+        (data.createdAt is number || data.createdAt is timestamp);
+    }
+
+    function isValidPollVoteUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let oldVotedBy = resource.data.get('votedBy', {});
+      let newVotedBy = request.resource.data.votedBy;
+      return changed.hasOnly(['options', 'votedBy']) &&
+        !(request.auth.uid in oldVotedBy) &&
+        request.auth.uid in newVotedBy &&
+        newVotedBy.diff(oldVotedBy).affectedKeys().hasOnly([request.auth.uid]) &&
+        newVotedBy[request.auth.uid] is int &&
+        newVotedBy[request.auth.uid] >= 0 &&
+        newVotedBy[request.auth.uid] < resource.data.options.size() &&
+        request.resource.data.options is list &&
+        request.resource.data.options.size() == resource.data.options.size();
+    }
+
+    function isValidProblemOrRequest(data) {
+      return isOptionalString(data, 'uid', 1, 128) &&
+        isOptionalString(data, 'userId', 1, 128) &&
+        isOptionalString(data, 'title', 0, 300) &&
+        isOptionalString(data, 'msg', 0, 5000) &&
+        isOptionalString(data, 'description', 0, 5000) &&
+        isOptionalString(data, 'status', 0, 60) &&
+        isOptionalString(data, 'category', 0, 120) &&
+        isOptionalString(data, 'trackingNumber', 0, 100) &&
+        isOptionalString(data, 'ticketNumber', 0, 100) &&
+        isOptionalString(data, 'pushedBy', 0, 200) &&
+        isOptionalBool(data, 'verified') &&
+        isOptionalTime(data, 'time') &&
+        isOptionalTime(data, 'createdAt') &&
+        isOptionalTime(data, 'resolvedAt') &&
+        isOptionalTime(data, 'pushedToSupportAt') &&
+        data.size() <= 35;
+    }
+
+    function isValidSuggestion(data) {
+      return isOptionalString(data, 'name', 0, 150) &&
+        isOptionalString(data, 'authorName', 0, 150) &&
+        isOptionalString(data, 'designation', 0, 150) &&
+        isOptionalString(data, 'phone', 0, 30) &&
+        isOptionalString(data, 'mobile', 0, 30) &&
+        isOptionalString(data, 'email', 0, 200) &&
+        isOptionalString(data, 'userEmail', 0, 200) &&
+        isOptionalString(data, 'district', 0, 100) &&
+        isOptionalString(data, 'village', 0, 200) &&
+        isOptionalString(data, 'category', 0, 150) &&
+        isOptionalString(data, 'type', 0, 150) &&
+        isOptionalString(data, 'title', 0, 300) &&
+        isOptionalString(data, 'suggestion', 0, 5000) &&
+        isOptionalString(data, 'text', 0, 5000) &&
+        isOptionalString(data, 'desc', 0, 5000) &&
+        isOptionalString(data, 'msg', 0, 5000) &&
+        isOptionalString(data, 'status', 0, 50) &&
+        isOptionalString(data, 'uid', 0, 128) &&
+        isOptionalString(data, 'userId', 0, 128) &&
+        isOptionalString(data, 'source', 0, 100) &&
+        isOptionalString(data, 'adminReply', 0, 5000) &&
+        isOptionalBool(data, 'isGuestSubmission') &&
+        isOptionalTime(data, 'time') &&
+        isOptionalTime(data, 'createdAt') &&
+        isOptionalTime(data, 'adminReplyTime') &&
+        data.size() <= 35;
+    }
+
+    function isValidFeedback(data) {
+      return isOptionalString(data, 'userName', 0, 150) &&
+        isOptionalString(data, 'name', 0, 150) &&
+        isOptionalString(data, 'comments', 0, 5000) &&
+        isOptionalString(data, 'officeLocation', 0, 200) &&
+        isOptionalString(data, 'district', 0, 100) &&
+        isOptionalNumber(data, 'rating') &&
+        isOptionalTime(data, 'createdAt') &&
+        isOptionalTime(data, 'time') &&
+        data.size() <= 20;
+    }
+
+    function isValidSupportTicket(data) {
+      return isOptionalString(data, 'uid', 0, 128) &&
+        isOptionalString(data, 'userId', 0, 128) &&
+        isOptionalString(data, 'userEmail', 0, 200) &&
+        isOptionalString(data, 'userName', 0, 200) &&
+        isOptionalString(data, 'userPhone', 0, 30) &&
+        isOptionalString(data, 'phone', 0, 30) &&
+        isOptionalString(data, 'trackingNumber', 0, 100) &&
+        isOptionalString(data, 'ticketNumber', 0, 100) &&
+        isOptionalString(data, 'postId', 0, 128) &&
+        isOptionalString(data, 'subject', 0, 500) &&
+        isOptionalString(data, 'problem', 0, 5000) &&
+        isOptionalString(data, 'category', 0, 150) &&
+        isOptionalString(data, 'ticketType', 0, 100) &&
+        isOptionalString(data, 'moduleName', 0, 150) &&
+        isOptionalString(data, 'subModule', 0, 150) &&
+        isOptionalString(data, 'attachedFile', 0, 300) &&
+        isOptionalString(data, 'mediaUrl', 0, 500000) &&
+        isOptionalString(data, 'mediaType', 0, 100) &&
+        isOptionalString(data, 'status', 0, 60) &&
+        isOptionalString(data, 'priority', 0, 60) &&
+        isOptionalString(data, 'source', 0, 100) &&
+        isOptionalString(data, 'lastReplyBy', 0, 150) &&
+        isOptionalList(data, 'attachments', 20) &&
+        isOptionalTime(data, 'createdAt') &&
+        isOptionalTime(data, 'updatedAt') &&
+        isOptionalTime(data, 'lastReplyTime') &&
+        data.size() <= 35;
+    }
+
+    function isValidTicketMessage(data) {
+      return hasOnlyAllowedFields(['senderId', 'senderName', 'text', 'time', 'isAdminComment', 'mediaUrl']) &&
+        hasRequiredFields(['senderName', 'text', 'time']) &&
+        isOptionalString(data, 'senderId', 0, 128) &&
+        isValidString(data.senderName, 1, 150) &&
+        isValidString(data.text, 1, 500000) &&
+        isOptionalString(data, 'mediaUrl', 0, 500000) &&
+        isOptionalBool(data, 'isAdminComment') &&
+        (data.time is number || data.time is timestamp);
+    }
+
+    function isValidChatMessage(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'senderId', 'senderName', 'senderRole', 'receiverId',
+          'userName', 'text', 'msg', 'time', 'createdAt', 'read'
+        ]) &&
+        isOptionalString(data, 'uid', 1, 128) &&
+        isOptionalString(data, 'senderId', 1, 128) &&
+        isOptionalString(data, 'senderName', 0, 150) &&
+        isOptionalString(data, 'senderRole', 0, 150) &&
+        isOptionalString(data, 'receiverId', 1, 128) &&
+        isOptionalString(data, 'userName', 0, 150) &&
+        isOptionalString(data, 'text', 0, 500000) &&
+        isOptionalString(data, 'msg', 0, 500000) &&
+        isOptionalBool(data, 'read') &&
+        isOptionalTime(data, 'time') &&
+        isOptionalTime(data, 'createdAt');
+    }
+
+    function isValidSupportDirectChat(data) {
+      return hasOnlyAllowedFields([
+          'threadUid', 'threadName', 'threadDesignation',
+          'senderUid', 'senderName', 'isAdminSender',
+          'text', 'time', 'readByAdmin', 'readByUser'
+        ]) &&
+        hasRequiredFields(['threadUid', 'senderUid', 'isAdminSender', 'text', 'time']) &&
+        isValidString(data.threadUid, 1, 128) &&
+        isOptionalString(data, 'threadName', 0, 150) &&
+        isOptionalString(data, 'threadDesignation', 0, 150) &&
+        isValidString(data.senderUid, 1, 128) &&
+        isOptionalString(data, 'senderName', 0, 150) &&
+        data.isAdminSender is bool &&
+        isValidString(data.text, 1, 10000) &&
+        (data.time is number || data.time is timestamp) &&
+        isOptionalBool(data, 'readByAdmin') &&
+        isOptionalBool(data, 'readByUser');
+    }
+
+    function isValidNotification(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'senderUid', 'senderName', 'title', 'message', 'msg',
+          'type', 'read', 'readBy', 'dismissedBy', 'time', 'createdAt',
+          'postId', 'ticketId', 'complaintId', 'trackingNumber', 'link', 'threadUid'
+        ]) &&
+        hasRequiredFields(['title', 'time']) &&
+        isOptionalString(data, 'uid', 1, 128) &&
+        isOptionalString(data, 'senderUid', 0, 128) &&
+        isOptionalString(data, 'senderName', 0, 150) &&
+        isValidString(data.title, 1, 300) &&
+        isOptionalString(data, 'message', 0, 5000) &&
+        isOptionalString(data, 'msg', 0, 5000) &&
+        isOptionalString(data, 'type', 0, 100) &&
+        isOptionalBool(data, 'read') &&
+        isOptionalList(data, 'readBy', 5000) &&
+        isOptionalList(data, 'dismissedBy', 5000) &&
+        isOptionalString(data, 'postId', 0, 128) &&
+        isOptionalString(data, 'ticketId', 0, 128) &&
+        isOptionalString(data, 'complaintId', 0, 128) &&
+        isOptionalString(data, 'trackingNumber', 0, 100) &&
+        isOptionalString(data, 'link', 0, 500) &&
+        isOptionalString(data, 'threadUid', 0, 128) &&
+        (data.time is number || data.time is timestamp) &&
+        isOptionalTime(data, 'createdAt');
+    }
+
+    function isValidSecurityLog(data) {
+      return hasOnlyAllowedFields(['admin', 'uid', 'userEmail', 'action', 'details', 'time', 'userAgent']) &&
+        hasRequiredFields(['action', 'time']) &&
+        isOptionalString(data, 'admin', 0, 200) &&
+        isOptionalString(data, 'uid', 0, 128) &&
+        isOptionalString(data, 'userEmail', 0, 200) &&
+        isValidString(data.action, 1, 500) &&
+        isOptionalString(data, 'userAgent', 0, 1000) &&
+        (!( 'details' in data ) || data.details == null || data.details is map || data.details is string) &&
+        (data.time is number || data.time is timestamp);
+    }
+
+    function isValidSystemError(data) {
+      return hasOnlyAllowedFields([
+          'error', 'reason', 'module', 'time', 'timestamp', 'user', 'userId',
+          'userRole', 'ip', 'possibleFix', 'status', 'severity', 'stackTrace',
+          'componentStack', 'url', 'userAgent', 'retryCount'
+        ]) &&
+        hasRequiredFields(['error', 'time']) &&
+        isValidString(data.error, 1, 2000) &&
+        isOptionalString(data, 'reason', 0, 1000) &&
+        isOptionalString(data, 'module', 0, 200) &&
+        isOptionalString(data, 'user', 0, 200) &&
+        isOptionalString(data, 'userId', 0, 128) &&
+        isOptionalString(data, 'userRole', 0, 50) &&
+        isOptionalString(data, 'ip', 0, 100) &&
+        isOptionalString(data, 'possibleFix', 0, 1000) &&
+        isOptionalString(data, 'status', 0, 50) &&
+        isOptionalString(data, 'severity', 0, 50) &&
+        isOptionalString(data, 'stackTrace', 0, 5000) &&
+        isOptionalString(data, 'componentStack', 0, 5000) &&
+        isOptionalString(data, 'url', 0, 2000) &&
+        isOptionalString(data, 'userAgent', 0, 1000) &&
+        isOptionalNumber(data, 'retryCount') &&
+        (data.time is number || data.time is timestamp) &&
+        isOptionalTime(data, 'timestamp');
+    }
+
+    function isValidCustomCode(data) {
+      return isOptionalString(data, 'content', 0, 500000) &&
+        isOptionalString(data, 'draftContent', 0, 500000) &&
+        isOptionalString(data, 'publishedContent', 0, 500000) &&
+        isOptionalString(data, 'status', 0, 50) &&
+        isOptionalString(data, 'updatedBy', 0, 200) &&
+        isOptionalTime(data, 'updatedAt') &&
+        data.size() <= 20;
+    }
+
+    // =========================================================================
+    // 1. IDENTITY, ROLES & PRIVATE AUTH METADATA
+    // =========================================================================
 
     match /admins/{userId} {
-      allow read, write: if true;
+      allow get: if isOwner(userId) || isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidAdminDoc(request.resource.data);
+      allow delete: if isSuperAdmin();
     }
 
-    match /user_pins/{userId} {
-      allow read, write: if true;
+    match /users/{userId} {
+      // Signed-in users can read profiles (Member Directory, DMs, @mentions);
+      // anonymous/unauthenticated scraping is strictly blocked.
+      allow read: if isAuthenticated();
+
+      allow create: if isNonAnonymous() &&
+        isValidUser(request.resource.data) &&
+        ((isOwner(userId) && isUnprivilegedUserCreate(request.resource.data)) || isAdmin());
+
+      allow update: if isNonAnonymous() &&
+        isValidUser(request.resource.data) &&
+        ((isOwner(userId) && areImmutableFieldsUnchanged([
+          'role', 'isAdmin', 'isSuperAdmin', 'verified', 'isApproved',
+          'banned', 'isDeleted', 'roleUpdatedBy', 'bannedBy'
+        ])) || isAdmin());
+
+      allow delete: if isAdmin();
     }
 
     match /usernames/{username} {
-      allow read, write: if true;
+      allow read: if isAuthenticated();
+      allow create: if isNonAnonymous() &&
+        isValidUsernameDoc(request.resource.data, username) &&
+        (request.resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isNonAnonymous() &&
+        isValidUsernameDoc(request.resource.data, username) &&
+        ((resource.data.uid == request.auth.uid && request.resource.data.uid == resource.data.uid) || isAdmin());
+      allow delete: if isNonAnonymous() &&
+        (resource.data.uid == request.auth.uid || isAdmin());
     }
 
-    match /typing_status/{userId} {
-      allow read, write: if true;
+    match /user_pins/{userId} {
+      // Strictly private: owner or Admin only. Never readable by other users.
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if (isOwner(userId) || isAdmin()) && isValidUserPin(request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
-    // -------------------------------------------------------------------------
-    // 2. COMMUNITY POSTS, COMPLAINTS & COMMENTS
-    // -------------------------------------------------------------------------
-    match /posts/{postId} {
-      allow read, write: if true;
-
-      match /comments/{commentId} {
-        allow read, write: if true;
-      }
+    match /typing_status/{pairId} {
+      allow read: if isNonAnonymous() && (
+        pairId.matches('^' + request.auth.uid + '_.*') ||
+        pairId.matches('.*_' + request.auth.uid + '$') ||
+        isAdmin()
+      );
+      allow create, update: if isNonAnonymous() &&
+        pairId.matches('^' + request.auth.uid + '_.*') &&
+        isValidTypingStatus(request.resource.data);
+      allow delete: if isAdmin();
     }
 
-    match /problems/{problemId} {
-      allow read, write: if true;
-      
-      match /{allChildren=**} {
-        allow read, write: if true;
-      }
-    }
+    // =========================================================================
+    // 2. SETTINGS & SITE CONFIGURATION (WITH SENSITIVE DOC LOCKDOWN)
+    // =========================================================================
 
-    match /suggestions/{suggestionId} {
-      allow read, write: if true;
-    }
-
-    // -------------------------------------------------------------------------
-    // 3. SUPPORT TICKETS & CITIZEN INQUIRIES
-    // -------------------------------------------------------------------------
-    match /support_tickets/{ticketId} {
-      allow read, write: if true;
-
-      match /messages/{messageId} {
-        allow read, write: if true;
-      }
-    }
-
-    // -------------------------------------------------------------------------
-    // 4. NOTIFICATIONS & INBOX
-    // -------------------------------------------------------------------------
-    match /notifications/{notifId} {
-      allow read, write: if true;
-    }
-
-    match /admin_notifications/{id} {
-      allow read, write: if true;
-    }
-
-    match /admin_inbox/{id} {
-      allow read, write: if true;
-    }
-
-    // -------------------------------------------------------------------------
-    // 5. AUDIT LOGS, SECURITY & ERROR REPORTING
-    // -------------------------------------------------------------------------
-    match /security_logs/{logId} {
-      allow read, write: if true;
-    }
-
-    match /audit_logs/{logId} {
-      allow read, write: if true;
-    }
-
-    match /system_errors/{errorId} {
-      allow read, write: if true;
-    }
-
-    match /app_errors/{errorId} {
-      allow read, write: if true;
-    }
-
-    match /systemAlerts/{alertId} {
-      allow read, write: if true;
-    }
-
-    match /system_alerts/{alertId} {
-      allow read, write: if true;
-    }
-
-    // -------------------------------------------------------------------------
-    // 6. TELEMETRY, MONITORING & DESKTOP TOOLS (UBD LIVE)
-    // -------------------------------------------------------------------------
-    match /telemetryLogs/{logId} {
-      allow read, write: if true;
-    }
-
-    match /deploymentLogs/{logId} {
-      allow read, write: if true;
-    }
-
-    match /remoteQueue/{itemId} {
-      allow read, write: if true;
-    }
-
-    match /ubdDataChunks/{chunkId} {
-      allow read, write: if true;
-    }
-
-    // -------------------------------------------------------------------------
-    // 7. TRAFFIC & VISITOR LOGS
-    // -------------------------------------------------------------------------
-    match /visitor_logs/{id} {
-      allow read, write: if true;
-    }
-
-    match /daily_traffic/{id} {
-      allow read, write: if true;
-    }
-
-    match /user_tracking/{id} {
-      allow read, write: if true;
-    }
-
-    // -------------------------------------------------------------------------
-    // 8. SITE SETTINGS, CONTENT CMS & MASTER CONFIGS
-    // -------------------------------------------------------------------------
     match /settings/{settingId} {
-      allow read, write: if true;
+      // Sensitive credentials & admin PINs must NEVER be readable/writable by non-admins
+      allow read: if (settingId in ['telegram_config', 'telegram_pc_filters', 'admin_config', 'online_portal_secret'] && isAdmin()) ||
+                     (!(settingId in ['telegram_config', 'telegram_pc_filters', 'admin_config', 'online_portal_secret']));
+
+      allow create: if isAdmin() ||
+        (settingId == 'site_stats' &&
+          hasOnlyAllowedFields(['visitCount']) &&
+          request.resource.data.visitCount is number &&
+          request.resource.data.visitCount == 1);
+
+      allow update: if isAdmin() ||
+        (settingId == 'site_stats' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visitCount']) &&
+          resource.data.get('visitCount', 0) is number &&
+          request.resource.data.visitCount is number &&
+          request.resource.data.visitCount == resource.data.get('visitCount', 0) + 1);
+
+      allow delete: if isAdmin();
+    }
+
+    match /site_config/{configId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 100;
+      allow delete: if isAdmin();
     }
 
     match /site_settings/{settingId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 100;
+      allow delete: if isAdmin();
     }
 
     match /system_config/{configId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 100;
+      allow delete: if isAdmin();
     }
 
-    match /customMenus/{id} {
-      allow read, write: if true;
-    }
-
-    match /customMenuCards/{id} {
-      allow read, write: if true;
-    }
-
-    match /home_sections/{id} {
-      allow read, write: if true;
-    }
-
-    match /updates/{updateId} {
-      allow read, write: if true;
-    }
-
-    match /polls/{pollId} {
-      allow read, write: if true;
-    }
-
-    match /gos_formats/{id} {
-      allow read, write: if true;
-    }
-
-    match /software_repository/{id} {
-      allow read, write: if true;
-    }
-
-    match /software_folders/{id} {
-      allow read, write: if true;
-    }
-
-    match /forms/{id} {
-      allow read, write: if true;
-    }
-
-    match /exe_releases/{id} {
-      allow read, write: if true;
-    }
-
-    match /system_backups/{id} {
-      allow read, write: if true;
-    }
-
-    match /requests/{id} {
-      allow read, write: if true;
-    }
-
-    match /chat/{messageId} {
-      allow read, write: if true;
-    }
+    // =========================================================================
+    // 3. PUBLIC CMS, RESOURCES & CUSTOM CODE
+    // =========================================================================
 
     match /custom_code/{fileId} {
-      allow read, write: if true;
+      allow read: if true;
+      // Strictly Admin-only write to prevent stored XSS / script injection
+      allow create, update: if isAdmin() && isValidCustomCode(request.resource.data);
+      allow delete: if isAdmin();
 
       match /history/{historyId} {
-        allow read, write: if true;
+        allow read: if isAdmin();
+        allow create: if isAdmin() && request.resource.data.size() <= 20;
+        allow update, delete: if isSuperAdmin();
       }
     }
 
-    match /gpdp_plans/{planId} {
-      allow read, write: if true;
+    match /epanchayat_portal_links/{linkId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 50;
+      allow delete: if isAdmin();
+    }
+
+    match /customMenus/{menuId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 30;
+      allow delete: if isAdmin();
+    }
+
+    match /customMenuCards/{cardId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 30;
+      allow delete: if isAdmin();
+    }
+
+    match /home_sections/{sectionId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 50;
+      allow delete: if isAdmin();
+    }
+
+    match /updates/{updateId} {
+      allow read: if true;
+      allow create, update: if isStaff() && request.resource.data.size() <= 40;
+      allow delete: if isAdmin();
+    }
+
+    match /gos_formats/{docId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 40;
+      allow delete: if isAdmin();
+    }
+
+    match /tool_tutorials/{tutorialId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 40;
+      allow delete: if isAdmin();
+    }
+
+    match /software_repository/{itemId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 50;
+      allow delete: if isAdmin();
+    }
+
+    match /software_folders/{folderId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 30;
+      allow delete: if isAdmin();
     }
 
     match /gallery_media/{mediaId} {
-      allow read, write: if true;
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 40;
+      allow delete: if isAdmin();
+    }
+
+    match /exe_releases/{releaseId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 40;
+      allow delete: if isAdmin();
+    }
+
+    match /gpdp_plans/{planId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && request.resource.data.size() <= 60;
+      allow delete: if isAdmin();
+    }
+
+    match /forms/{formId} {
+      allow read: if true;
+      allow create: if isNonAnonymous() &&
+        isValidForm(request.resource.data) &&
+        (request.resource.data.uid == request.auth.uid || isAdmin());
+      allow update: if isNonAnonymous() &&
+        isValidForm(request.resource.data) &&
+        ((isDocOwner() && uidNotModified()) || isAdmin());
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    // =========================================================================
+    // 4. COMMUNITY POSTS, COMMENTS & POLLS
+    // =========================================================================
+
+    match /posts/{postId} {
+      allow read: if true;
+
+      allow create: if isNonAnonymous() &&
+        isValidPost(request.resource.data) &&
+        (
+          isStaff() ||
+          (
+            request.resource.data.get('uid', '') == request.auth.uid &&
+            (!('isAdminPost' in request.resource.data) || request.resource.data.isAdminPost == false) &&
+            (!('verified' in request.resource.data) || request.resource.data.verified == false) &&
+            (!('pinned' in request.resource.data) || request.resource.data.pinned == false) &&
+            (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'Pending'])
+          )
+        );
+
+      allow update: if isValidPost(request.resource.data) && (
+        isStaff() ||
+        (
+          isDocOwner() &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged([
+            'isAdminPost', 'verified', 'pinned', 'likes', 'likedBy',
+            'views', 'viewedBy', 'shares', 'sharedBy', 'createdAt', 'time'
+          ]) &&
+          (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'Pending'])
+        ) ||
+        // Reaction / Like updates by signed-in users
+        (
+          isNonAnonymous() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy', 'reactions'])
+        ) ||
+        // Comment count / legacy comment updates by signed-in users
+        (
+          isNonAnonymous() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'comments'])
+        ) ||
+        // View counter increment by visitors (atomic +1, no metadata tampering)
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'views', 'viewedBy', 'source_direct', 'source_whatsapp',
+            'source_facebook', 'source_twitter', 'source_other'
+          ]) &&
+          (!('views' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            (resource.data.get('views', 0) is number &&
+             request.resource.data.views is number &&
+             request.resource.data.views == resource.data.get('views', 0) + 1)) &&
+          (!('viewedBy' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            (isAuthenticated() &&
+             request.resource.data.viewedBy is list &&
+             request.resource.data.viewedBy.size() <= resource.data.get('viewedBy', []).size() + 1 &&
+             request.auth.uid in request.resource.data.viewedBy))
+        ) ||
+        // Share counter increment by visitors (atomic +1, no metadata tampering)
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shares', 'sharedBy']) &&
+          (!('shares' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            (resource.data.get('shares', 0) is number &&
+             request.resource.data.shares is number &&
+             request.resource.data.shares == resource.data.get('shares', 0) + 1)) &&
+          (!('sharedBy' in request.resource.data.diff(resource.data).affectedKeys()) ||
+            (isAuthenticated() &&
+             request.resource.data.sharedBy is list &&
+             request.resource.data.sharedBy.size() <= resource.data.get('sharedBy', []).size() + 1 &&
+             request.auth.uid in request.resource.data.sharedBy))
+        )
+      );
+
+      allow delete: if isStaff() || isDocOwner();
+
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if isNonAnonymous() &&
+          isValidComment(request.resource.data) &&
+          (request.resource.data.uid == request.auth.uid || isStaff()) &&
+          (!('isAdminComment' in request.resource.data) || request.resource.data.isAdminComment == false || isStaff());
+
+        allow update: if isNonAnonymous() &&
+          isValidComment(request.resource.data) &&
+          (
+            isStaff() ||
+            (isDocOwner() && uidNotModified() && areImmutableFieldsUnchanged(['isAdminComment', 'time'])) ||
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions', 'likes', 'replies'])
+          );
+
+        allow delete: if isStaff() || isDocOwner();
+      }
+    }
+
+    match /polls/{pollId} {
+      allow read: if true;
+      allow create: if isNonAnonymous() &&
+        isValidPoll(request.resource.data) &&
+        (request.resource.data.createdBy == request.auth.uid || isAdmin()) &&
+        (isAdmin() || request.resource.data.votedBy.size() == 0);
+      allow update: if (isAdmin() && isValidPoll(request.resource.data)) ||
+        (isNonAnonymous() && isValidPollVoteUpdate());
+      allow delete: if isAdmin() || (isNonAnonymous() && resource.data.createdBy == request.auth.uid);
+    }
+
+    // =========================================================================
+    // 5. CITIZEN GRIEVANCES, REQUESTS, SUGGESTIONS & SUPPORT TICKETS
+    // =========================================================================
+
+    match /problems/{problemId} {
+      allow read: if isStaff() || isDocOwner();
+      allow create: if isNonAnonymous() &&
+        isValidProblemOrRequest(request.resource.data) &&
+        (
+          isStaff() ||
+          (
+            request.resource.data.uid == request.auth.uid &&
+            (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'open', 'new'])
+          )
+        );
+      allow update: if isValidProblemOrRequest(request.resource.data) &&
+        (isStaff() || (isDocOwner() && uidNotModified() && areImmutableFieldsUnchanged(['status', 'verified', 'resolvedAt'])));
+      allow delete: if isAdmin();
+    }
+
+    match /requests/{requestId} {
+      allow read: if isStaff() || isDocOwner();
+      allow create: if isNonAnonymous() &&
+        isValidProblemOrRequest(request.resource.data) &&
+        (
+          isStaff() ||
+          (
+            request.resource.data.uid == request.auth.uid &&
+            (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'open', 'new'])
+          )
+        );
+      allow update: if isValidProblemOrRequest(request.resource.data) &&
+        (isStaff() || (isDocOwner() && uidNotModified() && areImmutableFieldsUnchanged(['status', 'verified', 'resolvedAt'])));
+      allow delete: if isAdmin();
+    }
+
+    match /suggestions/{suggestionId} {
+      allow read: if true;
+      allow create: if isValidSuggestion(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            (!('status' in request.resource.data) || request.resource.data.status == 'pending') &&
+            !('adminReply' in request.resource.data) &&
+            !('adminReplyTime' in request.resource.data)
+          )
+        );
+      allow update: if isAdmin() && isValidSuggestion(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /feedback/{feedbackId} {
+      allow read: if isAdmin();
+      allow create: if isValidFeedback(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /support_tickets/{ticketId} {
+      allow get: if isAdmin() || isDocOwner() ||
+        ('uid' in resource.data && resource.data.uid == 'guest');
+      allow list: if isAdmin() || isDocOwner();
+
+      allow create: if isValidSupportTicket(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            (!('status' in request.resource.data) || request.resource.data.status in ['new', 'open']) &&
+            (
+              (isNonAnonymous() && request.resource.data.get('uid', '') == request.auth.uid) ||
+              (!isNonAnonymous() && request.resource.data.get('uid', 'guest') == 'guest')
+            )
+          )
+        );
+
+      allow update: if isValidSupportTicket(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            (isDocOwner() || ('uid' in resource.data && resource.data.uid == 'guest')) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updatedAt', 'lastReplyBy', 'lastReplyTime', 'status']) &&
+            (!('status' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.status in ['open', 'new', resource.data.get('status', 'new')])
+          )
+        );
+
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() ||
+          (exists(/databases/$(database)/documents/support_tickets/$(ticketId)) && (
+            (isNonAnonymous() && (
+              get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.get('uid', '') == request.auth.uid ||
+              get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.get('userId', '') == request.auth.uid
+            )) ||
+            get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.get('uid', '') == 'guest'
+          ));
+
+        allow create: if isValidTicketMessage(request.resource.data) &&
+          (
+            isAdmin() ||
+            (
+              exists(/databases/$(database)/documents/support_tickets/$(ticketId)) &&
+              (!('isAdminComment' in request.resource.data) || request.resource.data.isAdminComment == false) &&
+              (
+                (isNonAnonymous() && (
+                  get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.get('uid', '') == request.auth.uid ||
+                  get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.get('userId', '') == request.auth.uid
+                )) ||
+                get(/databases/$(database)/documents/support_tickets/$(ticketId)).data.get('uid', '') == 'guest'
+              )
+            )
+          );
+
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // =========================================================================
+    // 6. CHAT, SUPPORT DIRECT CHATS & NOTIFICATIONS
+    // =========================================================================
+
+    match /chat/{messageId} {
+      allow read: if isNonAnonymous() || isAdmin();
+
+      allow create: if isNonAnonymous() &&
+        isValidChatMessage(request.resource.data) &&
+        (
+          isAdmin() ||
+          request.resource.data.get('uid', '') == request.auth.uid ||
+          request.resource.data.get('senderId', '') == request.auth.uid ||
+          (
+            request.resource.data.get('senderId', '') == 'evedhika_support_system' &&
+            request.resource.data.get('receiverId', '') == request.auth.uid
+          )
+        );
+
+      allow update: if isNonAnonymous() &&
+        isValidChatMessage(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            'receiverId' in resource.data &&
+            resource.data.receiverId == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+            request.resource.data.read is bool
+          )
+        );
+
+      allow delete: if isAdmin() ||
+        (isNonAnonymous() && (
+          resource.data.get('uid', '') == request.auth.uid ||
+          resource.data.get('senderId', '') == request.auth.uid
+        ));
+    }
+
+    match /support_direct_chats/{messageId} {
+      allow read: if isNonAnonymous() || isAdmin();
+
+      allow create: if isNonAnonymous() &&
+        isValidSupportDirectChat(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            request.resource.data.threadUid == request.auth.uid &&
+            request.resource.data.senderUid == request.auth.uid &&
+            request.resource.data.isAdminSender == false
+          )
+        );
+
+      allow update: if isNonAnonymous() &&
+        isValidSupportDirectChat(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            resource.data.threadUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readByUser']) &&
+            request.resource.data.readByUser is bool
+          )
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isAdmin() ||
+        ('uid' in resource.data && resource.data.uid == 'all') ||
+        (isAuthenticated() && 'uid' in resource.data && resource.data.uid == request.auth.uid);
+
+      allow create: if isNonAnonymous() &&
+        isValidNotification(request.resource.data) &&
+        (
+          isAdmin() ||
+          request.resource.data.get('senderUid', request.auth.uid) == request.auth.uid ||
+          (
+            request.resource.data.get('senderUid', '') == 'evedhika_support_system' &&
+            request.resource.data.get('uid', '') == request.auth.uid
+          )
+        );
+
+      allow update: if isNonAnonymous() &&
+        isValidNotification(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            'uid' in resource.data &&
+            resource.data.uid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readBy', 'dismissedBy'])
+          ) ||
+          (
+            'uid' in resource.data &&
+            resource.data.uid == 'all' &&
+            areImmutableFieldsUnchanged(['uid', 'type', 'postId', 'senderUid', 'title']) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'read', 'readBy', 'dismissedBy', 'message', 'time'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() ||
+        (isNonAnonymous() && 'uid' in resource.data && resource.data.uid == request.auth.uid);
+    }
+
+    // =========================================================================
+    // 7. ADMIN INBOX, SECURITY LOGS, TELEMETRY, ERRORS & BACKUPS
+    // =========================================================================
+
+    match /admin_inbox/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /admin_notifications/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /security_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isValidSecurityLog(request.resource.data) &&
+        (isAdmin() || !('uid' in request.resource.data) || request.resource.data.uid == 'anonymous' || (isAuthenticated() && request.resource.data.uid == request.auth.uid));
+      allow update, delete: if isAdmin();
+    }
+
+    match /system_errors/{errorId} {
+      allow read: if isAdmin();
+      allow create: if isValidSystemError(request.resource.data) &&
+        (isAdmin() || (!('status' in request.resource.data) || request.resource.data.status == 'Unresolved'));
+      allow update, delete: if isAdmin();
+    }
+
+    match /audit_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /app_errors/{errorId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /systemAlerts/{alertId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /system_alerts/{alertId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /system_issues/{issueId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /telemetryLogs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /deploymentLogs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /remoteQueue/{itemId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /ubdDataChunks/{chunkId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /visitor_logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /daily_traffic/{trafficId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /user_tracking/{trackId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /system_backups/{backupId} {
+      allow read, write: if isAdmin();
+    }
+
+    // =========================================================================
+    // 8. GLOBAL DEFAULT DENY FALLBACK
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

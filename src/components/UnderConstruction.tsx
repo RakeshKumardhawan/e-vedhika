@@ -1,35 +1,17 @@
 /**
  * UnderConstruction.tsx
- * Shows "Under Construction" page for /online_portal
- * Admin access via: /online_portal?admin=ev2026secure
- * Once unlocked, stores key in sessionStorage for the tab session.
+ * Shows "Under Construction" page for /online_portal unless verified Admin,
+ * approved logged-in Officer, or Test User with Admin's live configurable Passcode.
  */
 
 import React, { useState, useEffect } from "react";
-import { Construction, Lock, ArrowRight, ShieldCheck } from "lucide-react";
+import { Construction, Lock, ArrowRight, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { DEFAULT_PORTAL_ROLE_CONFIG, subscribePortalRoleConfig } from "../utils/portalRoleConfig";
 
-const ADMIN_SECRET = "ev2026secure"; // Change this to your preferred secret
+const PORTAL_UNLOCK_STORAGE_KEY = "ev_portal_unlock_token";
 
 export function checkAdminAccess(): boolean {
-  if (
-    typeof window !== "undefined" &&
-    (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-  ) {
-    return true;
-  }
-  // Check URL param
-  const params = new URLSearchParams(window.location.search);
-  const keyParam = params.get("admin") || params.get("key");
-  if (keyParam === ADMIN_SECRET) {
-    sessionStorage.setItem("ev_admin_access", ADMIN_SECRET);
-    // Clean URL (remove ?admin= from address bar)
-    const cleanUrl = window.location.pathname;
-    window.history.replaceState({}, "", cleanUrl);
-    return true;
-  }
-  // Check sessionStorage (persists within same browser tab)
-  return sessionStorage.getItem("ev_admin_access") === ADMIN_SECRET;
+  return false;
 }
 
 interface GuardProps {
@@ -43,7 +25,7 @@ export function OnlinePortalGuard({
   isSuperAdmin = false,
   isAuthenticatedOfficer = false,
 }: GuardProps) {
-  const [unlocked, setUnlocked] = useState(() => checkAdminAccess());
+  const [unlockedByPasscode, setUnlockedByPasscode] = useState(false);
   const [publicOfficerAccess, setPublicOfficerAccess] = useState(
     DEFAULT_PORTAL_ROLE_CONFIG.publicOfficerAccess
   );
@@ -55,19 +37,64 @@ export function OnlinePortalGuard({
     return () => unsub();
   }, []);
 
-  if (isSuperAdmin || unlocked || (publicOfficerAccess && isAuthenticatedOfficer)) {
+  // Support optional ?admin=<passcode> / ?key=<passcode> (strips param cleanly & verifies on server) OR stored token
+  useEffect(() => {
+    if (isSuperAdmin || (publicOfficerAccess && isAuthenticatedOfficer)) return;
+
+    const params = new URLSearchParams(window.location.search);
+    const keyParam = (params.get("admin") || params.get("key") || "").trim();
+    if (keyParam) {
+      window.history.replaceState({}, "", window.location.pathname);
+      fetch("/api/online-portal/verify-passcode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passcode: keyParam }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.valid && data?.unlockToken) {
+            sessionStorage.setItem(PORTAL_UNLOCK_STORAGE_KEY, data.unlockToken);
+            setUnlockedByPasscode(true);
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+
+    const savedToken = sessionStorage.getItem(PORTAL_UNLOCK_STORAGE_KEY);
+    if (!savedToken) return;
+    fetch("/api/online-portal/verify-passcode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unlockToken: savedToken }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.valid) {
+          setUnlockedByPasscode(true);
+        } else {
+          sessionStorage.removeItem(PORTAL_UNLOCK_STORAGE_KEY);
+          setUnlockedByPasscode(false);
+        }
+      })
+      .catch(() => {});
+  }, [isSuperAdmin, publicOfficerAccess, isAuthenticatedOfficer]);
+
+  if (isSuperAdmin || unlockedByPasscode || (publicOfficerAccess && isAuthenticatedOfficer)) {
     return <>{children}</>;
   }
-  return <UnderConstruction onAdminAccess={() => setUnlocked(true)} />;
+  return <UnderConstruction onUnlockSuccess={() => setUnlockedByPasscode(true)} />;
 }
 
-interface Props {
-  onAdminAccess: () => void;
+interface UnderConstructionProps {
+  onUnlockSuccess?: () => void;
 }
 
-export function UnderConstruction({ onAdminAccess }: Props) {
+export function UnderConstruction({ onUnlockSuccess }: UnderConstructionProps) {
   const [inputKey, setInputKey] = useState("");
-  const [error, setError] = useState(false);
+  const [showKey, setShowKey] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [checking, setChecking] = useState(false);
   const [shake, setShake] = useState(false);
 
   useEffect(() => {
@@ -84,16 +111,36 @@ export function UnderConstruction({ onAdminAccess }: Props) {
     };
   }, []);
 
-  function handleUnlock(e: React.FormEvent) {
+  async function handleUnlock(e: React.FormEvent) {
     e.preventDefault();
-    if (inputKey.trim() === ADMIN_SECRET) {
-      sessionStorage.setItem("ev_admin_access", ADMIN_SECRET);
-      onAdminAccess();
-    } else {
-      setError(true);
-      setShake(true);
-      setTimeout(() => setShake(false), 600);
-      setTimeout(() => setError(false), 2000);
+    const clean = inputKey.trim();
+    if (!clean) {
+      setErrorMsg("దయచేసి యాక్సెస్ పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+      return;
+    }
+
+    setChecking(true);
+    setErrorMsg("");
+    try {
+      const resp = await fetch("/api/online-portal/verify-passcode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ passcode: clean }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data?.valid && data?.unlockToken) {
+        sessionStorage.setItem(PORTAL_UNLOCK_STORAGE_KEY, data.unlockToken);
+        setInputKey("");
+        if (onUnlockSuccess) onUnlockSuccess();
+      } else {
+        setErrorMsg(data?.error || "తప్పు పాస్‌వర్డ్ — సరైన Test Password ఎంటర్ చేయండి.");
+        setShake(true);
+        setTimeout(() => setShake(false), 600);
+      }
+    } catch {
+      setErrorMsg("సర్వర్ కనెక్షన్ లోపం. దయచేసి మళ్ళీ ప్రయత్నించండి.");
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -124,7 +171,7 @@ export function UnderConstruction({ onAdminAccess }: Props) {
           <p className="text-slate-400 text-sm leading-relaxed">
             ఆన్‌లైన్ రిపోర్టింగ్ మాడ్యూల్ త్వరలో అందుబాటులోకి వస్తుంది.
             <br />
-            <span className="text-slate-500">Online Reporting Module — Coming Soon</span>
+            <span className="text-slate-500">Online Reporting Module — Testing &amp; Admin Preview</span>
           </p>
         </div>
 
@@ -139,36 +186,49 @@ export function UnderConstruction({ onAdminAccess }: Props) {
           </div>
         </div>
 
-        {/* Admin Access Form */}
+        {/* Test User / Admin Preview Password Form */}
         <div className={`bg-slate-800/60 border border-slate-700/50 rounded-2xl p-6 space-y-4 backdrop-blur-sm transition-all duration-300 ${shake ? "animate-bounce" : ""}`}>
-          <div className="flex items-center gap-2 text-slate-400 text-sm">
-            <ShieldCheck className="w-4 h-4 text-blue-400" />
-            <span>Admin Access Only</span>
+          <div className="flex items-center justify-between gap-2 text-slate-300 text-xs font-semibold">
+            <span className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-blue-400" />
+              <span>Test Users &amp; Admin Access</span>
+            </span>
+            <span className="text-[10px] text-slate-400">Password Protected</span>
           </div>
 
           <form onSubmit={handleUnlock} className="space-y-3">
-            <input
-              type="password"
-              placeholder="Admin Access Key"
-              value={inputKey}
-              onChange={(e) => setInputKey(e.target.value)}
-              className={`w-full px-4 py-3 rounded-xl bg-slate-700/50 border text-white placeholder-slate-500 text-sm outline-none focus:ring-2 transition-all ${
-                error
-                  ? "border-red-500/60 focus:ring-red-500/30"
-                  : "border-slate-600/50 focus:ring-blue-500/30 focus:border-blue-500/50"
-              }`}
-              autoFocus
-            />
-            {error && (
-              <p className="text-red-400 text-xs text-left animate-fade-in">
-                ❌ తప్పు Key — Admin మాత్రమే access చేయగలరు
+            <div className="relative">
+              <input
+                type={showKey ? "text" : "password"}
+                placeholder="Enter Test Access Password"
+                value={inputKey}
+                onChange={(e) => setInputKey(e.target.value)}
+                className={`w-full px-4 py-3 pr-11 rounded-xl bg-slate-700/50 border text-white placeholder-slate-400 text-sm outline-none focus:ring-2 transition-all ${
+                  errorMsg
+                    ? "border-red-500/60 focus:ring-red-500/30"
+                    : "border-slate-600/50 focus:ring-blue-500/30 focus:border-blue-500/50"
+                }`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                aria-label="Toggle password visibility"
+              >
+                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            {errorMsg && (
+              <p className="text-red-400 text-xs text-left">
+                ❌ {errorMsg}
               </p>
             )}
             <button
               type="submit"
-              className="w-full flex items-center justify-center gap-2 py-3 px-6 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-medium text-sm transition-colors"
+              disabled={checking}
+              className="w-full flex items-center justify-center gap-2 py-3 px-6 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-semibold text-sm transition-colors cursor-pointer disabled:opacity-60"
             >
-              <span>Unlock Admin Console</span>
+              <span>{checking ? "Verifying..." : "Unlock Portal for Testing"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>

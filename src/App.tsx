@@ -169,6 +169,8 @@ import { motion, AnimatePresence, Reorder } from "motion/react";
 import { SafeMarkdown as ReactMarkdown } from "./components/SafeMarkdown";
 import remarkBreaks from "remark-breaks";
 import rehypeRaw from "rehype-raw";
+import { sanitizeRichHtml, sanitizeCssText, escapeHtmlText } from "./utils/sanitizeHtml";
+import { authFetch } from "./utils/authFetch";
 
 import { GosAndFormatsPublic, GosAndFormatsAdmin } from "./GosAndFormats";
 import { PR_ACT_DB, PRSection } from "./data/prActData";
@@ -218,9 +220,50 @@ const formatPostTitle = (title: string | undefined): string => {
   return title.trim();
 };
 
+async function verifyAdminPinSecure(
+  candidatePin: string,
+  isAdminUser: boolean,
+  fallbackLocalPin?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanPin = String(candidatePin || "").trim();
+  if (!cleanPin) return { ok: false, error: "దయచేసి PIN నమోదు చేయండి." };
+
+  if (isAdminUser) {
+    try {
+      const resp = await authFetch("/api/admin/verify-pin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: cleanPin }),
+      });
+      if (resp.status === 404 || resp.status === 405) {
+        // Static hosting fallback only when Express server is not running
+        if (fallbackLocalPin && cleanPin === fallbackLocalPin) {
+          return { ok: true };
+        }
+        return { ok: false, error: "తప్పు PIN (Incorrect Admin PIN)" };
+      }
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data?.valid) {
+        return { ok: true };
+      }
+      return { ok: false, error: data?.error || "తప్పు సెక్యూరిటీ PIN!" };
+    } catch {
+      if (fallbackLocalPin && cleanPin === fallbackLocalPin) {
+        return { ok: true };
+      }
+      return { ok: false, error: "సర్వర్ కనెక్షన్ లోపం." };
+    }
+  }
+
+  if (fallbackLocalPin && cleanPin === fallbackLocalPin) {
+    return { ok: true };
+  }
+  return { ok: false, error: "తప్పు వ్యక్తిగత PIN!" };
+}
+
 const sendTelegramNotification = async (message: string, type: "system" | "post" = "system") => {
   try {
-    await fetch("/api/telegram/notify", {
+    await authFetch("/api/telegram/notify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, type })
@@ -313,8 +356,7 @@ async function uploadFileSafe(file: File, storagePath: string, onProgress?: (p: 
     const res = await fetch('/api/upload', {
       method: 'POST',
       headers: {
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        'X-Admin-Auth': 'true'
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {})
       },
       body: formData
     });
@@ -2788,9 +2830,9 @@ function LandingPage({
           >
             {landingPageData.heroTitle} <span className="text-blue-600">{landingPageData.heroHighlight}</span>
           </h2>
-          <div 
+          <div
             className="text-lg lg:text-xl text-slate-600 leading-relaxed font-medium max-w-3xl mx-auto ql-editor px-0 md:px-4"
-            dangerouslySetInnerHTML={{__html: landingPageData.heroSubtitle}}
+            dangerouslySetInnerHTML={{__html: sanitizeRichHtml(landingPageData.heroSubtitle)}}
           />
           {landingPageData?.metaDescription?.trim() ? (
             <div className="max-w-2xl mx-auto p-4 bg-gradient-to-r from-blue-50/90 to-indigo-50/90 border border-blue-200/80 rounded-2xl text-slate-700 text-sm md:text-base leading-relaxed text-center font-medium shadow-xs">
@@ -2891,21 +2933,7 @@ export default function App() {
   const [hasEnteredSite, setHasEnteredSite] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [userRole, setUserRole] = useState<"admin" | "editor" | "user">(() => {
-    try {
-      const cached = typeof window !== 'undefined' ? localStorage.getItem("evedhika_cached_user_role") : null;
-      if (cached === "admin" || cached === "editor" || cached === "user") return cached as any;
-    } catch {}
-    return "user";
-  });
-
-  useEffect(() => {
-    try {
-      if (userRole && userRole !== 'user') {
-        localStorage.setItem("evedhika_cached_user_role", userRole);
-      }
-    } catch {}
-  }, [userRole]);
+  const [userRole, setUserRole] = useState<"admin" | "editor" | "user">("user");
   const [posts, setPosts] = useState<Post[]>([]);
   const hasGreetedRef = useRef(false);
 
@@ -3075,7 +3103,7 @@ export default function App() {
     (userRole || "").toLowerCase() === "moderator" ||
     (userProfile?.role || "").toLowerCase() === "moderator";
   const isAnyAdminOrStaff = isAdmin || isEditor || isModerator || isDevEmail;
-  const canAccessAdmin = isAnyAdminOrStaff || hasPosts;
+  const canAccessAdmin = isAnyAdminOrStaff;
 
   useEffect(() => {
     if (
@@ -3404,7 +3432,7 @@ export default function App() {
           styleEl.id = "e-vedhika-custom-css";
           document.head.appendChild(styleEl);
         }
-        styleEl.innerHTML = cssContent;
+        styleEl.innerHTML = sanitizeCssText(cssContent);
       }
     });
     return () => unsub();
@@ -4104,7 +4132,9 @@ e-Vedhika Support System`;
 
   const [adminLocked, setAdminLocked] = useState(true);
   const [adminPinInput, setAdminPinInput] = useState("");
-  const [currentAdminPin, setCurrentAdminPin] = useState("1234");
+  const [currentAdminPin, setCurrentAdminPin] = useState("");
+  const [pinFailCount, setPinFailCount] = useState(0);
+  const [pinLockUntil, setPinLockUntil] = useState(0);
   const [storageConfig, setStorageConfig] = useState<"cloudflare" | "firebase" | "supabase">(
     "cloudflare",
   );
@@ -4547,26 +4577,19 @@ e-Vedhika Support System`;
   }, [user]);
 
   useEffect(() => {
-    // Protected Tabs Redirection Control
-    const protectedTabs = [
-      "admin",
-      "editor",
-      "my_activity",
-      "logs",
-    ];
+    // Allow viewing Home landing, /online_portal (has its own Guard/Passcode), and free DSR Analyzer;
+    // require login for all other tabs & sections
+    const isLoggedIn = Boolean(user && !user.isAnonymous);
+    const isAdminRestrictedTab = ["admin", "editor", "logs"].includes(currentTab);
     // Wait for both auth and profile data to resolve before validating role permissions
     if (!authLoading && !profileLoading) {
-      if (!user && protectedTabs.includes(currentTab)) {
+      if (!isLoggedIn && isAdminRestrictedTab) {
         setCurrentTab("home");
         setSearchParams(new URLSearchParams());
         requireLoginAlert();
       } else if (user && (currentTab === "admin" || currentTab === "editor")) {
-        // Enforce user roles for admin and editor if they managed to set the tab
+        // Enforce verified user roles for admin and editor
         if (!canAccessAdmin) {
-          const cached = typeof window !== 'undefined' ? localStorage.getItem("evedhika_cached_user_role") : null;
-          if (cached === 'admin' || isDevEmail) {
-            return;
-          }
           setCurrentTab("home");
           setSearchParams(new URLSearchParams());
           addToast(
@@ -6050,33 +6073,54 @@ E-Vedhika Support System`;
                   </button>
                 </div>
               ) : (
-                <div className="max-w-xs mx-auto">
+                <form
+                  className="max-w-xs mx-auto space-y-3"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (Date.now() < pinLockUntil) {
+                      addToast("⚠️ ఎక్కువ సార్లు తప్పు PIN. దయచేసి కొద్దిసేపు వేచి ఉండండి.");
+                      return;
+                    }
+                    const res = await verifyAdminPinSecure(
+                      adminPinInput,
+                      isAdmin || isDevEmail,
+                      isAdmin ? currentAdminPin : userPinDoc?.pin
+                    );
+                    if (res.ok) {
+                      setPinFailCount(0);
+                      setAdminLocked(false);
+                      setAdminPinInput("");
+                      addToast("🔓 సెషన్ అన్‌లాక్ చేయబడింది!");
+                    } else {
+                      const nextFails = pinFailCount + 1;
+                      setPinFailCount(nextFails);
+                      if (nextFails >= 5) {
+                        setPinLockUntil(Date.now() + 5 * 60 * 1000);
+                      }
+                      addToast(res.error || "తప్పు సెక్యూరిటీ PIN!");
+                    }
+                  }}
+                >
                   <input
                     type="password"
-                    maxLength={4}
+                    maxLength={8}
                     placeholder="••••"
                     className="w-full bg-slate-950 border-2 border-slate-800 focus:border-blue-500 p-4 rounded-2xl text-center text-2xl tracking-[0.5em] outline-none shadow-inner"
                     value={adminPinInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setAdminPinInput(val);
-
-                      const requiredPin = isAdmin
-                        ? currentAdminPin
-                        : userPinDoc?.pin;
-                      if (val === requiredPin) {
-                        setAdminLocked(false);
-                        setAdminPinInput("");
-                        addToast("🔓 సెషన్ అన్‌లాక్ చేయబడింది!");
-                      }
-                    }}
+                    onChange={(e) => setAdminPinInput(e.target.value)}
                   />
-                  <p className="text-[10px] text-slate-500 font-bold uppercase mt-4 block">
+                  <button
+                    type="submit"
+                    className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl transition-all uppercase tracking-widest text-[11px] shadow-md cursor-pointer"
+                  >
+                    🔓 Unlock Session
+                  </button>
+                  <p className="text-[10px] text-slate-500 font-bold uppercase mt-2 block">
                     {isAdmin
                       ? "Master PIN verifies Admin Access"
                       : "Enter your personal security PIN"}
                   </p>
-                </div>
+                </form>
               )}
 
               <button
@@ -6192,7 +6236,7 @@ E-Vedhika Support System`;
   }
 
   const isMaintActive = siteConfig?.isMaintenanceMode || siteConfig?.governanceMode === "MAINTENANCE";
-  const hasAdminOverride = typeof localStorage !== 'undefined' && localStorage.getItem("evedhika_admin_override") === "true";
+  const hasAdminOverride = isAdmin || isDevEmail;
 
   if (isMaintActive && !hasAdminOverride) {
     return (
@@ -6359,7 +6403,7 @@ E-Vedhika Support System`;
                       {landingPageData?.heroSubtitle && (
                         <div
                           className="text-sm sm:text-base text-slate-600 leading-relaxed font-medium ql-editor px-0"
-                          dangerouslySetInnerHTML={{ __html: landingPageData.heroSubtitle }}
+                          dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(landingPageData.heroSubtitle) }}
                         />
                       )}
                       {landingPageData?.metaDescription?.trim() ? (
@@ -7435,6 +7479,12 @@ E-Vedhika Support System`;
                       >
                         <button
                           onClick={(e) => {
+                            const freeNavIds = new Set(["home", "online_portal", "workspace", "priority_services", "feedback"]);
+                            if ((!user || user.isAnonymous) && !freeNavIds.has(item.id)) {
+                              e.preventDefault();
+                              requireLoginAlert(user, `${item.label} చూడటానికి మరియు ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`);
+                              return;
+                            }
                             if (item.hasDropdown) {
                               e.preventDefault();
                               e.stopPropagation();
@@ -7444,6 +7494,10 @@ E-Vedhika Support System`;
                                 handleOpenDropdown(item.id, e.currentTarget);
                               }
                               if (item.id === "workspace") {
+                                if (!user || user.isAnonymous) {
+                                  // Open dropdown so visitor can access free DSR Analyzer without navigating to locked workspace dashboard
+                                  return;
+                                }
                                 setCurrentTab("workspace");
                               } else if (item.id === "gos_formats") {
                                 setCurrentTab("gos_formats");
@@ -7540,7 +7594,10 @@ E-Vedhika Support System`;
                                 {item.id === "priority_services" && (
                                   <>
                                     <button
-                                      onClick={() => { setCurrentTab("chat"); setOpenDropdown(null); }}
+                                      onClick={() => {
+                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, "Live Chat ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి."); return; }
+                                        setCurrentTab("chat"); setOpenDropdown(null);
+                                      }}
                                       className={`flex items-center gap-3 w-full p-3 sm:p-2.5 rounded-xl transition-colors text-left ${currentTab === 'chat' ? 'bg-blue-50 border-blue-200 text-blue-700 font-bold' : 'bg-slate-50/50 hover:bg-slate-100 text-slate-700'} border border-slate-100 shadow-sm sm:shadow-none`}
                                     >
                                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${currentTab === 'chat' ? 'bg-blue-100 text-blue-600' : 'bg-slate-200/80 text-slate-600'}`}>
@@ -7552,7 +7609,10 @@ E-Vedhika Support System`;
                                       </div>
                                     </button>
                                     <button
-                                      onClick={() => { setCurrentTab("union"); setOpenDropdown(null); }}
+                                      onClick={() => {
+                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, "Union Corner & Polls ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి."); return; }
+                                        setCurrentTab("union"); setOpenDropdown(null);
+                                      }}
                                       className={`flex items-center gap-3 w-full p-3 sm:p-2.5 rounded-xl transition-colors text-left ${currentTab === 'union' ? 'bg-amber-50 border-amber-200 text-amber-700 font-bold' : 'bg-slate-50/50 hover:bg-slate-100 text-slate-700'} border border-slate-100 shadow-sm sm:shadow-none`}
                                     >
                                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${currentTab === 'union' ? 'bg-amber-100 text-amber-600' : 'bg-slate-200/80 text-slate-600'}`}>
@@ -7564,7 +7624,10 @@ E-Vedhika Support System`;
                                       </div>
                                     </button>
                                     <button
-                                      onClick={() => { setCurrentTab("emergency"); setOpenDropdown(null); }}
+                                      onClick={() => {
+                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, "Emergency Contacts చూడటానికి దయచేసి లాగిన్ అవ్వండి."); return; }
+                                        setCurrentTab("emergency"); setOpenDropdown(null);
+                                      }}
                                       className={`flex items-center gap-3 w-full p-3 sm:p-2.5 rounded-xl transition-colors text-left ${currentTab === 'emergency' ? 'bg-red-50 border-red-100 text-red-700' : 'bg-slate-50/50 hover:bg-slate-100 text-slate-700'} border border-slate-100 shadow-sm sm:shadow-none`}
                                     >
                                       <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${currentTab === 'emergency' ? 'bg-red-100 text-red-600' : 'bg-slate-200/80 text-slate-600'}`}>
@@ -7611,6 +7674,11 @@ E-Vedhika Support System`;
                                   <>
                                     <button
                                       onClick={() => {
+                                        if (!user || user.isAnonymous) {
+                                          setOpenDropdown(null);
+                                          requireLoginAlert(user, "Mana Panchayath Dashboard ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా పనిచేస్తుంది.)");
+                                          return;
+                                        }
                                         setCurrentTab("workspace");
                                         setWorkspaceActiveTool(null);
                                         setOpenDropdown(null);
@@ -7754,6 +7822,10 @@ E-Vedhika Support System`;
                       <button
                         key={menu.id}
                         onClick={() => {
+                          if (!user || user.isAnonymous) {
+                            requireLoginAlert(user, `${menu.label} చూడటానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.`);
+                            return;
+                          }
                           setCurrentTab(`custom_menu_${menu.id}`);
                         }}
                         className={`flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl whitespace-nowrap transition-all duration-200 shrink-0 border ${
@@ -8060,7 +8132,18 @@ E-Vedhika Support System`;
                     icon={item.icon}
                     active={currentTab === item.id || (item.id === "priority_services" && (currentTab === "emergency" || currentTab === "my_activity" || currentTab === "chat" || currentTab === "union"))}
                     onClick={() => {
+                      const freeSidebarIds = new Set(["home", "online_portal", "workspace", "priority_services", "feedback"]);
+                      if ((!user || user.isAnonymous) && !freeSidebarIds.has(item.id)) {
+                        setSidebarOpen(false);
+                        requireLoginAlert(user, `${item.label} చూడటానికి మరియు ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`);
+                        return;
+                      }
                       if (item.id === "workspace") {
+                        if (!user || user.isAnonymous) {
+                          handleOpenDropdown("workspace");
+                          setSidebarOpen(false);
+                          return;
+                        }
                         setCurrentTab("workspace");
                         setWorkspaceActiveTool(null);
                         handleOpenDropdown("workspace");
@@ -8108,6 +8191,11 @@ E-Vedhika Support System`;
                     icon={LayoutList}
                     active={currentTab === `custom_menu_${menu.id}`}
                     onClick={() => {
+                      if (!user || user.isAnonymous) {
+                        setSidebarOpen(false);
+                        requireLoginAlert(user, `${menu.label} చూడటానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.`);
+                        return;
+                      }
                       setCurrentTab(`custom_menu_${menu.id}`);
                       setSidebarOpen(false);
                     }}
@@ -9294,6 +9382,44 @@ E-Vedhika Support System`;
                   </motion.div>
                 )}
 
+                {(!user || user.isAnonymous) &&
+                currentTab !== "home" &&
+                currentTab !== "online_portal" &&
+                currentTab !== "feedback" &&
+                !(currentTab === "workspace" && workspaceActiveTool === "dsr") ? (
+                  authLoading || profileLoading ? (
+                    <motion.div
+                      key="tab-auth-loading"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="py-12"
+                    >
+                      <EVLogoLoader
+                        title="ఖాతా వివరాలు తనిఖీ చేస్తోంది..."
+                        subtitle="దయచేసి వేచి ఉండండి (Checking authentication...)"
+                      />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="tab-login-gate"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                    >
+                      <ToolLoginGateCard
+                        title="ఈ సెక్షన్ / టూల్"
+                        description="E-Vedhika లోని అన్ని టూల్స్, రిపోర్ట్స్, చాట్, సాఫ్ట్‌వేర్ హబ్ మరియు అప్లికేషన్ ఫార్మాట్స్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి. (Home, Feedback మరియు DSR Analyzer మాత్రమే లాగిన్ లేకుండా అందుబాటులో ఉంటాయి.)"
+                        onLogin={() => setShowAuthModal(true)}
+                        onOpenDsr={() => {
+                          setWorkspaceActiveTool("dsr");
+                          setCurrentTab("workspace");
+                        }}
+                      />
+                    </motion.div>
+                  )
+                ) : (
+                  <>
                 {currentTab === "workspace" && (
                   <motion.div
                     key="workspace"
@@ -9977,7 +10103,7 @@ E-Vedhika Support System`;
                       <ToolLoginGateCard
                         title="Excel to A4 Print & Clean PDF Formatter"
                         description="ఈ టూల్ ఉపయోగించడానికి దయచేసి మీ E-Vedhika ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer ఉచితంగా లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
-                        onLogin={() => requireLoginAlert(user, "Excel A4 Print టూల్ ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి.")}
+                        onLogin={() => setShowAuthModal(true)}
                         onOpenDsr={() => {
                           setWorkspaceActiveTool("dsr");
                           setCurrentTab("workspace");
@@ -10000,7 +10126,7 @@ E-Vedhika Support System`;
                       <ToolLoginGateCard
                         title="10-in-1 PDF Studio & Compress"
                         description="PDF కంప్రెస్, మెర్జ్, స్ప్లిట్, లాక్, Word/Excel కన్వర్షన్ కోసం దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
-                        onLogin={() => requireLoginAlert(user, "10-in-1 PDF Studio ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి.")}
+                        onLogin={() => setShowAuthModal(true)}
                         onOpenDsr={() => {
                           setWorkspaceActiveTool("dsr");
                           setCurrentTab("workspace");
@@ -10023,7 +10149,7 @@ E-Vedhika Support System`;
                       <ToolLoginGateCard
                         title="GPDP Initial Setup"
                         description="GPDP ప్లానింగ్ టూల్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
-                        onLogin={() => requireLoginAlert(user, "GPDP Initial Setup ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి.")}
+                        onLogin={() => setShowAuthModal(true)}
                         onOpenDsr={() => {
                           setWorkspaceActiveTool("dsr");
                           setCurrentTab("workspace");
@@ -10202,6 +10328,8 @@ E-Vedhika Support System`;
                       }}
                     />
                   </motion.div>
+                )}
+                  </>
                 )}
 
                 {currentTab === "online_portal" && (
@@ -11137,7 +11265,6 @@ function EditProfileModal({
           method: "POST",
           headers: {
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            "X-Admin-Auth": "true",
           },
           body: formData,
         });
@@ -14260,7 +14387,7 @@ function AdminPanel({
           await reg.update();
         }
       }
-      const res = await fetch("/api/admin/restart", { method: "POST" });
+      const res = await authFetch("/api/admin/restart", { method: "POST" });
       await logUserActivity("Initiated System Cache & Server Refresh", {
         via: "Admin Panel",
       });
@@ -14400,23 +14527,39 @@ function AdminPanel({
             Restricted Access Level: 1
           </p>
 
-          <div className="max-w-xs mx-auto">
+          <form
+            className="max-w-xs mx-auto space-y-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const inputEl = e.currentTarget.elements.namedItem("adminPanelPin") as HTMLInputElement | null;
+              const val = inputEl?.value || "";
+              const res = await verifyAdminPinSecure(val, isAdmin || isDevEmail, currentAdminPin);
+              if (res.ok) {
+                setAdminLocked(false);
+                if (inputEl) inputEl.value = "";
+                addToast("🔓 సెషన్ అన్‌లాక్ చేయబడింది!");
+              } else {
+                addToast(res.error || "తప్పు సెక్యూరిటీ PIN!");
+              }
+            }}
+          >
             <input
+              name="adminPanelPin"
               type="password"
+              maxLength={8}
               placeholder="Enter Access PIN"
-              className="w-full bg-slate-900 border-2 border-slate-800 focus:border-blue-500 p-4 rounded-2xl text-center text-2xl tracking-[1em] outline-none shadow-inner"
-              onKeyUp={(e) => {
-                const target = e.target as HTMLInputElement;
-
-                if (target.value === currentAdminPin) {
-                  setAdminLocked(false);
-                }
-              }}
+              className="w-full bg-slate-900 border-2 border-slate-800 focus:border-blue-500 p-4 rounded-2xl text-center text-2xl tracking-[0.5em] outline-none shadow-inner"
             />
-            <p className="text-[10px] text-slate-500 font-bold uppercase mt-4">
+            <button
+              type="submit"
+              className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl transition-all uppercase tracking-widest text-[11px] shadow-md cursor-pointer"
+            >
+              🔓 Unlock Admin Panel
+            </button>
+            <p className="text-[10px] text-slate-500 font-bold uppercase mt-2">
               Security PIN required to view sensitive data
             </p>
-          </div>
+          </form>
         </motion.div>
       </div>
     );
@@ -20094,12 +20237,7 @@ function DigitalWorkspaceSection({
               {(!user || user.isAnonymous) && activeTool !== "dsr" ? (
                 <ToolLoginGateCard
                   title={tools.find((t) => t.id === activeTool)?.title || "ఈ టూల్"}
-                  onLogin={() =>
-                    requireLoginAlert(
-                      user,
-                      `${tools.find((t) => t.id === activeTool)?.title || "ఈ టూల్"} ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.`
-                    )
-                  }
+                  onLogin={() => window.dispatchEvent(new Event("open-login-modal"))}
                   onOpenDsr={() => setActiveTool("dsr")}
                 />
               ) : (
@@ -23800,7 +23938,7 @@ function CustomAdUnit({ id, code, className, siteConfig }: { id: string; code?: 
   }, [code, siteConfig]);
   if (!code || !canShowAds(siteConfig)) return null;
   return (
-    <div id={id} className={className} dangerouslySetInnerHTML={{ __html: code }} />
+    <div id={id} className={className} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(code) }} />
   );
 }
 
@@ -24163,10 +24301,10 @@ function PostCard({
 
               previewContent.innerHTML = `
                 <div class="flex items-center gap-1.5 flex-wrap text-emerald-950 font-bold mb-1">
-                  <span class="truncate max-w-[200px]">📄 ${activeName}</span>
-                  <span class="bg-blue-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${activePrefix} ${activeVer}</span>
-                  <span class="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${parsed.fileType}</span>
-                  <span class="${statusColor} text-white text-[9px] px-2 py-0.5 rounded font-black uppercase">${activeStatus}</span>
+                  <span class="truncate max-w-[200px]">📄 ${escapeHtmlText(activeName)}</span>
+                  <span class="bg-blue-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${escapeHtmlText(activePrefix)} ${escapeHtmlText(activeVer)}</span>
+                  <span class="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${escapeHtmlText(parsed.fileType)}</span>
+                  <span class="${statusColor} text-white text-[9px] px-2 py-0.5 rounded font-black uppercase">${escapeHtmlText(activeStatus)}</span>
                 </div>
                 <div class="text-[10px] text-emerald-700 font-bold">
                   ⚡ ఆటోమేటిక్‌గా గుర్తించబడింది! కింద "ఫైల్ యాడ్ చేయండి" బటన్ నొక్కండి.
@@ -26097,9 +26235,8 @@ function PostForm({
 
               const response = await fetch(endpoint, {
                 method: 'POST',
-                headers: { 
-                  ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                  'X-Admin-Auth': 'true'
+                headers: {
+                  ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                 },
                 body: formData
               });
@@ -26466,7 +26603,7 @@ function PostForm({
           formData.append('file', file);
           const uploadRes = await fetch('/api/upload', {
             method: 'POST',
-            headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}), 'X-Admin-Auth': 'true' },
+            headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
             body: formData
           });
           if (uploadRes.ok) {
@@ -26497,7 +26634,7 @@ function PostForm({
             formData.append('file', file);
             const uploadRes = await fetch('/api/upload', {
               method: 'POST',
-              headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}), 'X-Admin-Auth': 'true' },
+              headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
               body: formData
             });
             if (uploadRes.ok) {
@@ -26582,7 +26719,7 @@ function PostForm({
           formData.append('file', contentFile);
           const uploadRes = await fetch('/api/upload', {
             method: 'POST',
-            headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}), 'X-Admin-Auth': 'true' },
+            headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
             body: formData
           });
           if (uploadRes.ok) {
@@ -28139,9 +28276,8 @@ function PostForm({
                            formData.append('file', file);
                            const response = await fetch('/api/upload', {
                              method: 'POST',
-                             headers: { 
-                               ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-                               'X-Admin-Auth': 'true'
+                             headers: {
+                               ...(token ? { 'Authorization': `Bearer ${token}` } : {})
                              },
                              body: formData
                            });
@@ -29862,10 +29998,10 @@ function PostDetail({
 
               previewContent.innerHTML = `
                 <div class="flex items-center gap-1.5 flex-wrap text-emerald-950 font-bold mb-1">
-                  <span class="truncate max-w-[200px]">📄 ${activeName}</span>
-                  <span class="bg-blue-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${activePrefix} ${activeVer}</span>
-                  <span class="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${parsed.fileType}</span>
-                  <span class="${statusColor} text-white text-[9px] px-2 py-0.5 rounded font-black uppercase">${activeStatus}</span>
+                  <span class="truncate max-w-[200px]">📄 ${escapeHtmlText(activeName)}</span>
+                  <span class="bg-blue-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${escapeHtmlText(activePrefix)} ${escapeHtmlText(activeVer)}</span>
+                  <span class="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded font-black">${escapeHtmlText(parsed.fileType)}</span>
+                  <span class="${statusColor} text-white text-[9px] px-2 py-0.5 rounded font-black uppercase">${escapeHtmlText(activeStatus)}</span>
                 </div>
                 <div class="text-[10px] text-emerald-700 font-bold">
                   ⚡ ఆటోమేటిక్‌గా గుర్తించబడింది! కింద "ఫైల్ యాడ్ చేయండి" బటన్ నొక్కండి.
@@ -30379,7 +30515,7 @@ function PostDetail({
                         formData.append('file', file);
                         const uploadRes = await fetch('/api/upload', {
                           method: 'POST',
-                          headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}), 'X-Admin-Auth': 'true' },
+                          headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
                           body: formData
                         });
                         if (uploadRes.ok) {

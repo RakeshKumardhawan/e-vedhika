@@ -78,7 +78,17 @@ export default defineConfig(({ mode }) => {
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,
-          navigateFallbackDenylist: [/^\/sitemap\.xml$/, /^\/sitemap\.txt$/, /^\/robots\.txt$/, /^\/ads\.txt$/],
+          navigateFallbackDenylist: [
+            /^\/sitemap\.xml$/,
+            /^\/sitemap\.txt$/,
+            /^\/robots\.txt$/,
+            /^\/ads\.txt$/,
+            /^\/uploads\//,
+            /^\/api\//,
+            /^\/proxy\//,
+            /^\/downloads\//,
+            /^\/exe\//,
+          ],
           maximumFileSizeToCacheInBytes: 25 * 1024 * 1024,
           runtimeCaching: [
             {

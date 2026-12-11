@@ -10,6 +10,7 @@ import {
 import Swal from 'sweetalert2';
 import { pushPostToSupportSystem } from '../services/supportTicketService';
 import { notifyPostUpdate, notifyEmergencyBroadcast } from '../services/telegramService';
+import { authFetch } from '../utils/authFetch';
 import { 
   AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, Legend
 } from 'recharts';
@@ -103,7 +104,7 @@ export function SuperAdminDashboard({
     setWelcomeReportLoading(true);
     setShowWelcomeReportModal(true);
     try {
-      const res = await fetch('/api/admin/broadcast-welcome-messages');
+      const res = await authFetch('/api/admin/broadcast-welcome-messages');
       const data = await res.json();
       if (data.success) {
         setWelcomeReportData(data);
@@ -197,7 +198,7 @@ export function SuperAdminDashboard({
     const fetchRealHealth = async () => {
       const pingStart = Date.now();
       try {
-        const res = await fetch('/api/admin/system-health');
+        const res = await authFetch('/api/admin/system-health');
         if (res.ok && isMounted) {
           const data = await res.json();
           const pingDuration = Date.now() - pingStart;

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, query, orderBy, onSnapshot, updateDoc, doc, addDoc, getDocs } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { Mail, CheckCircle, Clock, AlertCircle, Send, MessageSquare } from 'lucide-react';
+import { authFetch } from '../../utils/authFetch';
 
 export function AdminInbox({ user }: any) {
   const [tickets, setTickets] = useState<any[]>([]);
@@ -33,7 +34,7 @@ export function AdminInbox({ user }: any) {
     const text = replyText.trim();
     setReplyText("");
     try {
-      const res = await fetch("/api/support/reply", {
+      const res = await authFetch("/api/support/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

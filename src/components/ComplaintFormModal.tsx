@@ -12,6 +12,7 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
   const [contactNo, setContactNo] = useState(userProfile?.phone || "");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [hpWebsite, setHpWebsite] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fileName, setFileName] = useState("");
   const [successTicketId, setSuccessTicketId] = useState<string | null>(null);
@@ -20,12 +21,35 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (hpWebsite.trim()) {
+      setSuccessTicketId("EV-Sup-00");
+      return;
+    }
+    const lastTs = Number(sessionStorage.getItem("ev_complaint_ts") || "0");
+    if (Date.now() - lastTs < 15000) {
+      Swal.fire({
+        icon: 'info',
+        title: 'దయచేసి వేచి ఉండండి',
+        text: '15 సెకన్ల తర్వాత మళ్ళీ టికెట్ సమర్పించండి.',
+        confirmButtonColor: '#005bb5'
+      });
+      return;
+    }
 
     if (!moduleName || !subModule || !contactNo || !subject || !message) {
       Swal.fire({
         icon: 'warning',
         title: 'అన్ని వివరాలు తప్పనిసరి',
         text: 'దయచేసి గుర్తు (*) ఉన్న అన్ని ఫీల్డ్స్ పూరించండి.',
+        confirmButtonColor: '#005bb5'
+      });
+      return;
+    }
+    if (subject.trim().length > 200 || message.trim().length > 3500) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'పరిమితి మించింది',
+        text: 'దయచేసి క్లుప్తంగా వివరాలు నమోదు చేయండి.',
         confirmButtonColor: '#005bb5'
       });
       return;
@@ -89,6 +113,7 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
         addToast(`టికెట్ విజయవంతంగా సమర్పించబడింది! నెంబర్: #${trackingNumber}`);
       }
 
+      sessionStorage.setItem("ev_complaint_ts", String(Date.now()));
       setSuccessTicketId(trackingNumber);
     } catch (err) {
       console.error("Error submitting support request:", err);
@@ -166,6 +191,17 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
           </div>
         ) : (
         <form onSubmit={handleSubmit} className="p-4 sm:p-6 lg:p-8 space-y-6">
+          {/* Invisible honeypot against bots */}
+          <input
+            type="text"
+            name="_hp_website"
+            value={hpWebsite}
+            onChange={(e) => setHpWebsite(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
           
           {/* Top Radios Card */}
           <div className="bg-white border border-slate-200 p-4 sm:px-6 rounded-[2px] flex flex-wrap items-center gap-8 sm:gap-16 shadow-sm">

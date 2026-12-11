@@ -1,14 +1,28 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
 import type { ComponentProps } from 'react';
 import { parseYouTubeEmbedUrl } from '../utils/youtube';
 
 type ReactMarkdownProps = ComponentProps<typeof ReactMarkdown>;
 
+const SAFE_MARKDOWN_SCHEMA = {
+  ...defaultSchema,
+  tagNames: [...(defaultSchema.tagNames || []), 'mark', 'u', 's', 'figure', 'figcaption'],
+  attributes: {
+    ...(defaultSchema.attributes || {}),
+    '*': [...((defaultSchema.attributes || {})['*'] || []), 'className'],
+  },
+};
+
 export function SafeMarkdown(props: ReactMarkdownProps) {
+  const incomingPlugins = Array.isArray(props.rehypePlugins) ? props.rehypePlugins : [];
+  const safeRehypePlugins = [...incomingPlugins, [rehypeSanitize, SAFE_MARKDOWN_SCHEMA]] as any;
+
   return (
     <ReactMarkdown
       {...props}
+      rehypePlugins={safeRehypePlugins}
       components={{
         p: ({ node, children, ...rest }) => {
           return <div {...rest}>{children}</div>;

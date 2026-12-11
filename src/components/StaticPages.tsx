@@ -6,6 +6,7 @@ import { db } from "../../firebase";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
 import { PracticalTutorialsHub } from "./KnowledgeHub";
 
 // Default Static Data
@@ -208,7 +209,7 @@ const MarkdownRenderer = ({ content, loading }: { content: string; loading: bool
     <div className="prose prose-slate max-w-none space-y-4">
       <ReactMarkdown
         remarkPlugins={[remarkBreaks]}
-        rehypePlugins={[rehypeRaw]}
+        rehypePlugins={[rehypeRaw, rehypeSanitize]}
         components={{
           h1: ({ node, ...props }) => <h1 className="text-2xl font-black text-slate-900 mt-6 mb-3" {...props} />,
           h2: ({ node, ...props }) => <h2 className="text-xl font-bold text-slate-900 mt-5 mb-2" {...props} />,
@@ -319,12 +320,23 @@ export function ContactPage() {
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [hpWebsite, setHpWebsite] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<"idle" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
 
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (hpWebsite.trim()) {
+      setSubmitStatus("success");
+      return;
+    }
+    const lastSub = Number(sessionStorage.getItem("ev_contact_ts") || "0");
+    if (Date.now() - lastSub < 15000) {
+      setErrorMsg("దయచేసి మరో 15 సెకన్ల తర్వాత మళ్ళీ సందేశం పంపండి.");
+      setSubmitStatus("error");
+      return;
+    }
     if (!name.trim() || !email.trim() || !subject.trim() || !message.trim()) {
       setErrorMsg("దయచేసి అన్ని వివరాలను (పేరు, ఇమెయిల్, విషయం, సందేశం) నింపండి.");
       setSubmitStatus("error");
@@ -365,6 +377,7 @@ export function ContactPage() {
         }),
       }).catch(() => {});
 
+      sessionStorage.setItem("ev_contact_ts", String(Date.now()));
       setSubmitStatus("success");
       setName("");
       setEmail("");
@@ -463,6 +476,17 @@ export function ContactPage() {
           )}
 
           <form onSubmit={handleContactSubmit} className="space-y-4 mt-5">
+            {/* Invisible honeypot field against automated bots */}
+            <input
+              type="text"
+              name="_hp_website"
+              value={hpWebsite}
+              onChange={(e) => setHpWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-black text-slate-700 mb-1.5">

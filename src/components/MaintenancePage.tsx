@@ -110,15 +110,36 @@ export function MaintenancePage({
     }
   };
 
-  // PIN Admin Login Bypass
-  const handlePinBypass = (e: React.FormEvent) => {
+  // Server-verified Admin PIN bypass for maintenance mode
+  const handlePinBypass = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (adminPin === "1234" || adminPin === "9999" || adminPin === "0000") {
-      localStorage.setItem("evedhika_admin_override", "true");
-      if (onAdminLoginSuccess) onAdminLoginSuccess();
-      window.location.reload();
-    } else {
-      setAuthError("తప్పు సెక్యూరిటీ పిన్ (Invalid Admin Security PIN)");
+    if (!auth.currentUser) {
+      setAuthError("దయచేసి ముందుగా పై Google / Admin Account తో లాగిన్ చేయండి. (Sign in with Admin account first)");
+      return;
+    }
+    try {
+      setAuthLoading(true);
+      setAuthError("");
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch("/api/admin/verify-pin", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ pin: adminPin.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.valid) {
+        if (onAdminLoginSuccess) onAdminLoginSuccess();
+        window.location.reload();
+      } else {
+        setAuthError(data?.error || "తప్పు సెక్యూరిటీ పిన్ (Invalid Admin Security PIN)");
+      }
+    } catch {
+      setAuthError("పిన్ ధృవీకరణ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.");
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -253,7 +274,7 @@ export function MaintenancePage({
           {isAdmin ? (
             <button
               onClick={() => {
-                localStorage.setItem("evedhika_admin_override", "true");
+                if (onAdminLoginSuccess) onAdminLoginSuccess();
                 window.location.reload();
               }}
               className="w-full sm:w-auto px-6 py-3.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-2xl transition-all shadow-lg flex items-center justify-center gap-2 text-sm"
@@ -325,13 +346,13 @@ export function MaintenancePage({
               <div className="flex-grow border-t border-slate-800"></div>
             </div>
 
-            {/* Quick PIN Bypass Form */}
+            {/* Verified Admin PIN Form */}
             <form onSubmit={handlePinBypass} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-400 mb-1">Admin Security PIN (1234):</label>
+                <label className="block text-[11px] font-bold text-slate-400 mb-1">Admin Security PIN (After Google/Admin Sign-In):</label>
                 <input
                   type="password"
-                  placeholder="Enter 4-digit PIN"
+                  placeholder="Enter Admin PIN"
                   value={adminPin}
                   onChange={(e) => setAdminPin(e.target.value)}
                   className="w-full p-3 bg-slate-950 border border-slate-800 rounded-2xl font-mono text-center text-lg text-white font-bold focus:outline-none focus:border-amber-500"

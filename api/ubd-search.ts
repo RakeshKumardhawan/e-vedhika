@@ -5,9 +5,19 @@ import { fetchAndParseUbdLive } from "./_lib/ubdLiveParser.js";
  * Provides low-latency Indian-egress live NIC UBDMIS lookups for all 13,000+ GPs.
  */
 export default async function handler(req: any, res: any) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
+  const origin = String(req.headers?.origin || "");
+  const allowedOrigins = new Set([
+    "https://www.e-vedhika.in",
+    "https://e-vedhika.in",
+    "https://e-vedhika-258f2.web.app",
+    "https://e-vedhika-258f2.firebaseapp.com",
+  ]);
+  if (allowedOrigins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
 
   if (req.method === "OPTIONS") {

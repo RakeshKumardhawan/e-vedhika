@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { checkAdminAccess } from './UnderConstruction';
+import { authFetch } from '../utils/authFetch';
 import {
   AdminLinkManagerModal,
   loadCustomPortalLinks,
@@ -236,9 +237,13 @@ export function OnlinePortalSuite({
     setActiveMixRecipeId(recipe.id);
     setIsRunningRobotMix(true);
     try {
-      const resp = await fetch("/api/epanchayat/robot-mix", {
+      const unlockToken = typeof sessionStorage !== "undefined" ? sessionStorage.getItem("ev_portal_unlock_token") : null;
+      const resp = await authFetch("/api/epanchayat/robot-mix", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(unlockToken ? { "x-portal-unlock-token": unlockToken } : {}),
+        },
         body: JSON.stringify({
           sources: recipe.sources,
           mergeMode: recipe.mergeMode,

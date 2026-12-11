@@ -8,11 +8,25 @@ import { generateTicketTrackingNumber, notifySupportTicketToTelegram } from '../
 export function ContactAdminModal({ user, userProfile, onClose }: any) {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
+  const [hpWebsite, setHpWebsite] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async () => {
+    if (hpWebsite.trim()) {
+      onClose();
+      return;
+    }
+    const lastTs = Number(sessionStorage.getItem("ev_contact_admin_ts") || "0");
+    if (Date.now() - lastTs < 15000) {
+      Swal.fire("Wait", "దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి.", "info");
+      return;
+    }
     if (!subject.trim() || !message.trim()) {
       Swal.fire("Error", "దయచేసి అన్ని వివరాలు పూరించండి", "warning");
+      return;
+    }
+    if (subject.trim().length > 200 || message.trim().length > 3000) {
+      Swal.fire("Error", "సందేశం పరిమితి మించిపోయింది.", "warning");
       return;
     }
 
@@ -53,6 +67,7 @@ export function ContactAdminModal({ user, userProfile, onClose }: any) {
         message: message.trim()
       }).catch(console.error);
 
+      sessionStorage.setItem("ev_contact_admin_ts", String(Date.now()));
       Swal.fire({
         icon: "success",
         title: "సందేశం పంపబడింది!",
@@ -87,6 +102,17 @@ export function ContactAdminModal({ user, userProfile, onClose }: any) {
         </div>
 
         <div className="p-6 space-y-5">
+          {/* Invisible honeypot */}
+          <input
+            type="text"
+            name="_hp_website"
+            value={hpWebsite}
+            onChange={(e) => setHpWebsite(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
           <div className="space-y-1.5">
             <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-1">Subject</label>
             <input 

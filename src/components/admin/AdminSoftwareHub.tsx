@@ -381,6 +381,12 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     if (!res.ok || !data?.url) {
       throw new Error(data?.error || `Cloudflare R2 upload failed (HTTP ${res.status})`);
     }
+    if (!data.r2 && addToast) {
+      addToast(
+        `'${file.name}' Cloudflare R2 లోకి కాకుండా లోకల్ /uploads లో సేవ్ అయింది — R2 కీస్ చెక్ చేయండి.`,
+        "error"
+      );
+    }
     if (onProgress) onProgress(100);
     return data.url;
   };

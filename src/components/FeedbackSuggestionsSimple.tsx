@@ -116,6 +116,7 @@ export function FeedbackSuggestionsSimple({
   const [customCategory, setCustomCategory] = useState("");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
+  const [hpWebsite, setHpWebsite] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const guestUid = useMemo(() => getGuestUid(), []);
 
@@ -147,8 +148,21 @@ export function FeedbackSuggestionsSimple({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (hpWebsite.trim()) {
+      setActiveSubTab("all");
+      return;
+    }
+    const lastTs = Number(sessionStorage.getItem("ev_feedback_ts") || "0");
+    if (Date.now() - lastTs < 15000) {
+      addToast("దయచేసి 15 సెకన్ల తర్వాత మళ్ళీ సమర్పించండి.", "error");
+      return;
+    }
     if (!name.trim() || !message.trim()) {
       addToast("దయచేసి మీ పేరు మరియు సమస్య / సూచన వివరాలను నమోదు చేయండి.", "error");
+      return;
+    }
+    if (name.trim().length > 100 || message.trim().length > 3000) {
+      addToast("సందేశం పరిమితి మించిపోయింది.", "error");
       return;
     }
     setIsSubmitting(true);
@@ -181,6 +195,7 @@ export function FeedbackSuggestionsSimple({
         isGuestSubmission: !user?.uid,
         source: isFeedbackPortal ? "feedback_portal" : "legacy_suggestions",
       });
+      sessionStorage.setItem("ev_feedback_ts", String(Date.now()));
       setCustomCategory("");
       setTitle("");
       setMessage("");
@@ -547,6 +562,17 @@ export function FeedbackSuggestionsSimple({
             )}
 
             <div>
+              {/* Invisible anti-bot honeypot */}
+              <input
+                type="text"
+                name="_hp_website"
+                value={hpWebsite}
+                onChange={(e) => setHpWebsite(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+              />
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Problem / Suggestion Details *
               </label>
