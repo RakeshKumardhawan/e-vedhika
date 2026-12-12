@@ -12,11 +12,22 @@ export interface UpdateEntry {
 
 export const SYSTEM_UPDATES: UpdateEntry[] = [
   {
+    id: "sys_v120_security_online_portal",
+    version: "V1.2.0",
+    time: Date.parse("2026-12-12T13:15:00+05:30"),
+    date: "12 Dec 2026",
+    badge: "LATEST",
+    title: "Online Portal Admin Studio, Security Hardening & Live Status Relay 🚀",
+    description: "పూర్తిస్థాయి సెక్యూరిటీ & యాంటీ-స్పామ్ రక్షణ, లైవ్ టెలిగ్రామ్ సింక్, /online_portal లోనే Admin Studio (Custom Modules, Links & Test Passwords మేనేజ్‌మెంట్) మరియు www.e-vedhika.in కోసం లైవ్ ప్రభుత్వ పోర్టల్ స్టేటస్ రీలే విడుదల చేయబడ్డాయి.",
+    color: "bg-emerald-700",
+    isHot: true
+  },
+  {
     id: "sys_v110_support_ubd",
     version: "V1.1.0",
     time: 1796666400000,
     date: "07 Dec 2026",
-    badge: "LATEST",
+    badge: "UPDATE",
     title: "Support Chat Live Alerts, UBD Live Sync & Software Hub Updates 🚀",
     description: "యూజర్ Support Chat పంపిన వెంటనే Admin కు బెల్ నోటిఫికేషన్, సౌండ్, హెడర్ బ్యాడ్జ్ మరియు టెలిగ్రామ్ అలర్ట్ ఫీచర్, UBD లైవ్ సర్వర్ సింక్ మరియు Software Hub సెర్చ్ మెరుగుదలలు విడుదల చేయబడ్డాయి.",
     color: "bg-indigo-700",

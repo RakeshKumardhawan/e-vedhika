@@ -3,10 +3,12 @@ import {
   ArrowLeft, Globe, Eye, EyeOff, Check, RotateCw, RefreshCw, 
   Download, Search, BarChart3, FileSpreadsheet, Building2, 
   Layers, LogOut, UserCheck, PlusCircle, Save, HelpCircle,
-  ChevronRight, Building, Filter, Settings, ExternalLink, Link2, Lock, Sparkles, Play, Printer
+  ChevronRight, Building, Filter, Settings, ExternalLink, Link2, Lock, Sparkles, Play, Printer, KeyRound, Plus, ShieldCheck
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { checkAdminAccess } from './UnderConstruction';
+import { PortalPasscodeManagerModal } from './PortalPasscodeManager';
+import { PortalStudioModal } from './PortalStudioModal';
 import { authFetch } from '../utils/authFetch';
 import {
   AdminLinkManagerModal,
@@ -18,6 +20,8 @@ import {
   DEFAULT_PORTAL_ROLE_CONFIG,
   detectPortalRoleFromProfile,
   OnlinePortalRoleConfig,
+  PortalConfigMode,
+  PortalCustomModule,
   PORTAL_ROLE_LABELS,
   PortalReportId,
   PortalRole,
@@ -114,6 +118,9 @@ export function OnlinePortalSuite({
   const [roleConfig, setRoleConfig] = useState<OnlinePortalRoleConfig>(DEFAULT_PORTAL_ROLE_CONFIG);
   const [adminPreviewRole, setAdminPreviewRole] = useState<PortalRole | null>(initialPreviewRole || null);
   const [isAdminLinksOpen, setIsAdminLinksOpen] = useState(false);
+  const [isPasswordsModalOpen, setIsPasswordsModalOpen] = useState(false);
+  const [isStudioModalOpen, setIsStudioModalOpen] = useState(false);
+  const [activeCustomModuleId, setActiveCustomModuleId] = useState<string | null>(null);
 
   // Robot Master Mix Execution State
   const [activeMixRecipeId, setActiveMixRecipeId] = useState<string>("");
@@ -217,11 +224,25 @@ export function OnlinePortalSuite({
   const handleAdminSwitchPreviewRole = (nextRole: PortalRole) => {
     setAdminPreviewRole(nextRole);
     setUserLevel(nextRole);
+    setActiveCustomModuleId(null);
     const allowed = roleConfig.roleReports[nextRole] || DEFAULT_PORTAL_ROLE_CONFIG.roleReports[nextRole];
     const nextDefault = roleConfig.defaultReportByRole[nextRole];
     setActiveReport(allowed.includes(nextDefault) ? nextDefault : allowed[0] || 'full_portal');
     setSelectedMandalForDrilldown(null);
   };
+
+  const visibleCustomModules = useMemo(
+    () =>
+      (roleConfig.customModules || []).filter(
+        (m) => m.active && m.roles.includes(userLevel)
+      ),
+    [roleConfig.customModules, userLevel]
+  );
+
+  const activeCustomModule = useMemo(
+    () => visibleCustomModules.find((m) => m.id === activeCustomModuleId) || null,
+    [visibleCustomModules, activeCustomModuleId]
+  );
 
   const visibleCustomLinks = useMemo(
     () => customLinks.filter((l) => l.roles.includes(userLevel)),
@@ -841,6 +862,7 @@ export function OnlinePortalSuite({
 
   // Scrape trigger
   const handleTriggerScrape = (reportKey: PortalReportId) => {
+    setActiveCustomModuleId(null);
     setActiveReport(reportKey);
     setIsScrapingLive(true);
     setScrapeProgress(25);
@@ -988,6 +1010,39 @@ export function OnlinePortalSuite({
               తెలంగాణ e-Panchayat లైవ్ డిపార్ట్‌మెంటల్ సెషన్: జీరో-వెయిట్ రోబోట్ ఇంజిన్ ద్వారా ఆటోమేటిక్ క్యాప్చా సొల్యూషన్, రియల్ SMS OTP మరియు GM-R 14.1 బ్యాలెన్స్ ఎంట్రీ కన్సోల్.
             </p>
           </div>
+          {(isSuperAdmin || checkAdminAccess()) && !embeddedInAdmin && (
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsStudioModalOpen(true)}
+                className="px-4 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs flex items-center gap-2 shadow-lg cursor-pointer transition-all"
+              >
+                <Plus size={15} />
+                <span>➕ Modules &amp; Reports Studio</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPasswordsModalOpen(true)}
+                className="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs flex items-center gap-2 shadow-lg cursor-pointer transition-all"
+              >
+                <KeyRound size={15} />
+                <span>🔑 Passwords Manage</span>
+              </button>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.history.pushState({}, "", "/admin");
+                    onNavigateTab("admin");
+                  }}
+                  className="px-3.5 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-black text-xs flex items-center gap-1.5 border border-white/20 cursor-pointer transition-all"
+                >
+                  <ShieldCheck size={14} />
+                  <span>Admin Panel</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -1383,15 +1438,25 @@ export function OnlinePortalSuite({
                 <span className="px-2.5 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-[10px] font-black text-indigo-200">
                   {roleConfig.portalMode === 'auto' ? '⚡ Auto Designation' : '🎛️ Admin Selected'} ({allowedReportsForRole.length} Reports)
                 </span>
-                {(isSuperAdmin || checkAdminAccess()) && (
-                  <button
-                    type="button"
-                    onClick={() => setIsAdminLinksOpen(true)}
-                    className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <Settings size={13} />
-                    <span>Admin Links ({customLinks.length})</span>
-                  </button>
+                {(isSuperAdmin || embeddedInAdmin || checkAdminAccess()) && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setIsStudioModalOpen(true)}
+                      className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <Plus size={13} />
+                      <span>Add Modules ({(roleConfig.customModules || []).length})</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsAdminLinksOpen(true)}
+                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <Settings size={13} />
+                      <span>Admin Links ({customLinks.length})</span>
+                    </button>
+                  </>
                 )}
                 {embeddedInAdmin && modalStep === 'console' ? (
                   <button
@@ -1483,14 +1548,14 @@ export function OnlinePortalSuite({
                 type="button"
                 onClick={() => handleTriggerScrape(tab.id as any)}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer shadow-xs flex flex-col justify-between space-y-2 ${
-                  activeReport === tab.id
+                  !activeCustomModule && activeReport === tab.id
                     ? `${tab.color} ring-2 ring-blue-600/20 font-black`
                     : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 font-bold'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <tab.icon size={18} className="text-blue-700" />
-                  {activeReport === tab.id && (
+                  {!activeCustomModule && activeReport === tab.id && (
                     <Check size={16} className="text-emerald-600" />
                   )}
                 </div>
@@ -1504,6 +1569,60 @@ export function OnlinePortalSuite({
                 </div>
               </button>
             ))}
+
+            {/* Admin-Added Dynamic Custom Modules */}
+            {visibleCustomModules.map((cmod) => {
+              const isSelected = activeCustomModule?.id === cmod.id;
+              return (
+                <button
+                  key={cmod.id}
+                  type="button"
+                  onClick={() => setActiveCustomModuleId(cmod.id)}
+                  className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer shadow-xs flex flex-col justify-between space-y-2 ${
+                    isSelected
+                      ? 'border-indigo-600 bg-indigo-50/90 text-indigo-950 ring-2 ring-indigo-600/20 font-black'
+                      : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 font-bold'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <Layers size={18} className="text-indigo-700" />
+                    {isSelected && <Check size={16} className="text-emerald-600" />}
+                  </div>
+                  <div>
+                    <div className="text-xs sm:text-sm font-black leading-tight">
+                      {cmod.title}
+                    </div>
+                    <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
+                      {cmod.subtitle || 'Admin Custom Module'}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+
+            {/* Admin 1-Click Add Module Tile */}
+            {(isSuperAdmin || embeddedInAdmin || checkAdminAccess()) && (
+              <button
+                type="button"
+                onClick={() => setIsStudioModalOpen(true)}
+                className="p-3.5 rounded-2xl border-2 border-dashed border-emerald-400 bg-emerald-50/40 hover:bg-emerald-50 text-emerald-900 text-left transition-all cursor-pointer flex flex-col justify-between space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <Plus size={18} className="text-emerald-700" />
+                  <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-900">
+                    Admin
+                  </span>
+                </div>
+                <div>
+                  <div className="text-xs sm:text-sm font-black leading-tight">
+                    ➕ కొత్త Module యాడ్ చేయి
+                  </div>
+                  <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
+                    Add Module / Link / Report
+                  </div>
+                </div>
+              </button>
+            )}
           </div>
 
           {/* Role-Assigned Custom Reports & Entries (Configured by Admin) */}
@@ -1608,6 +1727,69 @@ export function OnlinePortalSuite({
             </div>
           )}
 
+          {activeCustomModule ? (
+            <div className="bg-white rounded-3xl border border-indigo-200 shadow-sm p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black uppercase">
+                    <Layers size={12} />
+                    <span>Custom Module / Report</span>
+                  </span>
+                  <h2 className="text-lg sm:text-xl font-black text-slate-900 mt-1.5">
+                    {activeCustomModule.title}
+                  </h2>
+                  {activeCustomModule.subtitle && (
+                    <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                      {activeCustomModule.subtitle}
+                    </p>
+                  )}
+                </div>
+                {(isSuperAdmin || embeddedInAdmin || checkAdminAccess()) && (
+                  <button
+                    type="button"
+                    onClick={() => setIsStudioModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-black cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Settings size={14} />
+                    <span>Edit / Manage Module</span>
+                  </button>
+                )}
+              </div>
+
+              {activeCustomModule.descriptionTe && (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                  {activeCustomModule.descriptionTe}
+                </div>
+              )}
+
+              {activeCustomModule.targetUrl ? (
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCustomLink(activeCustomModule.targetUrl!)}
+                    className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 cursor-pointer shadow-sm"
+                  >
+                    <Globe size={15} />
+                    <span>⚡ Live Portal Proxy లో రిపోర్ట్ ఓపెన్ చేయండి</span>
+                  </button>
+                  <a
+                    href={normalizeEpanchayatTarget(activeCustomModule.targetUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center gap-1.5"
+                  >
+                    <ExternalLink size={14} />
+                    <span>Open Direct Official Tab</span>
+                  </a>
+                </div>
+              ) : (
+                <div className="text-xs text-slate-500 font-semibold">
+                  ఈ కస్టమ్ మాడ్యూల్ కోసం అడ్మిన్ ప్యానెల్ నుండి టార్గెట్ URL లేదా లింక్స్ జతచేయవచ్చు.
+                </div>
+              )}
+            </div>
+          ) : (
+          <>
           {/* =================================================================== */}
           {/* TAB 1: BALANCE REPORT (BRANCHED FOR GP vs MANDAL vs DISTRICT)        */}
           {/* =================================================================== */}
@@ -2418,12 +2600,10 @@ export function OnlinePortalSuite({
               </div>
             </div>
           )}
-        </div>
-      )}
 
-      {/* =================================================================== */}
-      {/* TAB 8: ZERO-OFFLINE ROBOT MASTER MIX EXECUTION CONSOLE             */}
-      {/* =================================================================== */}
+          {/* =================================================================== */}
+          {/* TAB 8: ZERO-OFFLINE ROBOT MASTER MIX EXECUTION CONSOLE             */}
+          {/* =================================================================== */}
       {activeReport === 'robot_mix' && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -2629,6 +2809,10 @@ export function OnlinePortalSuite({
           )}
         </div>
       )}
+      </>
+      )}
+    </div>
+  )}
       <AdminLinkManagerModal
         isOpen={isAdminLinksOpen}
         onClose={() => setIsAdminLinksOpen(false)}
@@ -2636,6 +2820,22 @@ export function OnlinePortalSuite({
         onLinksChanged={setCustomLinks}
         onTestOpenLink={handleOpenCustomLink}
       />
+      {isPasswordsModalOpen && (
+        <PortalPasscodeManagerModal
+          onClose={() => setIsPasswordsModalOpen(false)}
+          addToast={addToast}
+        />
+      )}
+      {isStudioModalOpen && (
+        <PortalStudioModal
+          roleConfig={roleConfig}
+          onConfigUpdated={setRoleConfig}
+          onOpenLinksModal={() => setIsAdminLinksOpen(true)}
+          onOpenPasswordsModal={() => setIsPasswordsModalOpen(true)}
+          onClose={() => setIsStudioModalOpen(false)}
+          addToast={addToast}
+        />
+      )}
     </div>
   );
 }

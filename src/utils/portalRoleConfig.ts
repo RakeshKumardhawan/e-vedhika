@@ -35,6 +35,27 @@ export interface RobotMixRecipe {
   createdAt: number;
 }
 
+export type PortalModuleColorTheme =
+  | "emerald"
+  | "blue"
+  | "indigo"
+  | "amber"
+  | "purple"
+  | "cyan"
+  | "rose";
+
+export interface PortalCustomModule {
+  id: string;
+  title: string;
+  subtitle?: string;
+  descriptionTe?: string;
+  targetUrl?: string;
+  roles: PortalRole[];
+  colorTheme: PortalModuleColorTheme;
+  active: boolean;
+  createdAt: number;
+}
+
 export interface PortalReportModuleMeta {
   id: PortalReportId;
   labelEn: string;
@@ -163,6 +184,7 @@ export interface OnlinePortalRoleConfig {
   roleReports: Record<PortalRole, PortalReportId[]>;
   defaultReportByRole: Record<PortalRole, PortalReportId>;
   robotMixRecipes: RobotMixRecipe[];
+  customModules: PortalCustomModule[];
   updatedAt: number;
 }
 
@@ -182,6 +204,7 @@ export const DEFAULT_PORTAL_ROLE_CONFIG: OnlinePortalRoleConfig = {
     district: "robot_mix",
   },
   robotMixRecipes: DEFAULT_ROBOT_MIX_RECIPES,
+  customModules: [],
   updatedAt: 0,
 };
 
@@ -238,6 +261,36 @@ export function normalizePortalRoleConfig(raw: any): OnlinePortalRoleConfig {
         }))
     : DEFAULT_ROBOT_MIX_RECIPES;
 
+  const VALID_COLORS = new Set<PortalModuleColorTheme>([
+    "emerald",
+    "blue",
+    "indigo",
+    "amber",
+    "purple",
+    "cyan",
+    "rose",
+  ]);
+  const customModules: PortalCustomModule[] = Array.isArray(raw.customModules)
+    ? raw.customModules
+        .filter((m: any) => m && typeof m.title === "string" && m.title.trim())
+        .map((m: any, idx: number) => {
+          const roles = Array.isArray(m.roles)
+            ? m.roles.filter((r: any): r is PortalRole => VALID_ROLES.has(r))
+            : [];
+          return {
+            id: String(m.id || `mod_${idx}_${Date.now()}`),
+            title: String(m.title).trim(),
+            subtitle: String(m.subtitle || "").trim(),
+            descriptionTe: String(m.descriptionTe || "").trim(),
+            targetUrl: String(m.targetUrl || "").trim(),
+            roles: roles.length > 0 ? roles : ["gp", "mandal", "dlpo", "district"],
+            colorTheme: VALID_COLORS.has(m.colorTheme) ? m.colorTheme : "indigo",
+            active: m.active !== false,
+            createdAt: typeof m.createdAt === "number" ? m.createdAt : Date.now(),
+          };
+        })
+    : [];
+
   return {
     portalMode: raw.portalMode === "custom" ? "custom" : "auto",
     publicOfficerAccess: Boolean(raw.publicOfficerAccess),
@@ -249,6 +302,7 @@ export function normalizePortalRoleConfig(raw: any): OnlinePortalRoleConfig {
       district: resolveDefault("district"),
     },
     robotMixRecipes: robotMixRecipes.length > 0 ? robotMixRecipes : DEFAULT_ROBOT_MIX_RECIPES,
+    customModules,
     updatedAt: typeof raw.updatedAt === "number" ? raw.updatedAt : Date.now(),
   };
 }

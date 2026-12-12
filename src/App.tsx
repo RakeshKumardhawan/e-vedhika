@@ -3948,6 +3948,22 @@ e-Vedhika Support System`;
     return Array.from(merged.values());
   }, [updates]);
 
+  const latestReleaseMeta = useMemo(() => {
+    const active = allUpdates
+      .filter((u) => u?.status?.toLowerCase?.() !== "deleted")
+      .map((u) => ({
+        ...u,
+        _ts: Number(u?.time) || (u?.date ? Date.parse(u.date) : 0) || 0,
+      }))
+      .sort((a, b) => b._ts - a._ts);
+    const newest = active[0];
+    const newestVersioned = active.find((u) => typeof u?.version === "string" && u.version.trim());
+    return {
+      version: newestVersioned?.version || SYSTEM_UPDATES[0]?.version || "V1.2.0",
+      time: (newest?._ts && newest._ts > 0 ? newest._ts : 0) || SYSTEM_UPDATES[0]?.time || Date.now(),
+    };
+  }, [allUpdates]);
+
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifTab, setNotifTab] = useState<"all" | "system" | "likes" | "comments" | "messages">("all");
@@ -8262,13 +8278,13 @@ E-Vedhika Support System`;
                     </span>
                   </div>
                   <span className="text-[9px] font-bold text-slate-400 mt-1">
-                    Version {SYSTEM_UPDATES[0]?.version} •{" "}
-                    {new Date(SYSTEM_UPDATES[0]?.time).toLocaleDateString(
+                    Version {latestReleaseMeta.version} •{" "}
+                    {new Date(latestReleaseMeta.time).toLocaleDateString(
                       "en-GB",
                       { day: "2-digit", month: "2-digit", year: "numeric" },
                     )}{" "}
                     •{" "}
-                    {new Date(SYSTEM_UPDATES[0]?.time).toLocaleTimeString(
+                    {new Date(latestReleaseMeta.time).toLocaleTimeString(
                       "en-GB",
                       { hour: "2-digit", minute: "2-digit" },
                     )}
@@ -9223,7 +9239,7 @@ E-Vedhika Support System`;
                                 <div className="flex items-center gap-1.5 transition-transform duration-200 hover:scale-105 cursor-default">
                                   <Package className="w-3.5 h-3.5 text-[#fbe947]" />
                                   <span>
-                                    {SYSTEM_UPDATES[0]?.version || "V1.6.2"}
+                                    {latestReleaseMeta.version}
                                     <span className="text-white/80 ml-1">VER</span>
                                   </span>
                                 </div>
@@ -9231,9 +9247,7 @@ E-Vedhika Support System`;
                                 <div className="flex items-center gap-1.5 transition-transform duration-200 hover:scale-105 cursor-default">
                                   <RefreshCw className="w-3.5 h-3.5 text-[#fbe947]" />
                                   <span>
-                                    {SYSTEM_UPDATES[0]?.time
-                                      ? new Date(SYSTEM_UPDATES[0].time).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" })
-                                      : "30/05/26"}
+                                    {new Date(latestReleaseMeta.time).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" })}
                                     <span className="text-white/80 ml-1">UPDATED</span>
                                   </span>
                                 </div>
@@ -9497,7 +9511,7 @@ E-Vedhika Support System`;
                         />
                         <span className="text-[11px] font-black text-blue-600 uppercase tracking-widest">
                           Platform Evolution • Latest:{" "}
-                          {SYSTEM_UPDATES[0]?.version}
+                          {latestReleaseMeta.version}
                         </span>
                       </div>
                       <h2 className="text-4xl lg:text-6xl font-black text-slate-900 tracking-tighter mb-4">
@@ -9509,7 +9523,7 @@ E-Vedhika Support System`;
                       </p>
                       <p className="text-[10px] text-blue-400 font-black uppercase tracking-[0.3em] mt-4">
                         Last Update Applied:{" "}
-                        {new Date(SYSTEM_UPDATES[0]?.time).toLocaleString(
+                        {new Date(latestReleaseMeta.time).toLocaleString(
                           "en-GB",
                           {
                             day: "2-digit",
@@ -14621,7 +14635,21 @@ function AdminPanel({
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3 flex-wrap">
+            {isEffectiveAdmin && setCurrentTab && (
+              <button
+                type="button"
+                onClick={() => {
+                  window.history.pushState({}, "", "/online_portal");
+                  setCurrentTab("online_portal");
+                }}
+                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-[11px] font-black uppercase tracking-wider shadow-lg shadow-emerald-600/20 hover:scale-[1.03] transition-all flex items-center gap-2 cursor-pointer"
+                title="Admin లాగిన్ తో ఆన్‌లైన్ పోర్టల్ లోకి ఎంట్రీ అవ్వండి"
+              >
+                <Globe size={15} />
+                <span>Online Portal లోకి వెళ్ళండి</span>
+              </button>
+            )}
             {(activeSubTab === "reports" || activeSubTab === "dash") && (
               <button
                 onClick={onNewPost}
