@@ -1,4 +1,4 @@
-﻿// Auto-generated 100% Genuine Official Telangana UBDMIS Dataset
+// Auto-generated 100% Genuine Official Telangana UBDMIS Dataset
 import b_20002 from './ubd_20002.json';
 import b_20909 from './ubd_20909.json';
 import b_10425 from './ubd_10425.json';
@@ -44,9 +44,11 @@ export interface UbdRecord {
   gender: string;
   childName?: string;
   deceasedName?: string;
+  name?: string;
   motherName?: string;
   relativeName?: string;
   fatherName?: string;
+  eventDate?: string;
 }
 
 const b_20003 = [

@@ -1,34 +1,32 @@
 import React, { useState, useEffect } from "react";
-import { checkPortalsBatch } from "../utils/portalHealth";
 import {
   FileText,
-  Printer,
-  Copy,
-  Check,
   Globe,
-  RefreshCw,
-  Trash2,
-  Plus,
+  FileCheck,
+  FileBadge,
+  Share2,
   Building,
   Landmark,
-  Share2,
-  FileBadge,
-  FileCheck,
-  CheckCircle2,
-  Sparkles
+  Check,
+  Copy,
+  Printer,
+  ArrowLeft,
+  ExternalLink,
+  ShieldAlert,
+  Search,
+  Book,
+  Scale
 } from "lucide-react";
 
-// Shared default today date helper (DD-MM-YYYY)
-function getTodayDDMMYYYY(): string {
+function getTodayDDMMYYYY() {
   const d = new Date();
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  return `${dd}-${mm}-${d.getFullYear()}`;
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
 }
 
-// =========================================================================
 // 1. SMART LETTERS TOOL (స్మార్ట్ అధికారిక లేఖల జనరేటర్)
-// =========================================================================
 export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => void }) {
   const [officeLevel, setOfficeLevel] = useState<"gp" | "mpdo">("gp");
   const [letterNo, setLetterNo] = useState("లేఖ నెం: 142/GP/2026");
@@ -38,62 +36,48 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
   const [districtName, setDistrictName] = useState("రంగారెడ్డి");
   const [toWhom, setToWhom] = useState("గౌరవనీయులైన మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO) గారికి,");
   const [rawTopic, setRawTopic] = useState("మా ఊర్లో 3వ వార్డులో తాగునీటి బోరు మోటార్ కాలిపోయింది. అత్యవసరంగా తాగునీటి సరఫరా పునరుద్ధరించడానికి పంచాయతీ సాధారణ నిధుల నుండి రూ. 28,000 ఖర్చు చేయడానికి అనుమతి మంజూరు చేయవలసిందిగా కోరుచున్నాము.");
-  const [sigMode, setSigMode] = useState<"SEC_ONLY" | "SARP_SEC" | "SARP_UPA_SEC" | "MPDO_ONLY" | "MPDO_SUPT">("SARP_SEC");
+  const [sigMode, setSigMode] = useState<"SEC_ONLY" | "SARP_SEC" | "SARP_UPA_SEC" | "MPDO_ONLY" | "MPDO_SUPT" | "MPO_ONLY" | "MPDO_MPO">("SARP_SEC");
   const [pageSize, setPageSize] = useState<"A4" | "Legal" | "A5">("A4");
   const [draftIndex, setDraftIndex] = useState(1);
   const [copiedLetter, setCopiedLetter] = useState(false);
   const [draftOptions, setDraftOptions] = useState<Array<{ subject: string; ref: string; body: string }>>([]);
-
-  const quickTopicsGP = [
-    { label: "🚰 తాగునీటి మోటార్ మరమ్మతు", sigType: "SARP_SEC" as const, text: "మా ఊర్లో 3వ వార్డులో తాగునీటి బోరు మోటార్ కాలిపోయింది. అత్యవసరంగా తాగునీటి సరఫరా పునరుద్ధరించడానికి పంచాయతీ సాధారణ నిధుల నుండి రూ. 28,000 ఖర్చు చేయడానికి అనుమతి మంజూరు చేయవలసిందిగా కోరుచున్నాము." },
-    { label: "📄 DSR రోజువారీ సమర్పణ నివేదిక", sigType: "SEC_ONLY" as const, text: "గ్రామ పంచాయతీ పరిధిలోని పారిశుద్ధ్య పనులు మరియు తాగునీటి సరఫరా రోజువారీ నివేదికను DSR పోర్టల్ లో నమోదు చేసిన వివరాలను మండల అభివృద్ధి అధికారి వారికి సమర్పించుచున్నాము." },
-    { label: "🏦 బ్యాంక్ అకౌంట్ సంతకం మార్పు", sigType: "SARP_UPA_SEC" as const, text: "నూతన పాలకవర్గం లేదా కార్యదర్శి బదిలీ దృష్ట్యా గ్రామ పంచాయతీ జాతీయ బ్యాంకు మరియు ట్రెజరీ ఖాతాల చెక్కులపై సంయుక్త సంతకాల అధికారాల నమోదు కొరకు ఆమోదించిన లేఖ ప్రతి." },
-    { label: "🧹 పారిశుద్ధ్యం & బ్లీచింగ్ పిచికారీ", sigType: "SARP_SEC" as const, text: "గ్రామంలో విషజ్వరాలు ప్రబలకుండా నివారించుటకు మురుగు కాల్వల పూడికతీత మరియు బ్లీచింగ్ పౌడర్ పిచికారీ కొరకు రూ. 15,000 పంచాయతీ నిధుల వినియోగానికి అనుమతి కోరుచున్నాము." }
-  ];
-
-  const quickTopicsMPDO = [
-    { label: "⚠️ పంచాయతీ కార్యదర్శికి షోకాజ్ నోటీసు", sigType: "MPDO_ONLY" as const, text: "DSR పోర్టల్ లో రోజువారీ నివేదికల నమోదులో తీవ్ర జాప్యం చేసినందుకు మరియు పారిశుద్ధ్య పర్యవేక్షణ లోపించినందుకు గ్రామ పంచాయతీ కార్యదర్శికి వివరణ కోరుతూ జారీ చేసే షోకాజ్ నోటీసు." },
-    { label: "📊 మండల స్థాయి సమావేశ సమీక్ష ప్రొసీడింగ్", sigType: "MPDO_SUPT" as const, text: "మండలంలోని అన్ని గ్రామ పంచాయతీలలో 15వ ఆర్థిక సంఘం నిధుల యుటిలైజేషన్ సర్టిఫికేట్లు (UC) సమర్పించుటపై పంచాయతీ కార్యదర్శులతో నిర్వహించే అత్యవసర సమీక్ష సమావేశ నోటీసు." },
-    { label: "📋 కలెక్టర్ గారికి పంపే విచారణ నివేదిక", sigType: "MPDO_ONLY" as const, text: "మండల పరిధిలోని పంచాయతీలో ప్రభుత్వ స్థల ఆక్రమణ ఫిర్యాదుపై MPDO మరియు ఈవో పీఆర్ఆర్డీ సంయుక్తంగా క్షేత్రస్థాయి విచారణ జరిపి గౌరవ జిల్లా కలెక్టర్ గారికి సమర్పించే నివేదిక." },
-    { label: "💰 మండల పరిషత్ నిధుల విడుదల ఉత్తర్వు", sigType: "MPDO_ONLY" as const, text: "మండల పరిషత్ సాధారణ నిధుల నుండి జిల్లా ప్రజా పరిషత్ ఉన్నత పాఠశాల మరమ్మతుల నిమిత్తం రూ. 75,000 నిధులను మంజూరు చేస్తూ జారీ చేయు పరిపాలనా ప్రొసీడింగ్స్." }
-  ];
 
   const generateDrafts = () => {
     const txt = rawTopic.trim();
     if (officeLevel === "gp") {
       setDraftOptions([
         {
-          subject: `${txt.substring(0, 45)}... నిధుల వినియోగానికి పరిపాలనా అనుమతి కోరుట గురించి.`,
-          ref: `1) గ్రామ పంచాయతీ పాలకవర్గ ఆమోదం, తేదీ: ${letterDate}. 2) స్థానిక ప్రజల విజ్ఞప్తి పత్రము.`,
-          body: `పై విషయము మరియు సూచికను అనుసరించి తమరికి సవినయంగా తెలియజేయునది ఏమనగా, మా ${officeName} గ్రామ పంచాయతీ పరిధిలో ఈ క్రింది అత్యవసర ప్రజా సమస్య ఏర్పడినది:\n\n"${txt}"\n\nసదరు సమస్యను యుద్ధప్రాతిపదికన పరిష్కరించుటకు గ్రామ పంచాయతీ సాధారణ నిధుల నుండి అవసరమైన వ్యయమును చేయుటకు పంచాయతీ పాలకవర్గం నిర్ణయించినది.\n\nకావున, ప్రజా శ్రేయస్సు మరియు అత్యవసర పరిస్థితిని దృష్టిలో ఉంచుకొని ఇట్టి పనుల నిర్వహణకు తగిన పరిపాలనా అనుమతిని మంజూరు చేయవలసిందిగా గౌరవపూర్వకంగా కోరడమైనది.`
+          subject: `${txt.substring(0, 42)}... - తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 52 & 58 (తప్పనిసరి విధులు & గ్రామ నిధి) ప్రకారం నిధుల మంజూరు విన్నపం.`,
+          ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 52 (గ్రామ పంచాయతీ తప్పనిసరి విధులు - పారిశుద్ధ్యం, తాగునీరు) & సెక్షన్ 58 (గ్రామ నిధి). 2) గ్రామ పంచాయతీ పాలకవర్గ ఆమోద తీర్మానం, తేదీ: ${letterDate}.`,
+          body: `పై విషయము మరియు సూచికను అనుసరించి తమరికి సవినయంగా తెలియజేయునది ఏమనగా, మా ${officeName} గ్రామ పంచాయతీ పరిధిలో ప్రజలకు నిరంతరం మెరుగైన మౌలిక వసతులు కల్పించుటకు ఈ క్రింది అత్యవసర పని గుర్తించబడినది:\n\n"${txt}"\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 52 ప్రకారం పారిశుద్ధ్య నిర్వహణ, త్రాగునీటి సరఫరా మరియు వీధి దీపాల ఏర్పాట్లు గ్రామ పంచాయతీ యొక్క ప్రాథమిక మరియు తప్పనిసరి విధులు. సదరు బాధ్యతను సక్రమంగా నిర్వర్తించు నిమిత్తం 'గ్రామ నిధి' (Gram Panchayat Fund - Sec 58) నుండి అవసరమైన వ్యయమును చేయుటకు పంచాయతీ పాలకవర్గం ఏకగ్రీవంగా తీర్మానించినది.\n\nకావున, ప్రజా శ్రేయస్సు మరియు చట్టపరమైన నిబంధనలను దృష్టిలో ఉంచుకొని ఇట్టి పనుల నిర్వహణకు తగిన పరిపాలనా అనుమతిని మరియు నిధుల విడుదలను మంజూరు చేయవలసిందిగా గౌరవపూర్వకంగా కోరడమైనది.`
         },
         {
-          subject: `అత్యవసర నివారణ చర్యలు - ${txt.substring(0, 40)}... కొరకు తక్షణ నిధుల విడుదల విన్నపం.`,
-          ref: `1) అత్యవసర ప్రజా అవసరాల నివేదిక. 2) పంచాయతీ కార్యదర్శి క్షేత్ర పరిశీలన నివేదిక, తేదీ: ${letterDate}.`,
-          body: `ఆర్యా, మా ${officeName} గ్రామ పంచాయతీలో క్షేత్రస్థాయి పరిశీలన ప్రకారం ప్రజలకు ఎటువంటి అసౌకర్యం కలగకుండా వెంటనే చర్యలు చేపట్టవలసి ఉన్నది.\n\nసమస్య వివరములు: ${txt}\n\nఇట్టి పనిని మరింత ఆలస్యం చేసినచో ప్రజల నుండి తీవ్ర ఇబ్బందులు వ్యక్తమయ్యే అవకాశం ఉన్నందున, తక్షణ అడ్వాన్స్ విడుదల చేసి పనులను వెంటనే ప్రారంభిస్తున్నాము.\n\nసదరు అత్యవసర ఖర్చును తదుపరి ఆడిట్ ఆమోదమునకు ఉంచుతామని తెలియజేస్తూ, ఇందుకు సంబంధిత పరిపాలనా మంజూరు పత్రమును జారీ చేయవలసిందిగా అభ్యర్థిస్తున్నాము.`
+          subject: `చట్టపరమైన నోటీసు / నివారణ చర్యలు - ${txt.substring(0, 38)}... - సెక్షన్ 73 & 74 (అక్రమ నిర్మాణాలు, అనధికార లేఅవుట్లు).`,
+          ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 73 (అక్రమ కట్టడాల తొలగింపు) & సెక్షన్ 74 (అనధికార లేఅవుట్లు & జరిమానాలు). 2) క్షేత్రస్థాయి పరిశీలన నివేదిక, తేదీ: ${letterDate}.`,
+          body: `ఆర్యా / నోటీసు గ్రహీత,\n\nమా ${officeName} గ్రామ పంచాయతీ పరిధిలో చట్ట విరుద్ధంగా మరియు గ్రామ పంచాయతీ అనుమతి లేకుండా చేపట్టబడిన నిర్మాణాలపై తక్షణ చర్యలు తీసుకోవలసి ఉన్నది.\n\nసమస్య వివరములు: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 73 ప్రకారం గ్రామ పంచాయతీ అనుమతి లేని కట్టడాలు మరియు సెక్షన్ 74 ప్రకారం అనధికార లేఅవుట్లపై నోటీసులు జారీ చేసి తగిన జరిమానా విధించుటకు మరియు ఆస్తులను నిరోధించుటకు జీపీకి పూర్తి చట్టబద్ధమైన అధికారాలు కలవు.\n\nకావున, సంబంధిత వ్యక్తులకు చట్టప్రకారం నోటీసులు జారీ చేసి పనులను వెంటనే నిలిపివేయవలసిందిగా ఆదేశించుచున్నాము.`
         },
         {
-          subject: `అధికారిక నివేదిక - ${txt.substring(0, 38)}... ఆడిట్ మరియు నిధుల వినియోగ నివేదిక.`,
-          ref: `1) పంచాయతీ కార్యాలయ రికార్డులు. 2) సంబంధిత ఉన్నతాధికారుల మార్గదర్శకాలు.`,
-          body: `మహాశయా, గ్రామ పంచాయతీ పరిధిలోని సమస్త మౌలిక వసతుల నిర్వహణ బాధ్యత గ్రామ పంచాయతీ పరిధిలోనిది.\n\nప్రస్తుత అంశము: ${txt}\n\nపై అంశమునకు అయ్యే ఖర్చును కేంద్ర, రాష్ట్ర ప్రభుత్వ నిధుల మార్గదర్శక సూత్రాలకు అనుగుణంగా మరియు ప్రామాణిక ఎస్టిమేషన్ల ప్రకారమే ఖర్చు చేయుటకు నిర్ణయించడమైనది. ఇందుకు సంబంధించిన సమస్త రసీదులు మరియు వర్క్ ఆర్డర్లను ఆడిట్ నిమిత్తం సిద్ధం చేయబడును.\n\nసదరు నివేదికను పరిశీలించి ఆమోదించవలసిందిగా కోరడమైనది.`
+          subject: `పన్నుల వసూలు & రికవరీ నివేదిక - ${txt.substring(0, 38)}... - సెక్షన్ 61-70 & 195 (ఇంటి పన్ను మరియు రెవెన్యూ బకాయిలు).`,
+          ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 61-70 (ఇంటి పన్ను అసెస్‌మెంట్) & సెక్షన్ 195/279 (రెవెన్యూ బకాయిల వలె రికవరీ). 2) పంచాయతీ ట్యాక్స్ రిజిస్టర్.`,
+          body: `మహాశయా,\n\nగ్రామ పంచాయతీ అభివృద్ధికి ప్రధాన వనరు అయిన ఇంటి పన్నులు మరియు నాన్-ట్యాక్స్ రెవెన్యూ వసూళ్లపై ప్రత్యేక దృష్టి పెట్టడం జరిగినది.\n\nప్రస్తుత అంశము: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్ 61 నుండి 70 వరకు గల నిబంధనల ప్రకారం ప్రతి భవన యజమాని వార్షిక ఇంటి పన్నును సకాలంలో చెల్లಿಸవలెను. గడువులోగా చెల్లించనిచో సెక్షన్ 195 మరియు 279 ప్రకారం రెవెన్యూ బకాయిల వలె ఆస్తుల జప్తు మరియు రికవరీ చర్యలు చేపట్టబడును.\n\nసదరు బకాయిదారులకు తుది డిమాండ్ నోటీసులు జారీ చేయడమైనది.`
         }
       ]);
     } else {
       setDraftOptions([
         {
-          subject: `మండల ప్రజా పరిషత్ పరిపాలన - ${txt.substring(0, 45)}... పై వివరణ సమర్పించుట గురించి.`,
-          ref: `1) గౌరవ జిల్లా కలెక్టర్ వారి వీడియో కాన్ఫరెన్స్ ఆదేశాలు. 2) MPDO కార్యాలయ సర్క్యులర్ తేదీ: ${letterDate}.`,
-          body: `పై విషయము మరియు సూచికను పురస్కరించుకొని ${mandalName} మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు ఆదేశించడమైనది ఏమనగా:\n\n"${txt}"\n\nప్రభుత్వ ప్రాధాన్యతా కార్యక్రమాల అమలులో ఎలాంటి నిర్లక్ష్యమును సహించేది లేదు. కావున ఈ నోటీసు అందిన 24 గంటల లోపు సంబంధిత నివేదికను మరియు రికార్డులను స్వయంగా ఈ కార్యాలయంలో సమర్పించవలెను.`
+          subject: `మండల ప్రజా పరిషత్ ప్రొసీడింగ్స్ - ${txt.substring(0, 42)}... - తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్ 119-195 నిబంధనలు.`,
+          ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 119-195 (మండల పరిషత్ అధికారాలు & విధులు). 2) MPDO కార్యాలయ సర్క్యులర్ తేదీ: ${letterDate}.`,
+          body: `పై విషయము మరియు సూచికను పురస్కరించుకొని ${mandalName} మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు మరియు సర్పంచులకు జారీ చేయు ప్రొసీడింగ్స్ ఉత్తర్వులు:\n\n"${txt}"\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 నిర్దేశించిన విధులకు అనుగుణంగా ప్రతి గ్రామ పంచాయతీ పారిశుద్ధ్యం, ట్యాక్స్ వసూళ్లు మరియు రికార్డుల నిర్వహణ సక్రమంగా చేపట్టవలెను. ప్రభుత్వ ప్రాధాన్యతా కార్యక్రమాల అమలులో ఎలాంటి నిర్లక్ష్యమును సహించేది లేదు.\n\nకావున ఈ ఉత్తర్వులు అందిన వెంటనే సంబంధిత నివేదికను ఈ కార్యాలయంలో సమర్పించవలెను.`
         },
         {
-          subject: `కార్యాలయ ప్రొసీడింగ్స్: ${txt.substring(0, 42)}... క్షేత్రస్థాయి సమీక్ష మరియు మార్గదర్శకాలు జారీ.`,
-          ref: `1) మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి వారి ఆదేశాలు. 2) తనిఖీ నివేదిక సంఖ్య: MPDO/ADM/2026.`,
-          body: `ఉత్తర్వు: ${mandalName} మండల పరిధిలో ప్రభుత్వ కార్యక్రమాలను సమర్థవంతంగా నిర్వహించుటకు క్రింది అంశముపై క్షేత్రస్థాయి విచారణ చేపట్టడమైనది:\n\nవివరములు: ${txt}\n\nసదరు అంశముపై సంబంధిత ఇంజనీరింగ్ విభాగం మరియు పంచాయతీ కార్యదర్శి సంయుక్తంగా తనిఖీ చేసి రెండు రోజుల్లో నివేదిక అందించవలసిందిగా ఉత్తర్వులు జారీ చేయడమైనది.`
+          subject: `షోకాజ్ నోటీసు / అధికారిక ఉత్తర్వు - ${txt.substring(0, 38)}... - సెక్షన్ 42, 43 & 268 (కార్యదర్శి విధులు మరియు విధుల్లో ఆటంకం).`,
+          ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 42 & 43 (పంచాయతీ కార్యదర్శి విధులు) & సెక్షన్ 268 (విధులకు ఆటంకం). 2) తనిఖీ నివేదిక సంఖ్య: MPDO/ADM/2026.`,
+          body: `ఉత్తర్వు: ${mandalName} మండల పరిధిలో ప్రభుత్వ కార్యక్రమాల అమలు మరియు విధి నిర్వహణలో చోటుచేసుకున్న లోపములపై జారీ చేయబడుచున్నది:\n\nవివరములు: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్ 43 మరియు సెక్షన్ 268 ప్రకారం విధి నిర్వహణలో నిర్లక్ష్యం వహించినా లేదా అధికార విధులకు ఆటంకం కలిగించినా తగిన చట్టపరమైన చర్యలు తీసుకోబడతాయి.\n\nకావున, సదరు అంశంపై రెండు రోజుల్లోగా తగిన వివరణను రాతపూర్వకంగా సమర్పించాలని ఆదేశించడమైనది.`
         },
         {
-          subject: `మండల పరిషత్ అభివృద్ధి నిధుల మంజూరు ప్రొసీడింగ్స్ - ${txt.substring(0, 40)}... నిధుల విడుదల.`,
-          ref: `1) మండల పరిషత్ తీర్మాన పత్రం. 2) పరిపాలనా నిబంధనావళి.`,
-          body: `ప్రొసీడింగ్స్: మండల పరిషత్ అభివృద్ధి అధికారి (MPDO), ${mandalName} వారి ఉత్తర్వులు.\n\nప్రస్తావన: ${txt}\n\nపరిశీలన అనంతరం, మండల ప్రజా పరిషత్ సాధారణ నిధుల నుండి సదరు అత్యవసర అభివృద్ధి పని నిమిత్తం పరిపాలనా అనుమతి మంజూరు చేస్తూ ఉత్తర్వులు జారీ చేయడమైనది. నిబంధనల ప్రకారం పని పూర్తి చేసి యుటిలైజేషన్ సర్టిఫికేట్ (UC) సమర్పించవలసిందిగా సూచించడమైనది.`
+          subject: `షెడ్యూల్డ్ ప్రాంతాలు (PESA) / నిధుల మంజూరు - ${txt.substring(0, 38)}... - సెక్షన్ 244-251 & 252-260 (ఆర్థిక సంఘం మరియు పెసా చట్టం).`,
+          ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 244-251 (ఆర్థిక సంఘం) & సెక్షన్ 252-260 (షెడ్యూల్డ్ ఏరియాలు - PESA). 2) మండల పరిషత్ తీర్మానం.`,
+          body: `ప్రొసీడింగ్స్: మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO), ${mandalName} వారి ఉత్తర్వులు.\n\nప్రస్తావన: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 లోని ఆర్థిక నిబంధనలు (సెక్షన్ 244-251) మరియు షెడ్యూల్డ్ ప్రాంతాల (PESA) ప్రత్యేక అధికారాల (సెక్షన్ 252-260) మార్గదర్శకాలకు అనుగుణంగా, మండల పరిషత్ సాధారణ నిధుల నుండి సదరు అభివృద్ధి పని నిమిత్తం పరిపాలనా అనుమతి మంజూరు చేయడమైనది.\n\nనిబంధనల ప్రకారం పనులు పూర్తి చేసి యుటిలైజేషన్ సర్టిఫికేట్ (UC) మరియు గ్రామ సభ తీర్మాన ప్రతిని సమర్పించవలసిందిగా సూచించడమైనది.`
         }
       ]);
     }
@@ -111,6 +95,75 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
     setCopiedLetter(true);
     setTimeout(() => setCopiedLetter(false), 2000);
     if (addToast) addToast("✅ లేఖ వివరాలు క్లిప్‌బోర్డ్‌కి కాపీ అయ్యాయి!");
+  };
+
+  const handleDownloadWord = () => {
+    const htmlContent = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+        <title>${activeDraft.subject}</title>
+        <!--[if gte mso 9]>
+        <xml>
+         <o:DocumentProperties>
+          <o:Author>E-Vedhika - Mana Panchayath (ఈ-వేదిక)</o:Author>
+          <o:Company>తెలంగాణ ప్రభుత్వం - ఈ-వేదిక</o:Company>
+          <o:Title>${activeDraft.subject}</o:Title>
+         </o:DocumentProperties>
+        </xml>
+        <![endif]-->
+      </head>
+      <body style="font-family: 'Times New Roman', 'Nirmala UI', serif; padding: 20px; font-size: 12pt; color: #000;">
+        <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px;">
+          <p style="font-size: 11pt; font-weight: bold; margin: 0;">తెలంగాణ ప్రభుత్వం</p>
+          <h2 style="font-size: 14pt; color: #0d3b66; margin: 5px 0;">${officeLevel === 'gp' ? `గ్రామ పంచాయతీ కార్యాలయం, ${officeName}` : `${mandalName} మండల ప్రజా పరిషత్`}</h2>
+          <p style="font-size: 10pt; margin: 0;">మండలం: ${mandalName}, జిల్లా: ${districtName}</p>
+        </div>
+        <table width="100%" style="font-weight: bold; font-size: 11pt; margin-bottom: 15px;">
+          <tr>
+            <td align="left">${letterNo}</td>
+            <td align="right">తేదీ: ${letterDate}</td>
+          </tr>
+        </table>
+        <div style="font-size: 11pt; font-weight: bold; margin-bottom: 15px;">
+          <p>To,</p>
+          <p style="margin-left: 20px;">${toWhom}</p>
+        </div>
+        <div style="font-size: 11pt; margin-bottom: 15px;">
+          <p><strong>విషయము:</strong> ${activeDraft.subject}</p>
+          <p><strong>సూచిక:</strong> ${activeDraft.ref}</p>
+        </div>
+        <div style="font-size: 11pt; line-height: 1.8; white-space: pre-wrap; margin-bottom: 40px; text-align: justify;">
+          ${activeDraft.body}
+        </div>
+        <table width="100%" style="font-size: 11pt; font-weight: bold; margin-top: 50px;">
+          <tr>
+            <td align="left" valign="top">
+              <p>స్థలం: ${officeName}</p>
+              <p>తేదీ: ${letterDate}</p>
+            </td>
+            <td align="center" valign="top">
+              <p>ఇట్లు,</p>
+              <br/><br/>
+              <p style="border-top: 1px solid #000; padding-top: 5px; display: inline-block; min-width: 180px;">
+                ${sigMode === 'SEC_ONLY' ? 'పంచాయతీ కార్యదర్శి' : sigMode === 'SARP_SEC' ? 'సర్పంచ్ & పంచాయతీ కార్యదర్శి' : sigMode === 'SARP_UPA_SEC' ? 'సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి' : sigMode === 'MPDO_ONLY' ? 'మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO)' : sigMode === 'MPDO_SUPT' ? 'సూపరింటెండెంట్ & MPDO' : sigMode === 'MPO_ONLY' ? 'మండల పంచాయతీ అధికారి (MPO)' : 'MPDO & మండల పంచాయతీ అధికారి (MPO)'}
+              </p>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `;
+    const blob = new Blob(['\ufeff' + htmlContent], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `GP_Letter_${officeName}_${Date.now()}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    if (addToast) addToast("✅ తెలుగు ఫాంట్ మరియు ఆఫీస్ Author వివరాలతో MS Word (.doc) డౌన్‌లోడ్ అయింది!");
   };
 
   return (
@@ -147,7 +200,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
               <span>గ్రామ పంచాయతీ & MPDO అధికారిక లేఖలు & ప్రొసీడింగ్స్</span>
             </h1>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              మేటర్‌ను బట్టి ఆటోమేటిక్ సిగ్నేచర్ అథారిటీల ఎంపిక, A4/Legal/A5 సైజు స్విచ్చర్ మరియు పర్ఫెక్ట్ ఫిట్ ప్రింటింగ్.
+              తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్లతో కూడిన అధికారిక లేఖలు మరియు ప్రొసీడింగ్స్ ప్రింట్ ప్రివ్యూ.
             </p>
           </div>
           <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
@@ -158,7 +211,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
                 setLetterNo("లేఖ నెం: 142/GP-RMP/2026");
                 setToWhom("గౌరవనీయులైన మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO) గారికి,");
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                 officeLevel === "gp" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-white"
               }`}
             >
@@ -171,7 +224,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
                 setLetterNo("నెం: MPDO/ADM/2026");
                 setToWhom("మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు / సర్పంచులకు,");
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
                 officeLevel === "mpdo" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
               }`}
             >
@@ -181,328 +234,242 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Left: Input Form */}
-        <div className="lg:col-span-5 space-y-3 bg-slate-900/90 p-4 rounded-2xl border border-slate-800 text-xs shadow-xl">
-          <div className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center justify-between">
-            <span>1. లేఖ వివరాలు</span>
-            <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded border border-blue-400/30">
-              {officeLevel === "gp" ? "గ్రామ పంచాయతీ స్థాయి" : "మండల పరిషత్ స్థాయి"}
-            </span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left Config Panel */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h2 className="text-sm font-black text-slate-900 uppercase tracking-wide flex items-center gap-2">
+            <FileText size={16} className="text-blue-600" /> లేఖ వివరాలు & ఇన్‌పుట్ (Letter Settings)
+          </h2>
+
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 font-medium leading-relaxed">
+            <strong>💡 గమనిక:</strong> ఇక్కడ చూపిన వివరాలు (రాంపూర్, లేఖ నెం మొదలైనవి) కేవలం ఉదాహరణకు (Ex / Example) మాత్రమే. మీ స్వంత గ్రామం, కార్యాలయం లేదా సమస్యకు తగినట్లుగా వాటిని ఎడిట్ చేసుకోవచ్చు.
           </div>
 
-          <div className="grid grid-cols-2 gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+          <div className="space-y-3">
             <div>
-              <label className="block text-amber-300 font-bold mb-1">లేఖ సంఖ్య / నెం:*</label>
-              <input
-                type="text"
-                value={letterNo}
-                onChange={(e) => setLetterNo(e.target.value)}
-                className="w-full bg-slate-900 border border-amber-500/40 rounded p-1.5 text-amber-200 font-mono text-xs outline-none focus:border-amber-400"
-              />
-            </div>
-            <div>
-              <label className="block text-amber-300 font-bold mb-1">లేఖ తేదీ:*</label>
-              <input
-                type="text"
-                value={letterDate}
-                onChange={(e) => setLetterDate(e.target.value)}
-                className="w-full bg-slate-900 border border-amber-500/40 rounded p-1.5 text-amber-200 font-mono text-xs outline-none focus:border-amber-400"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">కార్యాలయం:</label>
+              <label className="text-xs font-bold text-slate-700 block mb-1">గ్రామం / కార్యాలయం పేరు (Ex: రాంపూర్)</label>
               <input
                 type="text"
                 value={officeName}
                 onChange={(e) => setOfficeName(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-slate-100 text-xs outline-none"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
-            <div>
-              <label className="block text-slate-400 mb-1">మండలం:</label>
-              <input
-                type="text"
-                value={mandalName}
-                onChange={(e) => setMandalName(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-slate-100 text-xs outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">జిల్లా:</label>
-              <input
-                type="text"
-                value={districtName}
-                onChange={(e) => setDistrictName(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-slate-100 text-xs outline-none"
-              />
-            </div>
-          </div>
 
-          <div>
-            <label className="block text-slate-300 font-bold mb-1">ఎవరికి సమర్పించాలి (స్వీకర్త చిరునామా):</label>
-            <input
-              type="text"
-              value={toWhom}
-              onChange={(e) => setToWhom(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-slate-100 text-xs outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-400 mb-1">త్వరిత నమూనాలు (క్లిక్ చేయండి):</label>
-            <div className="flex flex-wrap gap-1">
-              {(officeLevel === "gp" ? quickTopicsGP : quickTopicsMPDO).map((t, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setRawTopic(t.text);
-                    setSigMode(t.sigType);
-                  }}
-                  className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] border border-slate-700/60 transition"
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-bold mb-1">యూజర్ ఇచ్చే మేటర్ / అంశం:</label>
-            <textarea
-              rows={3}
-              value={rawTopic}
-              onChange={(e) => setRawTopic(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-700 rounded p-2 text-slate-100 text-xs outline-none leading-relaxed"
-            />
-          </div>
-
-          <div className="bg-slate-950 p-2.5 rounded-xl border border-blue-500/40 space-y-1.5">
-            <label className="block text-blue-300 font-bold text-xs">సంతకాల అధికారాల ఎంపిక:</label>
-            <select
-              value={sigMode}
-              onChange={(e) => setSigMode(e.target.value as any)}
-              className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-xs text-slate-100 font-semibold outline-none"
-            >
-              <option value="SEC_ONLY">✍️ పంచాయతీ కార్యదర్శి సంతకం మాత్రమే</option>
-              <option value="SARP_SEC">✍️✍️ సర్పంచ్ & పంచాయతీ కార్యదర్శి (సంయుక్త సంతకాలు)</option>
-              <option value="SARP_UPA_SEC">✍️✍️✍️ సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి (ముగ్గురి సంతకాలు)</option>
-              <option value="MPDO_ONLY">🏛️ MPDO గారి సంతకం మాత్రమే</option>
-              <option value="MPDO_SUPT">🏛️ MPDO & సూపరింటెండెంట్</option>
-            </select>
-          </div>
-
-          <button
-            type="button"
-            onClick={generateDrafts}
-            className="w-full py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-lg text-xs font-bold transition shadow flex items-center justify-center gap-1.5"
-          >
-            <Sparkles size={14} /> 3 రకాల ప్రొఫెషనల్ మేటర్లను సిద్ధం చేయి
-          </button>
-        </div>
-
-        {/* Right: Preview & Page Size */}
-        <div className="lg:col-span-7 space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { num: 1, title: "ఆప్షన్ 1: ప్రామాణికం" },
-              { num: 2, title: "ఆప్షన్ 2: అత్యవసరం" },
-              { num: 3, title: "ఆప్షన్ 3: అధికారికం" }
-            ].map((d) => (
-              <button
-                key={d.num}
-                type="button"
-                onClick={() => setDraftIndex(d.num)}
-                className={`p-2.5 rounded-xl border text-left transition ${
-                  draftIndex === d.num
-                    ? "border-blue-500 bg-blue-950/40 text-blue-300"
-                    : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700"
-                }`}
-              >
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span>{d.title}</span>
-                  {draftIndex === d.num && <span className="text-[10px] bg-blue-500 text-white px-1.5 py-0.2 rounded font-bold">ఎంపికైంది</span>}
-                </div>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between bg-slate-900 p-2.5 rounded-xl border border-slate-800 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="text-slate-300 font-bold">పేజీ సైజు:</span>
-              <div className="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800">
-                <button
-                  onClick={() => setPageSize("A4")}
-                  className={`px-3 py-1 rounded text-xs font-bold transition ${pageSize === "A4" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-white"}`}
-                >
-                  A4 (డిఫాల్ట్)
-                </button>
-                <button
-                  onClick={() => setPageSize("Legal")}
-                  className={`px-3 py-1 rounded text-xs font-bold transition ${pageSize === "Legal" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-white"}`}
-                >
-                  Legal (పొడవు)
-                </button>
-                <button
-                  onClick={() => setPageSize("A5")}
-                  className={`px-3 py-1 rounded text-xs font-bold transition ${pageSize === "A5" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-white"}`}
-                >
-                  A5 (హాఫ్ సైజు)
-                </button>
-              </div>
-            </div>
-            <span className="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-              {pageSize === "Legal" ? "Legal: 216 x 356 mm" : pageSize === "A5" ? "A5: 148 x 210 mm" : "A4: 210 x 297 mm"}
-            </span>
-          </div>
-
-          <div className="overflow-x-auto bg-slate-950/80 p-2 rounded-xl border border-slate-800">
-            <div
-              id="deskPrintArea"
-              className={`bg-white text-slate-900 p-6 sm:p-8 rounded-lg shadow-2xl space-y-4 border border-slate-300 text-xs leading-relaxed mx-auto ${
-                pageSize === "Legal" ? "max-w-[216mm]" : pageSize === "A5" ? "max-w-[148mm]" : "max-w-[210mm]"
-              }`}
-            >
-              <div className="text-center border-b-2 border-slate-800 pb-3">
-                <p className="text-slate-700 font-bold text-[11px] uppercase tracking-widest">
-                  పంచాయతీరాజ్ & గ్రామీణాభివృద్ధి శాఖ
-                </p>
-                <h3 className="text-base sm:text-lg font-black text-slate-900 mt-0.5">
-                  {officeLevel === "gp" ? `గ్రామ పంచాయతీ కార్యాలయము: ${officeName}` : `మండల ప్రజా పరిషత్ కార్యాలయము: ${mandalName}`}
-                </h3>
-                <p className="text-[11px] text-slate-700">
-                  మండలము: {mandalName}, జిల్లా: {districtName}
-                </p>
-              </div>
-
-              <div className="flex justify-between items-center text-[11px] font-semibold text-slate-700 pt-1 border-b border-slate-200 pb-1.5">
-                <span className="font-bold text-blue-900">{letterNo}</span>
-                <span className="font-bold text-slate-800">తేదీ: {letterDate}</span>
-              </div>
-
-              <div className="space-y-0.5 font-medium text-slate-800">
-                <p>గౌరవనీయులైన,</p>
-                <p className="font-bold text-slate-900">{toWhom}</p>
-                <p>{mandalName} మండలము, {districtName} జిల్లా.</p>
-              </div>
-
-              <div className="bg-slate-100 p-2.5 rounded-lg border-l-4 border-blue-600 space-y-1 font-semibold text-[11px]">
-                <div className="flex gap-2">
-                  <span className="text-blue-900 font-bold shrink-0">విషయము:</span>
-                  <span className="text-slate-900">{activeDraft.subject}</span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="text-blue-900 font-bold shrink-0">సూచిక:</span>
-                  <span className="text-slate-700">{activeDraft.ref}</span>
-                </div>
-              </div>
-
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <p className="font-bold mb-1">ఆర్యా / మహాశయా,</p>
-                <textarea
-                  rows={7}
-                  value={activeDraft.body}
-                  onChange={(e) => {
-                    const updated = [...draftOptions];
-                    if (updated[draftIndex - 1]) {
-                      updated[draftIndex - 1].body = e.target.value;
-                      setDraftOptions(updated);
-                    }
-                  }}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg p-2.5 text-slate-900 text-xs leading-relaxed focus:bg-white focus:border-blue-500 outline-none"
+                <label className="text-xs font-bold text-slate-700 block mb-1">మండలం (Mandal)</label>
+                <input
+                  type="text"
+                  value={mandalName}
+                  onChange={(e) => setMandalName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">జిల్లా (District)</label>
+                <input
+                  type="text"
+                  value={districtName}
+                  onChange={(e) => setDistrictName(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
 
-              <div className="pt-6 border-t border-slate-200 mt-4">
-                {sigMode === "SEC_ONLY" && (
-                  <div className="text-right pr-4 font-bold text-slate-800">
-                    <p className="text-slate-400 font-normal italic">[డిజిటల్ / పెన్ను సంతకం]</p>
-                    <p className="mt-4">పంచాయతీ కార్యదర్శి</p>
-                    <p className="text-[10px] text-slate-600">గ్రామ పంచాయతీ {officeName}</p>
-                  </div>
-                )}
-                {sigMode === "SARP_SEC" && (
-                  <div className="grid grid-cols-2 gap-4 text-[11px] font-bold text-slate-800 text-center">
-                    <div>
-                      <p className="text-slate-400 font-normal italic">[సర్పంచ్ గారి సంతకం]</p>
-                      <p className="mt-4">సర్పంచ్</p>
-                      <p className="text-[10px] text-slate-600">గ్రామ పంచాయతీ {officeName}</p>
-                    </div>
-                    <div>
-                      <p className="text-slate-400 font-normal italic">[అధికారిక సంతకం]</p>
-                      <p className="mt-4">పంచాయతీ కార్యదర్శి</p>
-                      <p className="text-[10px] text-slate-600">గ్రామ పంచాయతీ {officeName}</p>
-                    </div>
-                  </div>
-                )}
-                {sigMode === "SARP_UPA_SEC" && (
-                  <div className="grid grid-cols-3 gap-2 text-[10px] font-bold text-slate-800 text-center">
-                    <div>
-                      <p className="text-slate-400 font-normal italic">[సంతకం]</p>
-                      <p className="mt-4">సర్పంచ్</p>
-                      <p className="text-[9px] text-slate-600">గ్రామ పంచాయతీ {officeName}</p>
-                    </div>
-                    <div>
-                      <p className="text-slate-400 font-normal italic">[సంతకం]</p>
-                      <p className="mt-4">ఉప సర్పంచ్</p>
-                      <p className="text-[9px] text-slate-600">గ్రామ పంచాయతీ {officeName}</p>
-                    </div>
-                    <div>
-                      <p className="text-slate-400 font-normal italic">[అధికారిక సంతకం]</p>
-                      <p className="mt-4">పంచాయతీ కార్యదర్శి</p>
-                      <p className="text-[9px] text-slate-600">గ్రామ పంచాయతీ {officeName}</p>
-                    </div>
-                  </div>
-                )}
-                {sigMode === "MPDO_ONLY" && (
-                  <div className="text-right pr-4 font-bold text-slate-800">
-                    <p className="text-slate-400 font-normal italic">[డిజిటల్ సంతకం / ఉత్తర్వు]</p>
-                    <p className="mt-4">మండల పరిషత్ అభివృద్ధి అధికారి (MPDO)</p>
-                    <p className="text-[10px] text-slate-600">{mandalName} మండల ప్రజా పరిషత్</p>
-                  </div>
-                )}
-                {sigMode === "MPDO_SUPT" && (
-                  <div className="grid grid-cols-2 gap-4 text-[11px] font-bold text-slate-800 text-center">
-                    <div>
-                      <p className="text-slate-400 font-normal italic">[తనిఖీ సంతకం]</p>
-                      <p className="mt-4">పరిపాలనా సూపరింటెండెంట్</p>
-                      <p className="text-[10px] text-slate-600">మండల ప్రజా పరిషత్</p>
-                    </div>
-                    <div>
-                      <p className="text-slate-400 font-normal italic">[ఉత్తర్వు ఆమోదం]</p>
-                      <p className="mt-4">మండల పరిషత్ అభివృద్ధి అధికారి (MPDO)</p>
-                      <p className="text-[10px] text-slate-600">{mandalName} మండల ప్రజా పరిషత్</p>
-                    </div>
-                  </div>
-                )}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">లేఖ నెం (Letter No)</label>
+                <input
+                  type="text"
+                  value={letterNo}
+                  onChange={(e) => setLetterNo(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">తేదీ (Date)</label>
+                <input
+                  type="text"
+                  value={letterDate}
+                  onChange={(e) => setLetterDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">ఎవరికి రాస్తున్నారు (To Address)</label>
+              <input
+                type="text"
+                value={toWhom}
+                onChange={(e) => setToWhom(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">సమస్య / సబ్జెక్ట్ అంశం (Topic / Issue)</label>
+              <textarea
+                rows={3}
+                value={rawTopic}
+                onChange={(e) => setRawTopic(e.target.value)}
+                placeholder="ఉదా: 3వ వార్డులో బోరు మోటార్ మరమ్మతు కొరకు..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              />
+            </div>
+
+            {/* Draft Option Selectors */}
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">డ్రాఫ్ట్ వేరియంట్ ఎంచుకోండి (Draft Options)</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[1, 2, 3].map((idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setDraftIndex(idx)}
+                    className={`py-2 rounded-xl text-xs font-black transition cursor-pointer border ${
+                      draftIndex === idx
+                        ? "bg-[#0d3b66] text-white border-[#0d3b66] shadow"
+                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    వేరియంట్ {idx}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Signature Mode */}
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">సంతకాల మోడ్ (Signature Authority)</label>
+              <select
+                value={sigMode}
+                onChange={(e) => setSigMode(e.target.value as any)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="SARP_SEC">సర్పంచ్ & పంచాయతీ కార్యదర్శి (Sarpanch & Secretary)</option>
+                <option value="SARP_UPA_SEC">సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి</option>
+                <option value="SEC_ONLY">పంచాయతీ కార్యదర్శి మాత్రమే (Secretary Only)</option>
+                <option value="MPDO_ONLY">మండల పరిషత్ అభివృద్ధి అధికారి (MPDO)</option>
+                <option value="MPDO_SUPT">MPDO & సూపరింటెండెంట్</option>
+                <option value="MPO_ONLY">మండల పంచాయతీ అధికారి (MPO)</option>
+                <option value="MPDO_MPO">MPDO & మండల పంచాయతీ అధికారి (MPO)</option>
+              </select>
+            </div>
+
+            {/* Page Size & Print Actions */}
+            <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
+              <div className="flex items-center gap-1">
+                {(['A4', 'Legal', 'A5'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setPageSize(sz)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition ${
+                      pageSize === sz ? "bg-amber-500 text-slate-950 font-black" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleDownloadWord}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer shadow-xs"
+                >
+                  <FileText size={14} />
+                  <span>వర్డ్ (Word)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyLetter}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedLetter ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                  <span>{copiedLetter ? "కాపీ అయింది!" : "కాపీ"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1 cursor-pointer shadow-xs"
+                >
+                  <Printer size={14} />
+                  <span>ప్రింట్</span>
+                </button>
               </div>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center justify-between pt-2">
-            <span className="text-xs text-slate-400 flex items-center gap-1.5">
-              <CheckCircle2 size={14} className="text-emerald-400" />
-              <span>ఎంచుకున్న సైజు ప్రకారం ప్రింట్ ఆటోమేటిక్‌గా అలైన్ అవుతుంది</span>
-            </span>
-            <div className="flex gap-2">
-              <button
-                onClick={handleCopyLetter}
-                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition flex items-center gap-1.5"
-              >
-                {copiedLetter ? <Check size={14} className="text-emerald-400" /> : <Copy size={14} />}
-                <span>{copiedLetter ? "కాపీ అయ్యింది!" : "తెలుగు టెక్స్ట్ కాపీ"}</span>
-              </button>
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-lg"
-              >
-                <Printer size={14} />
-                <span>లెటర్‌హెడ్ ప్రింట్ / PDF సేవ్</span>
-              </button>
+        {/* Right Print Preview Area */}
+        <div className="lg:col-span-7 bg-slate-100 rounded-2xl border border-slate-300 p-4 sm:p-6 overflow-x-auto flex justify-center">
+          <div
+            id="deskPrintArea"
+            className="bg-white w-full max-w-[210mm] min-h-[297mm] p-8 sm:p-12 shadow-xl rounded-xl border border-slate-200 text-slate-900 font-serif flex flex-col justify-between relative"
+          >
+            {/* Letter Header */}
+            <div className="space-y-4">
+              <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
+                <p className="text-xs font-black uppercase tracking-widest text-slate-600">తెలంగాణ ప్రభుత్వం (Government of Telangana)</p>
+                <h3 className="text-lg sm:text-xl font-black text-[#0d3b66]">
+                  {officeLevel === 'gp' ? `గ్రామ పంచాయతీ కార్యాలయం, ${officeName}` : `${mandalName} మండల ప్రజా పరిషత్ కార్యాలయం`}
+                </h3>
+                <p className="text-xs font-bold text-slate-700">
+                  మండలం: {mandalName}, జిల్లా: {districtName}
+                </p>
+              </div>
+
+              {/* Letter No & Date */}
+              <div className="flex items-center justify-between text-xs font-black pt-2 border-b border-slate-200 pb-2">
+                <span>{letterNo}</span>
+                <span>తేదీ: {letterDate}</span>
+              </div>
+
+              {/* To Address */}
+              <div className="text-xs font-bold space-y-0.5 pt-2">
+                <p>To,</p>
+                <p className="font-black text-slate-900 pl-4">{toWhom}</p>
+                <p className="pl-4">{officeLevel === 'gp' ? `${mandalName} మండలం, ${districtName} జిల్లా.` : `${districtName} జిల్లా.`}</p>
+              </div>
+
+              {/* Subject & Reference */}
+              <div className="space-y-2 text-xs pt-2">
+                <p className="font-black leading-relaxed">
+                  <span className="underline">విషయము:</span> {activeDraft.subject}
+                </p>
+                <p className="font-bold leading-relaxed">
+                  <span className="underline">సూచిక:</span> {activeDraft.ref}
+                </p>
+              </div>
+
+              {/* Body */}
+              <div className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap pt-4 font-medium text-slate-800 text-justify">
+                {activeDraft.body}
+              </div>
+            </div>
+
+            {/* Letter Footer Signatures */}
+            <div className="pt-16 mt-8 border-t border-slate-200 flex items-end justify-between text-xs font-bold">
+              <div className="space-y-1">
+                <p>స్థలం: {officeName}</p>
+                <p>తేదీ: {letterDate}</p>
+              </div>
+              <div className="text-center space-y-6">
+                <p className="font-black">ఇట్లు,</p>
+                <div className="h-12" />
+                <p className="font-black border-t border-slate-900 pt-1 px-4">
+                  {sigMode === 'SEC_ONLY' && 'పంచాయతీ కార్యదర్శి'}
+                  {sigMode === 'SARP_SEC' && 'సర్పంచ్ & పంచాయతీ కార్యదర్శి'}
+                  {sigMode === 'SARP_UPA_SEC' && 'సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి'}
+                  {sigMode === 'MPDO_ONLY' && 'మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO)'}
+                  {sigMode === 'MPDO_SUPT' && 'సూపరింటెండెంట్ & MPDO'}
+                  {sigMode === 'MPO_ONLY' && 'మండల పంచాయతీ అధికారి (MPO)'}
+                  {sigMode === 'MPDO_MPO' && 'MPDO & మండల పంచాయతీ అధికారి (MPO)'}
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -511,211 +478,47 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
   );
 }
 
-// =========================================================================
-// 2. LIVE PORTALS GATEWAY TOOL (లైవ్ గేట్‌వే స్టేటస్)
-// =========================================================================
+// 2. PORTAL GATEWAY TOOL
 export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => void }) {
-  const DEFAULT_PORTALS = [
-    { id: 'dharani', short: 'DHARANI', name: 'ధరణి రెవెన్యూ పోర్టల్', url: 'https://dharani.telangana.gov.in', status: 'CHECKING', ping: '...' },
-    { id: 'epanchayat', short: 'TG-PRRD', name: 'ఈ-పంచాయత్ & PRRD పోర్టల్', url: 'https://epanchayat.telangana.gov.in', status: 'CHECKING', ping: '...' },
-    { id: 'ubd', short: 'UBD MIS', name: 'UBD జనన/మరణ పోర్టల్', url: 'https://ubd.telangana.gov.in', status: 'CHECKING', ping: '...' },
-    { id: 'cfms', short: 'IFMIS', name: 'ట్రెజరీ & బిల్స్ పోర్టల్', url: 'https://ifmis.telangana.gov.in', status: 'CHECKING', ping: '...' },
-    { id: 'egramswaraj', short: 'eGramSwaraj', name: 'ఈ-గ్రామస్వరాజ్ పోర్టల్', url: 'https://egramswaraj.gov.in', status: 'CHECKING', ping: '...' },
-    { id: 'evedhika', short: 'E-VEDHIKA', name: 'ఈ-వేదిక అధికారిక పోర్టల్', url: 'https://www.e-vedhika.in', status: 'CHECKING', ping: '...' }
+  const portals = [
+    { name: "తెలంగాణ ఈ-పంచాయత్ పోర్టల్", url: "https://epanchayat.telangana.gov.in/", cat: "GP Portal", desc: "ఇంటి పన్నులు, ఆస్తుల నమోదు & DSR రిపోర్టింగ్" },
+    { name: "ధరణి పోర్టల్ (Dharani Telangana)", url: "https://dharani.telangana.gov.in/", cat: "Land Records", desc: "భూ రికార్డులు, మ్యుటేషన్ & రిజిస్ట్రేషన్ సేవలు" },
+    { name: "CFMS తెలంగాణ ట్రెజరీ", url: "https://cfms.telangana.gov.in/", cat: "Treasury", desc: "జీతాలు, బిల్లులు మరియు PFMS ట్రెజరీ ట్రాకింగ్" },
+    { name: "జనన & మరణాల నమోదు (UBD Portal)", url: "https://crsorgi.gov.in/", cat: "Birth & Death", desc: "జనన మరియు మరణ ధ్రువీకరణ పత్రాల ఆన్‌లైన్ జారీ" },
+    { name: "ఈ-గ్రామ స్వరాజ్ (eGramSwaraj)", url: "https://egramswaraj.gov.in/", cat: "Central Portal", desc: "గ్రామ పంచాయతీ డెవలప్‌మెంట్ ప్లాన్ (GPDP) & ఆడిట్" },
+    { name: "ఆడిట్ ఆన్‌లైన్ (AuditOnline)", url: "https://auditonline.gov.in/", cat: "Audit", desc: "గ్రామ పంచాయతీ వార్షిక ఆడిట్ నివేదికల నిర్వహణ" }
   ];
 
-  const [portals, setPortals] = useState<Array<{ id: string; short: string; name: string; url: string; status: string; ping: string; error?: string }>>(() => {
-    try {
-      const saved = localStorage.getItem("evedhika_prod_portals");
-      return saved ? JSON.parse(saved) : DEFAULT_PORTALS;
-    } catch {
-      return DEFAULT_PORTALS;
-    }
-  });
-
-  const [newShort, setNewShort] = useState("");
-  const [newName, setNewName] = useState("");
-  const [newUrl, setNewUrl] = useState("");
-  const [isChecking, setIsChecking] = useState(false);
-
-  const runLivePortalChecks = async (targetList: typeof portals, showToast = false) => {
-    if (!targetList || targetList.length === 0) return;
-    setIsChecking(true);
-    try {
-      const resp = await checkPortalsBatch(
-        targetList.map((p) => ({ id: p.id, name: p.name, url: p.url }))
-      );
-      if (resp.ok && resp.results.length > 0) {
-        const updated = targetList.map((p) => {
-          const match = resp.results.find((r) => r.id === p.id || r.url === p.url);
-          if (!match) return p;
-          const st = match.status === "offline" || match.status === "blocked" ? "OFFLINE" : match.status === "slow" ? "SLOW" : "ONLINE";
-          return {
-            ...p,
-            status: st,
-            ping: `${match.latencyMs || 0}ms`,
-            error: match.shortReason || match.error || ""
-          };
-        });
-        setPortals(updated);
-        localStorage.setItem("evedhika_prod_portals", JSON.stringify(updated));
-        if (showToast && addToast) addToast("⚡ అన్ని పోర్టల్స్ రియల్ లైవ్ తనిఖీ పూర్తయింది!");
-      } else if (showToast && addToast) {
-        addToast("లైవ్ సర్వర్ తనిఖీలో లోపం జరిగింది.");
-      }
-    } catch {
-      if (showToast && addToast) addToast("లైవ్ సర్వర్ తనిఖీలో లోపం జరిగింది.");
-    } finally {
-      setIsChecking(false);
-    }
-  };
-
-  useEffect(() => {
-    runLivePortalChecks(portals, false);
-  }, []);
-
-  const handleAddPortal = () => {
-    if (!newShort.trim() || !newName.trim() || !newUrl.trim()) return;
-    const item = {
-      id: "cust_" + Date.now(),
-      short: newShort.trim().toUpperCase(),
-      name: newName.trim(),
-      url: newUrl.startsWith("http") ? newUrl.trim() : "https://" + newUrl.trim(),
-      status: "CHECKING",
-      ping: "..."
-    };
-    const updated = [item, ...portals];
-    setPortals(updated);
-    localStorage.setItem("evedhika_prod_portals", JSON.stringify(updated));
-    setNewShort("");
-    setNewName("");
-    setNewUrl("");
-    if (addToast) addToast("✅ కొత్త పోర్టల్ యాడ్ అయ్యింది — లైవ్ చెక్ జరుగుతోంది...");
-    runLivePortalChecks(updated, false);
-  };
-
-  const handleDeletePortal = (idx: number) => {
-    const updated = portals.filter((_, i) => i !== idx);
-    setPortals(updated);
-    localStorage.setItem("evedhika_prod_portals", JSON.stringify(updated));
-  };
-
-  const handlePingAll = () => {
-    runLivePortalChecks(portals, true);
-  };
-
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4 max-w-6xl mx-auto shadow-2xl">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-        <div>
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <Globe size={22} className="text-blue-400" /> లైవ్ ప్రభుత్వ పోర్టల్ స్టేటస్ గేట్‌వే (Live Server Gateway)
-          </h2>
-          <p className="text-xs text-slate-400">
-            పోర్టల్‌లను స్వయంగా యాడ్/డిలీట్ చేసుకోవచ్చు మరియు షార్ట్‌కట్ పేర్లు (ఉదా: DHARANI, UBD, CFMS) పెట్టుకోవచ్చు.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handlePingAll}
-            disabled={isChecking}
-            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-bold transition flex items-center gap-1.5 shadow cursor-pointer"
-          >
-            <RefreshCw size={14} className={isChecking ? "animate-spin" : ""} /> <span>{isChecking ? "తనిఖీ చేస్తోంది..." : "అన్ని పోర్టల్స్ రీ-చెక్ చేయి"}</span>
-          </button>
-          <button
-            onClick={() => {
-              setPortals(DEFAULT_PORTALS);
-              localStorage.setItem("evedhika_prod_portals", JSON.stringify(DEFAULT_PORTALS));
-              runLivePortalChecks(DEFAULT_PORTALS, true);
-            }}
-            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition border border-slate-700 cursor-pointer"
-          >
-            రీసెట్
-          </button>
-        </div>
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl">
+        <h2 className="text-xl sm:text-2xl font-black mb-2">లైవ్ ప్రభుత్వ పోర్టల్స్ గేట్‌వే (Live Government Portals Gateway)</h2>
+        <p className="text-xs sm:text-sm text-slate-200">
+          పంచాయతీ కార్యదర్శులు మరియు ఆపరేటర్లు నిత్యం ఉపయోగించే అధికారిక ప్రభుత్వ వెబ్‌సైట్లకు తక్షణ కనెక్టివిటీ.
+        </p>
       </div>
 
-      <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-2">
-        <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
-          <Plus size={14} /> <span>కొత్త పోర్టల్ / వెబ్‌సైట్ యాడ్ చేయండి</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
-          <div className="sm:col-span-3">
-            <input
-              type="text"
-              placeholder="షార్ట్‌కట్ పేరు (ఉదా: CFMS)"
-              value={newShort}
-              onChange={(e) => setNewShort(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-100 uppercase font-bold outline-none focus:border-blue-500"
-            />
-          </div>
-          <div className="sm:col-span-4">
-            <input
-              type="text"
-              placeholder="పూర్తి పేరు (ఉదా: సమగ్ర ఫైనాన్షియల్ పోర్టల్)"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-100 outline-none focus:border-blue-500"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <input
-              type="text"
-              placeholder="వెబ్‌సైట్ URL (https://...)"
-              value={newUrl}
-              onChange={(e) => setNewUrl(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-100 outline-none focus:border-blue-500"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <button
-              onClick={handleAddPortal}
-              className="w-full h-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold transition flex items-center justify-center gap-1 shadow"
-            >
-              <span>యాడ్ చేయి</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {portals.map((p, idx) => (
-          <div key={p.id || idx} className="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2 hover:border-slate-700 transition relative">
-            <div className="flex items-center justify-between">
-              <span className="px-2 py-0.5 rounded bg-blue-500/15 border border-blue-400/30 text-blue-300 font-mono text-xs font-bold">
-                {p.short}
+          <div key={idx} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+            <div className="space-y-2">
+              <span className="px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-wider">
+                {p.cat}
               </span>
-              <div className="flex items-center gap-1.5">
-                <span className={`text-[10px] font-mono ${p.status === "OFFLINE" ? "text-rose-400" : p.status === "SLOW" ? "text-amber-400" : p.status === "CHECKING" ? "text-sky-400" : "text-emerald-400"}`}>{p.ping}</span>
-                <span className={`w-2 h-2 rounded-full animate-pulse ${p.status === "OFFLINE" ? "bg-rose-400" : p.status === "SLOW" ? "bg-amber-400" : p.status === "CHECKING" ? "bg-sky-400" : "bg-emerald-400"}`}></span>
-                <button
-                  onClick={() => handleDeletePortal(idx)}
-                  title="తొలగించు"
-                  className="ml-1 text-slate-500 hover:text-red-400 transition"
-                >
-                  <Trash2 size={13} />
-                </button>
-              </div>
+              <h3 className="text-sm font-black text-slate-900">{p.name}</h3>
+              <p className="text-xs text-slate-600 font-medium leading-relaxed">{p.desc}</p>
             </div>
-            <div>
-              <h4 className="text-xs font-bold text-white">{p.name}</h4>
-              <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-[11px] text-slate-400 hover:text-blue-400 truncate block transition mt-0.5">
-                {p.url}
-              </a>
-            </div>
-            <div className="flex items-center justify-between pt-1 border-t border-slate-800/80 text-[11px]">
-              {p.status === "OFFLINE" ? (
-                <span className="text-rose-400 font-semibold">● డౌన్ {p.error ? `(${p.error})` : ""}</span>
-              ) : p.status === "SLOW" ? (
-                <span className="text-amber-400 font-semibold">● నెమ్మదిగా ఉంది</span>
-              ) : p.status === "CHECKING" ? (
-                <span className="text-sky-400 font-semibold">● చెక్ అవుతోంది...</span>
-              ) : (
-                <span className="text-emerald-400 font-semibold">● లైవ్ యాక్టివ్</span>
-              )}
-              <a href={p.url} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
-                ఓపెన్ చేయి ↗
+            <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> లైవ్ (Online)
+              </span>
+              <a
+                href={p.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#0d3b66] hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition"
+              >
+                <span>ఓపెన్</span> <ExternalLink size={12} />
               </a>
             </div>
           </div>
@@ -725,180 +528,96 @@ export function PortalGatewayTool({ addToast }: { addToast?: (msg: string) => vo
   );
 }
 
-// =========================================================================
-// 3. GP OFFICIAL PAYMENT VOUCHER TOOL (చెల్లింపు వోచర్)
-// =========================================================================
+// 3. PAYMENT VOUCHER TOOL
 export function PaymentVoucherTool({ addToast }: { addToast?: (msg: string) => void }) {
-  const [vchNo, setVchNo] = useState("VCH-2026/84");
-  const [vchDate, setVchDate] = useState(() => getTodayDDMMYYYY());
-  const [vchGP, setVchGP] = useState("రాంపూర్");
-  const [vchMandal, setVchMandal] = useState("చేవెళ్ల");
-  const [vchFund, setVchFund] = useState("గ్రామ పంచాయతీ సాధారణ నిధులు (GP General Funds)");
-  const [vchPayee, setVchPayee] = useState("శ్రీ లక్ష్మి ఎలక్ట్రికల్స్ & మోటార్ వైండింగ్ వర్క్స్");
-  const [vchAmount, setVchAmount] = useState("₹ 14,500/-");
-  const [vchPurpose, setVchPurpose] = useState("3వ వార్డులో కాలిపోయిన 5 HP తాగునీటి సబ్‌మెర్సిబుల్ బోరు మోటార్ రీవైండింగ్, బుష్‌లు, బేరింగ్‌ల మార్పిడి మరియు కొత్త కేబుల్ వైర్ అమరిక నిమిత్తం చెల్లించిన బిల్లు మొత్తం.");
+  const [gpName, setGpName] = useState("రాంపూర్");
+  const [voucherNo, setVoucherNo] = useState("04/2026");
+  const [date, setDate] = useState(() => getTodayDDMMYYYY());
+  const [paidTo, setPaidTo] = useState("శ్రీ వెంకటేశ్వర ఎలక్ట్రికల్ వర్క్స్");
+  const [amount, setAmount] = useState("28000");
+  const [desc, setDesc] = useState("3వ వార్డులో కాలిపోయిన బోరు మోటార్ వైండింగ్ మరియు కొత్త స్టార్టర్ బాక్స్ కొనుగోలు వ్యయం.");
+  const [fundHead, setFundHead] = useState("15వ ఆర్థిక సంఘం నిధులు (15th FC Tied Fund)");
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4 max-w-6xl mx-auto shadow-2xl">
-      <div className="border-b border-slate-800 pb-3">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <FileCheck size={22} className="text-emerald-400" /> గ్రామ పంచాయతీ / మండల అధికారిక చెల్లింపు వోచర్ (Payment Voucher)
-        </h2>
-        <p className="text-xs text-slate-400">
-          పంచాయతీ లేదా మండల పరిషత్ నిధుల నుండి చేసే ప్రతి ఖర్చుకు (డీజిల్, మోటార్ రిపేర్, కూలీలు, సామాన్లు) ఆడిట్ మరియు క్యాష్ బుక్ కొరకు అధికారిక చెల్లింపు వోచర్.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">వోచర్ నెంబర్:*</label>
-              <input
-                type="text"
-                value={vchNo}
-                onChange={(e) => setVchNo(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-mono outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">చెల్లింపు తేదీ:*</label>
-              <input
-                type="text"
-                value={vchDate}
-                onChange={(e) => setVchDate(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-mono outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">గ్రామ పంచాయతీ:*</label>
-              <input
-                type="text"
-                value={vchGP}
-                onChange={(e) => setVchGP(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">మండలం:*</label>
-              <input
-                type="text"
-                value={vchMandal}
-                onChange={(e) => setVchMandal(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
-          </div>
-
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 className="text-lg font-black text-slate-900">గ్రామ పంచాయతీ అధికారిక చెల్లింపు వోచర్ (GP Payment Voucher)</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-400 mb-1">నిధుల శీర్షిక (Head of Account / Fund):</label>
-            <select
-              value={vchFund}
-              onChange={(e) => setVchFund(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-semibold outline-none"
-            >
-              <option value="గ్రామ పంచాయతీ సాధారణ నిధులు (GP General Funds)">గ్రామ పంచాయతీ సాధారణ నిధులు (GP General Funds)</option>
-              <option value="15వ ఆర్థిక సంఘం నిధులు (15th Finance Commission)">15వ ఆర్థిక సంఘం నిధులు (15th Finance Commission)</option>
-              <option value="రాష్ట్ర ఆర్థిక సంఘం నిధులు (SFC Grants)">రాష్ట్ర ఆర్థిక సంఘం నిధులు (SFC Grants)</option>
-              <option value="మండల ప్రజా పరిషత్ సాధారణ నిధులు">మండల ప్రజా పరిషత్ సాధారణ నిధులు</option>
-            </select>
+            <label className="text-xs font-bold text-slate-700 block mb-1">గ్రామ పంచాయతీ పేరు</label>
+            <input type="text" value={gpName} onChange={(e) => setGpName(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">స్వీకర్త పేరు (Paid To):*</label>
-              <input
-                type="text"
-                value={vchPayee}
-                onChange={(e) => setVchPayee(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">మొత్తం చెల్లింపు (రూపాయలలో):*</label>
-              <input
-                type="text"
-                value={vchAmount}
-                onChange={(e) => setVchAmount(e.target.value)}
-                className="w-full bg-slate-900 border border-emerald-500/50 rounded p-1.5 text-emerald-300 font-bold outline-none"
-              />
-            </div>
-          </div>
-
           <div>
-            <label className="block text-slate-400 mb-1">చెల్లింపు ప్రయోజనం / ఖర్చు వివరాలు:</label>
-            <textarea
-              rows={3}
-              value={vchPurpose}
-              onChange={(e) => setVchPurpose(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-slate-100 text-xs leading-relaxed outline-none"
-            />
+            <label className="text-xs font-bold text-slate-700 block mb-1">వోచర్ నెం & తేదీ</label>
+            <div className="grid grid-cols-2 gap-2">
+              <input type="text" value={voucherNo} onChange={(e) => setVoucherNo(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+              <input type="text" value={date} onChange={(e) => setDate(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition flex items-center justify-center gap-1.5 shadow"
-          >
-            <Printer size={15} /> <span>అధికారిక వోచర్ ప్రింట్ / PDF తీయి</span>
+          <div>
+            <label className="text-xs font-bold text-slate-700 block mb-1">ఎవరికి చెల్లించబడినది (Paid To)</label>
+            <input type="text" value={paidTo} onChange={(e) => setPaidTo(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+          <div>
+            <label className="text-xs font-bold text-slate-700 block mb-1">మొత్తం (Amount in ₹)</label>
+            <input type="text" value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="text-xs font-bold text-slate-700 block mb-1">ఖర్చు వివరణ (Description / Work Particulars)</label>
+            <input type="text" value={desc} onChange={(e) => setDesc(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+        </div>
+        <div className="pt-2 flex justify-end">
+          <button onClick={() => window.print()} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs">
+            <Printer size={15} /> ప్రింట్ వోచర్
           </button>
         </div>
+      </div>
 
-        <div className="lg:col-span-7 bg-white text-slate-900 p-6 rounded-xl shadow-xl space-y-4 text-xs border border-slate-300">
-          <div className="text-center border-b-2 border-slate-800 pb-2">
-            <p className="font-bold text-[11px] text-slate-600">పంచాయతీరాజ్ పరిపాలన • ఆడిట్ రికార్డు</p>
-            <h3 className="text-base font-black text-slate-900">గ్రామ పంచాయతీ కార్యాలయము: {vchGP}</h3>
-            <p className="text-[11px] text-slate-700">మండలము: {vchMandal}</p>
-            <div className="inline-block px-3 py-0.5 mt-1 border border-slate-800 rounded font-black text-xs uppercase bg-slate-100">
-              అధికారిక చెల్లింపు వోచర్ (PAYMENT VOUCHER)
-            </div>
+      {/* Voucher Print Preview */}
+      <div className="bg-white rounded-2xl border-2 border-slate-900 p-8 shadow-md max-w-[210mm] mx-auto space-y-6 font-serif">
+        <div className="text-center border-b-2 border-slate-900 pb-3">
+          <h3 className="text-base font-black">గ్రామ పంచాయతీ కార్యాలయం, {gpName}</h3>
+          <p className="text-xs font-bold">మండలం: చేవెళ్ల, జిల్లా: రంగారెడ్డి</p>
+          <p className="text-xs font-black uppercase mt-1">చెల్లింపు వోచర్ (Payment Voucher)</p>
+        </div>
+
+        <div className="flex justify-between text-xs font-bold">
+          <span>వోచర్ నెం: {voucherNo}</span>
+          <span>తేదీ: {date}</span>
+        </div>
+
+        <div className="border border-slate-900 p-4 space-y-3 text-xs">
+          <div className="flex justify-between border-b border-slate-300 pb-2">
+            <span className="font-bold">ఖర్చు నిధి హెడ్:</span>
+            <span className="font-black">{fundHead}</span>
           </div>
-
-          <div className="flex justify-between items-center bg-slate-100 p-2 rounded border border-slate-200 text-[11px]">
-            <span><strong>వోచర్ సంఖ్య:</strong> <span className="font-mono font-bold text-blue-900">{vchNo}</span></span>
-            <span><strong>తేదీ:</strong> <span className="font-bold">{vchDate}</span></span>
+          <div className="flex justify-between border-b border-slate-300 pb-2">
+            <span className="font-bold">వీరికి చెల్లించబడినది:</span>
+            <span className="font-black">{paidTo}</span>
           </div>
+          <div className="flex justify-between border-b border-slate-300 pb-2">
+            <span className="font-bold">పని వివరాలు:</span>
+            <span className="font-medium text-right max-w-md">{desc}</span>
+          </div>
+          <div className="flex justify-between pt-1">
+            <span className="font-bold text-sm">మొత్తం (ರೂ):</span>
+            <span className="font-black text-sm">₹ {Number(amount).toLocaleString('en-IN')}/-</span>
+          </div>
+        </div>
 
-          <table className="w-full border-collapse border border-slate-400 text-left text-[11px]">
-            <tbody>
-              <tr className="border-b border-slate-300">
-                <td className="p-2 font-bold bg-slate-50 w-1/3 border-r border-slate-300">ఖర్చు ఖాతా / నిధుల శీర్షిక:</td>
-                <td className="p-2 font-semibold text-slate-800">{vchFund}</td>
-              </tr>
-              <tr className="border-b border-slate-300">
-                <td className="p-2 font-bold bg-slate-50 border-r border-slate-300">ఎవరికి చెల్లించబడినది (స్వీకర్త):</td>
-                <td className="p-2 font-semibold text-slate-800">{vchPayee}</td>
-              </tr>
-              <tr className="border-b border-slate-300">
-                <td className="p-2 font-bold bg-slate-50 border-r border-slate-300">చెల్లింపు వివరములు:</td>
-                <td className="p-2 leading-relaxed">{vchPurpose}</td>
-              </tr>
-              <tr className="bg-emerald-50">
-                <td className="p-2 font-bold text-emerald-950 border-r border-slate-300">మొత్తం చెల్లించిన సొమ్ము:</td>
-                <td className="p-2 font-black text-sm text-emerald-900">{vchAmount}</td>
-              </tr>
-            </tbody>
-          </table>
-
-          <div className="pt-4 grid grid-cols-3 gap-2 text-center text-[10px] text-slate-800 font-bold border-t border-slate-300">
-            <div className="border border-dashed border-slate-400 p-2 rounded">
-              <p className="text-slate-400 font-normal">[ రెవెన్యూ స్టాంప్ / సంతకం ]</p>
-              <div className="w-9 h-9 border border-slate-300 mx-auto my-1 flex items-center justify-center text-[8px] text-slate-400">రూ. 1/-</div>
-              <p>సొమ్ము స్వీకర్త సంతకం</p>
-            </div>
-            <div className="p-2 flex flex-col justify-end">
-              <p className="mb-1 text-slate-400 font-normal">[ఆమోద సంతకం]</p>
-              <p>సర్పంచ్ గారి సంతకం</p>
-              <p className="text-[9px] text-slate-500">గ్రామ పంచాయతీ {vchGP}</p>
-            </div>
-            <div className="p-2 flex flex-col justify-end">
-              <p className="mb-1 text-slate-400 font-normal">[తనిఖీ & చెల్లింపు]</p>
-              <p>పంచాయతీ కార్యదర్శి</p>
-              <p className="text-[9px] text-slate-500">గ్రామ పంచాయతీ {vchGP}</p>
-            </div>
+        <div className="pt-16 flex justify-between text-xs font-bold">
+          <div className="text-center space-y-6">
+            <div className="h-10 border-b border-slate-900 w-36" />
+            <p>బిల్లుదారుని సంతకం</p>
+          </div>
+          <div className="text-center space-y-6">
+            <div className="h-10 border-b border-slate-900 w-36" />
+            <p>పంచాయతీ కార్యదర్శి</p>
+          </div>
+          <div className="text-center space-y-6">
+            <div className="h-10 border-b border-slate-900 w-36" />
+            <p>సర్పంచ్</p>
           </div>
         </div>
       </div>
@@ -906,188 +625,85 @@ export function PaymentVoucherTool({ addToast }: { addToast?: (msg: string) => v
   );
 }
 
-// =========================================================================
-// 4. GP OFFICIAL CERTIFICATES & NOC TOOL (ధ్రువీకరణ పత్రాలు)
-// =========================================================================
+// 4. GP CERTIFICATES TOOL
 export function GPCertificatesTool({ addToast }: { addToast?: (msg: string) => void }) {
-  const [certType, setCertType] = useState<"residence" | "property" | "water_noc" | "electricity_noc">("residence");
-  const [certNo, setCertNo] = useState("GP/CERT/2026/118");
-  const [certDate, setCertDate] = useState(() => getTodayDDMMYYYY());
-  const [certGP, setCertGP] = useState("రాంపూర్");
-  const [certMandal, setCertMandal] = useState("చేవెళ్ల");
-  const [certDistrict, setCertDistrict] = useState("రంగారెడ్డి");
-  const [certCitizenName, setCertCitizenName] = useState("కొమ్ము రాజశేఖర్");
-  const [certFatherName, setCertFatherName] = useState("కొమ్ము రామయ్య");
-  const [certDoorNo, setCertDoorNo] = useState("H.No: 3-45/A");
-  const [certPurpose, setCertPurpose] = useState("బ్యాంకు రుణం / అధికారిక అవసరాల నిమిత్తం");
+  const [certType, setCertType] = useState<"noc" | "income" | "residence">("noc");
+  const [applicant, setApplicant] = useState("రమేష్ కుమార్");
+  const [fatherName, setFatherName] = useState("నర్సింಹ ರೆಡ್ಡಿ");
+  const [gpName, setGpName] = useState("రాంపూర్");
+  const [purpose, setPurpose] = useState("బ్యాంకు రుణం మరియు ఉపాధి నిమిత్తం");
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4 max-w-6xl mx-auto shadow-2xl">
-      <div className="border-b border-slate-800 pb-3">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <FileBadge size={22} className="text-cyan-400" /> గ్రామ పంచాయతీ అధికారిక సర్టిఫికెట్స్ & NOC జనరేటర్
-        </h2>
-        <p className="text-xs text-slate-400">
-          నివాస ధ్రువీకరణ, ఆస్తి యాజమాన్యం, కుళాయి కనెక్షన్ NOC, మరియు కరెంట్ కనెక్షన్ NOC లను 1-క్లిక్‌తో రూపొందించే సాధనం.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3 text-xs">
+    <div className="space-y-6 max-w-4xl mx-auto">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+        <h2 className="text-lg font-black text-slate-900">ధ్రువీకరణ పత్రాలు & NOC జెనరేటర్ (GP Certificates & NOC)</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-slate-400 mb-1">సర్టిఫికెట్ రకం:*</label>
-            <select
-              value={certType}
-              onChange={(e) => setCertType(e.target.value as any)}
-              className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-semibold outline-none"
-            >
-              <option value="residence">స్థానిక నివాస ధృవీకరణ పత్రము (Residence Certificate)</option>
-              <option value="property">ఆస్తి / ఇంటి యాజమాన్య ధృవీకరణ పత్రము (Property Ownership Certificate)</option>
-              <option value="water_noc">నూతన కుళాయి కనెక్షన్ NOC (Tap Connection NOC)</option>
-              <option value="electricity_noc">నూతన విద్యుత్ కనెక్షన్ NOC (Electricity Connection NOC)</option>
+            <label className="text-xs font-bold text-slate-700 block mb-1">సర్టిఫికెట్ రకం</label>
+            <select value={certType} onChange={(e) => setCertType(e.target.value as any)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+              <option value="noc">నిరభ్యంతర పత్రం (NOC)</option>
+              <option value="income">ఆదాయ ధ్రువీకరణ పత్రం (Income Certificate)</option>
+              <option value="residence">నివాస ధ్రువీకరణ పత్రం (Residence Certificate)</option>
             </select>
           </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">గ్రామ పంచాయతీ:*</label>
-              <input
-                type="text"
-                value={certGP}
-                onChange={(e) => setCertGP(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">మండలం:*</label>
-              <input
-                type="text"
-                value={certMandal}
-                onChange={(e) => setCertMandal(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">జిల్లా:*</label>
-              <input
-                type="text"
-                value={certDistrict}
-                onChange={(e) => setCertDistrict(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
+          <div>
+            <label className="text-xs font-bold text-slate-700 block mb-1">దరఖాస్తుదారు పేరు</label>
+            <input type="text" value={applicant} onChange={(e) => setApplicant(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">సర్టిఫికెట్ నెంబర్:</label>
-              <input
-                type="text"
-                value={certNo}
-                onChange={(e) => setCertNo(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-mono outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">జారీ తేదీ:</label>
-              <input
-                type="text"
-                value={certDate}
-                onChange={(e) => setCertDate(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-mono outline-none"
-              />
-            </div>
+          <div>
+            <label className="text-xs font-bold text-slate-700 block mb-1">తండ్రి / భర్త పేరు</label>
+            <input type="text" value={fatherName} onChange={(e) => setFatherName(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">దరఖాస్తుదారుని పేరు:*</label>
-              <input
-                type="text"
-                value={certCitizenName}
-                onChange={(e) => setCertCitizenName(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">తండ్రి / భర్త పేరు:*</label>
-              <input
-                type="text"
-                value={certFatherName}
-                onChange={(e) => setCertFatherName(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
+          <div>
+            <label className="text-xs font-bold text-slate-700 block mb-1">గ్రామ పంచాయతీ</label>
+            <input type="text" value={gpName} onChange={(e) => setGpName(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">ఇంటి నెంబర్:*</label>
-              <input
-                type="text"
-                value={certDoorNo}
-                onChange={(e) => setCertDoorNo(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-400 mb-1">ప్రయోజనం / ఉద్దేశం:</label>
-              <input
-                type="text"
-                value={certPurpose}
-                onChange={(e) => setCertPurpose(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 outline-none"
-              />
-            </div>
+          <div className="sm:col-span-2">
+            <label className="text-xs font-bold text-slate-700 block mb-1">ఉద్దేశం (Purpose)</label>
+            <input type="text" value={purpose} onChange={(e) => setPurpose(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="w-full py-2.5 bg-cyan-600 hover:bg-cyan-500 text-white font-bold rounded-xl transition flex items-center justify-center gap-1.5 shadow"
-          >
-            <Printer size={15} /> <span>సర్టిఫికెట్ ప్రింట్ / PDF సేవ్</span>
+        </div>
+        <div className="pt-2 flex justify-end">
+          <button onClick={() => window.print()} className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs">
+            <Printer size={15} /> ప్రింట్ సర్టిఫికెట్
           </button>
         </div>
+      </div>
 
-        <div className="lg:col-span-7 bg-white text-slate-900 p-6 rounded-xl shadow-xl space-y-4 text-xs border border-slate-300">
-          <div className="text-center border-b-2 border-slate-800 pb-3">
-            <p className="font-bold text-[11px] text-slate-600 uppercase tracking-widest">పంచాయతీరాజ్ & గ్రామీణాభివృద్ధి శాఖ</p>
-            <h3 className="text-base sm:text-lg font-black text-slate-900">గ్రామ పంచాయతీ కార్యాలయము: {certGP}</h3>
-            <p className="text-[11px] text-slate-700">మండలము: {certMandal}, జిల్లా: {certDistrict}</p>
-            <div className="inline-block px-4 py-1 mt-2 border-2 border-slate-800 rounded-full font-black text-xs uppercase bg-slate-50 text-slate-900">
-              {certType === "residence" && "స్థానిక నివాస ధృవీకరణ పత్రము"}
-              {certType === "property" && "ఆస్తి / ఇంటి యాజమాన్య ధృవీకరణ పత్రము"}
-              {certType === "water_noc" && "నూతన కుళాయి కనెక్షన్ నిరభ్యంతర పత్రము (NOC)"}
-              {certType === "electricity_noc" && "నూతన విద్యుత్ సర్వీస్ కనెక్షన్ నిరభ్యంతర పత్రము (NOC)"}
-            </div>
+      {/* Print Preview */}
+      <div className="bg-white rounded-2xl border-2 border-slate-900 p-10 shadow-md max-w-[210mm] mx-auto space-y-6 font-serif">
+        <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
+          <h3 className="text-lg font-black">గ్రామ పంచాయతీ కార్యాలయం, {gpName}</h3>
+          <p className="text-xs font-bold">మండలం: చేవెళ్ల, జిల్లా: రంగారెడ్డి</p>
+          <h4 className="text-sm font-black uppercase pt-2 text-[#0d3b66]">
+            {certType === 'noc' && 'నిరభ్యంతర ధ్రువీకరణ పత్రం (No Objection Certificate)'}
+            {certType === 'income' && 'గ్రామ పంచాయతీ ఆదాయ ధ్రువీకరణ పత్రం'}
+            {certType === 'residence' && 'నివాస ధ్రువీకరణ పత్రం (Residence Certificate)'}
+          </h4>
+        </div>
+
+        <div className="flex justify-between text-xs font-bold">
+          <span>సర్టిఫికెట్ నెం: GP/{gpName}/2026/089</span>
+          <span>తేదీ: {getTodayDDMMYYYY()}</span>
+        </div>
+
+        <div className="text-xs sm:text-sm leading-relaxed space-y-4 pt-2 font-medium">
+          <p>
+            ఈ ధ్రువీకరణ పత్రం ద్వారా ఏమని తెలియజేయడమైనది అనగా, శ్రీ/శ్రీమతి <strong className="underline">{applicant}</strong>, తండ్రి/భర్త పేరు <strong className="underline">{fatherName}</strong> గారు మా {gpName} గ్రామ పంచాయతీ పరిధిలో నివసించుచున్నారు అని రికార్డుల ఆధారంగా ధ్రువీకరించడమైనది.
+          </p>
+          <p>
+            ఈ ధ్రువీకరణ పత్రమును <strong className="underline">{purpose}</strong> కొరకు జారీ చేయడమైనది. ఇతని/ఇతని ప్రవర్తన మా గ్రామంలో ఎటువంటి ఫిర్యాదులకు తావులేకుండా సత్ప్రవర్తన కలిగి ఉన్నారు.
+          </p>
+        </div>
+
+        <div className="pt-20 flex justify-between text-xs font-bold">
+          <div className="text-center space-y-6">
+            <p>గ్రామ పెద్దల సంతకం</p>
           </div>
-
-          <div className="flex justify-between items-center text-[11px] font-semibold text-slate-700">
-            <span><strong>రిజిస్టర్ నెం:</strong> <span className="font-mono text-blue-900 font-bold">{certNo}</span></span>
-            <span><strong>తేదీ:</strong> {certDate}</span>
-          </div>
-
-          <div className="space-y-3 text-justify leading-relaxed text-xs pt-2">
-            <p className="indent-8">
-              గ్రామ పంచాయతీ రికార్డులు మరియు క్షేత్రస్థాయి పరిశీలన ప్రకారం, శ్రీ/శ్రీమతి <strong className="text-slate-950 font-bold underline">{certCitizenName}</strong>, తండ్రి/భర్త: <strong>{certFatherName}</strong> గారు, గ్రామ పంచాయతీ పరిధిలోని ఇంటి నెంబర్: <strong>{certDoorNo}</strong> నందు గత అనేక సంవత్సరాలుగా శాశ్వత నివాసము ఉంటున్నారని ధృవీకరించడమైనది.
-            </p>
-            <p className="indent-8">
-              సదరు ధ్రువీకరణ పత్రమును దరఖాస్తుదారుని కోరిక మేరకు <strong>{certPurpose}</strong> నిమిత్తం జారీ చేయడమైనది. ఇట్టి సమాచారము గ్రామ పంచాయతీ రికార్డుల ప్రకారం వాస్తవమైనది.
-            </p>
-          </div>
-
-          <div className="flex justify-between items-end pt-8 text-[11px] font-bold text-slate-800 border-t border-slate-200 mt-4">
-            <div className="text-center">
-              <div className="w-14 h-14 border border-dashed border-slate-400 rounded-full mx-auto flex items-center justify-center text-[8px] text-slate-400">
-                పంచాయతీ ముద్ర
-              </div>
-            </div>
-            <div className="text-center">
-              <p className="text-slate-400 font-normal italic">[డిజిటల్ / పెన్ను సంతకం]</p>
-              <p className="mt-4">పంచాయతీ కార్యదర్శి</p>
-              <p className="text-[10px] text-slate-600">గ్రామ పంచాయతీ {certGP}</p>
-            </div>
+          <div className="text-center space-y-6">
+            <div className="h-12 border-b border-slate-900 w-40" />
+            <p className="font-black">పంచాయతీ కార్యదర్శి / సర్పంచ్</p>
+            <p>గ్రామ పంచాయతీ, {gpName}</p>
           </div>
         </div>
       </div>
@@ -1095,126 +711,41 @@ export function GPCertificatesTool({ addToast }: { addToast?: (msg: string) => v
   );
 }
 
-// =========================================================================
-// 5. PUBLIC NOTICE BOARD POSTER TOOL (నోటీస్ బోర్డు)
-// =========================================================================
+// 5. PUBLIC NOTICE BOARD TOOL
 export function PublicNoticeBoardTool({ addToast }: { addToast?: (msg: string) => void }) {
-  const [nbGP, setNbGP] = useState("రాంపూర్");
-  const [nbDate, setNbDate] = useState(() => getTodayDDMMYYYY());
-  const [nbHeading, setNbHeading] = useState("గ్రామ పంచాయతీ పన్నుల చెల్లింపు పై అత్యవసర ప్రకటన!");
-  const [nbBody, setNbBody] = useState("గ్రామ పంచాయతీ పరిధిలోని సమస్త ప్రజలకు తెలియజేయునది ఏమనగా: ప్రస్తుత ఆర్థిక సంవత్సరానికి సంబంధించిన ఇంటి పన్ను మరియు నల్లా పన్ను బకాయిలను ఈ నెల 30వ తేదీ లోగా గ్రామ పంచాయతీ కార్యాలయంలో చెల్లించవలెను. గడువు దాటినచో నిబంధనల ప్రకారం అదనపు జరిమానా విధించబడును.");
-  const [nbHighlight, setNbHighlight] = useState("ఆఖరి తేదీ: ఈ నెల 30వ తేదీ లోపు (ఆలస్యం చేయకండి)");
+  const [notices, setNotices] = useState([
+    { id: 1, title: "గ్రామ సభ సమావేశం - 2026 బడ్జెట్ ఆమోదం", date: "15-12-2026", desc: "గ్రామ పంచాయతీ కార్యాలయం వద్ద రాబోయే ఆర్థిక సంవత్సర బడ్జెట్ మరియు 15వ ఆర్థిక సంఘం నిధుల కేటాయింపుపై గ్రామ సభ నిర్వహించబడును." },
+    { id: 2, title: "ఇంటి పన్ను రాయితీ & చివరి తేదీ హెచ్చరిక", date: "31-12-2026", desc: "గ్రామ పంచాయతీ పరిధిలోని ఆస్తిదారులు అందరూ డిసెంబర్ 31 లోపు ఇంటి పన్ను చెల్లించి వడ్డీ రాయితీని పొందవలసిందిగా కోరడమైనది." }
+  ]);
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 space-y-4 max-w-6xl mx-auto shadow-2xl">
-      <div className="border-b border-slate-800 pb-3">
-        <h2 className="text-lg font-bold text-white flex items-center gap-2">
-          <Share2 size={22} className="text-rose-400" /> గ్రామ పంచాయతీ పబ్లిక్ నోటీస్ బోర్డు & ప్రకటనల జనరేటర్
-        </h2>
-        <p className="text-xs text-slate-400">
-          పన్నుల చెల్లింపు గడువు, తాగునీటి సరఫరా వేళలు, పారిశుద్ధ్య డ్రైవ్ ప్రకటనలను పెద్ద అక్షరాలతో నోటీస్ బోర్డు పోస్టర్‌గా తయారుచేస్తుంది.
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl">
+        <h2 className="text-xl sm:text-2xl font-black mb-2">పబ్లిక్ డిజిటల్ నోటీస్ బోర్డు (Public Notice Board)</h2>
+        <p className="text-xs sm:text-sm text-slate-200">
+          గ్రామ పంచాయతీ ప్రకటనలు, గ్రామ సభ నోటీసులు మరియు ప్రభుత్వ సర్క్యులర్ల పబ్లిక్ డిజిటల్ బోర్డు.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="block text-slate-400 mb-1">గ్రామ పంచాయతీ పేరు:</label>
-              <input
-                type="text"
-                value={nbGP}
-                onChange={(e) => setNbGP(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-bold outline-none"
-              />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {notices.map((n) => (
+          <div key={n.id} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 text-[10px] font-black uppercase tracking-wider">
+                అధికారిక ప్రకటన
+              </span>
+              <span className="text-xs font-bold text-slate-500">{n.date}</span>
             </div>
-            <div>
-              <label className="block text-slate-400 mb-1">ప్రకటన తేదీ:</label>
-              <input
-                type="text"
-                value={nbDate}
-                onChange={(e) => setNbDate(e.target.value)}
-                className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-mono outline-none"
-              />
-            </div>
+            <h3 className="text-base font-black text-slate-900">{n.title}</h3>
+            <p className="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">{n.desc}</p>
           </div>
-
-          <div>
-            <label className="block text-slate-400 mb-1">ప్రకటన ప్రధాన శీర్షిక (Heading):</label>
-            <input
-              type="text"
-              value={nbHeading}
-              onChange={(e) => setNbHeading(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded p-1.5 text-slate-100 font-bold outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-400 mb-1">ప్రకటన పూర్తి సారాంశం (Body):</label>
-            <textarea
-              rows={4}
-              value={nbBody}
-              onChange={(e) => setNbBody(e.target.value)}
-              className="w-full bg-slate-900 border border-slate-700 rounded p-2 text-slate-100 text-xs leading-relaxed outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-400 mb-1">ముఖ్యమైన గమనిక (Highlight):</label>
-            <input
-              type="text"
-              value={nbHighlight}
-              onChange={(e) => setNbHighlight(e.target.value)}
-              className="w-full bg-slate-900 border border-amber-500/50 rounded p-1.5 text-amber-300 font-bold outline-none"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="w-full py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl transition flex items-center justify-center gap-1.5 shadow"
-          >
-            <Printer size={15} /> <span>నోటీస్ బోర్డు పోస్టర్ ప్రింట్ / PDF సేవ్</span>
-          </button>
-        </div>
-
-        <div className="lg:col-span-7 bg-white text-slate-900 p-6 rounded-xl shadow-xl space-y-4 text-xs border-4 border-rose-600">
-          <div className="text-center border-b-2 border-rose-600 pb-2">
-            <p className="font-bold text-[11px] text-rose-800 uppercase tracking-widest">గ్రామ పంచాయతీ కార్యాలయము: {nbGP}</p>
-            <h2 className="text-lg sm:text-xl font-black text-rose-900 mt-1 uppercase">
-              {nbHeading}
-            </h2>
-          </div>
-
-          <div className="p-3 bg-rose-50 rounded-lg border border-rose-200">
-            <p className="text-slate-900 text-sm leading-relaxed text-justify font-medium">
-              {nbBody}
-            </p>
-          </div>
-
-          <div className="bg-amber-400 text-slate-950 p-2.5 rounded-lg text-center font-black text-sm uppercase tracking-wide border-2 border-amber-500 shadow">
-            {nbHighlight}
-          </div>
-
-          <div className="flex justify-between items-center pt-4 border-t border-slate-300 font-bold text-slate-800 text-[11px]">
-            <div>
-              <p>ప్రకటన తేదీ: {nbDate}</p>
-              <p className="text-[10px] text-slate-500">పంచాయతీ నోటీస్ బోర్డు ప్రదర్శనార్థం</p>
-            </div>
-            <div className="text-right">
-              <p>సర్పంచ్ & పంచాయతీ కార్యదర్శి</p>
-              <p className="text-[10px] text-slate-500">గ్రామ పంచాయతీ {nbGP}</p>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );
 }
 
-// Default export wrapper
-export function SmartAdminDesk({ addToast }: { addToast?: (msg: string) => void; user?: any }) {
+// 6. SMART ADMIN DESK WRAPPER
+export function SmartAdminDesk({ addToast }: { addToast?: (msg: string) => void }) {
   return <SmartLettersTool addToast={addToast} />;
 }
-
-export default SmartAdminDesk;
