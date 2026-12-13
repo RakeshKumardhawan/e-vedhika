@@ -27,16 +27,17 @@ function getTodayDDMMYYYY() {
 }
 
 // 1. SMART LETTERS TOOL (స్మార్ట్ అధికారిక లేఖల జనరేటర్)
-export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => void }) {
-  const [officeLevel, setOfficeLevel] = useState<"gp" | "mpdo">("gp");
-  const [letterNo, setLetterNo] = useState("లేఖ నెం: 142/GP/2026");
+export function SmartLettersTool({ addToast, defaultOfficeLevel }: { addToast?: (msg: string) => void; defaultOfficeLevel?: "gp" | "mpdo" | "mpo" }) {
+  const [officeLevel, setOfficeLevel] = useState<"gp" | "mpdo" | "mpo">(defaultOfficeLevel || "gp");
+  const [mpoTarget, setMpoTarget] = useState<"dpo" | "dlpo" | "ps" | "sarpanch">("dpo");
+  const [letterNo, setLetterNo] = useState(defaultOfficeLevel === 'mpdo' ? "నెం: MPDO/ADM/2026" : defaultOfficeLevel === 'mpo' ? "మెమో నెం: MPO/CHV/2026" : "లేఖ నెం: 142/GP/2026");
   const [letterDate, setLetterDate] = useState(() => getTodayDDMMYYYY());
-  const [officeName, setOfficeName] = useState("రాంపూర్");
+  const [officeName, setOfficeName] = useState(defaultOfficeLevel === 'mpdo' ? "మండల ప్రజా పరిషత్, చేవెళ్ల" : defaultOfficeLevel === 'mpo' ? "ఎం.పి.డి.ఓ. కార్యాలయం, చేవెళ్ల" : "రాంపూర్");
   const [mandalName, setMandalName] = useState("చేవెళ్ల");
   const [districtName, setDistrictName] = useState("రంగారెడ్డి");
-  const [toWhom, setToWhom] = useState("గౌరవనీయులైన మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO) గారికి,");
+  const [toWhom, setToWhom] = useState(defaultOfficeLevel === 'mpdo' ? "మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు / సర్పంచులకు," : defaultOfficeLevel === 'mpo' ? "గౌరవ జిల్లా పంచాయతీ అధికారి గారు," : "గౌరవనీయులైన మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO) గారికి,");
   const [rawTopic, setRawTopic] = useState("మా ఊర్లో 3వ వార్డులో తాగునీటి బోరు మోటార్ కాలిపోయింది. అత్యవసరంగా తాగునీటి సరఫరా పునరుద్ధరించడానికి పంచాయతీ సాధారణ నిధుల నుండి రూ. 28,000 ఖర్చు చేయడానికి అనుమతి మంజూరు చేయవలసిందిగా కోరుచున్నాము.");
-  const [sigMode, setSigMode] = useState<"SEC_ONLY" | "SARP_SEC" | "SARP_UPA_SEC" | "MPDO_ONLY" | "MPDO_SUPT" | "MPO_ONLY" | "MPDO_MPO">("SARP_SEC");
+  const [sigMode, setSigMode] = useState<"SEC_ONLY" | "SARP_SEC" | "SARP_UPA_SEC" | "MPDO_ONLY" | "MPDO_SUPT" | "MPO_ONLY" | "MPDO_MPO" | "MPO_DPO">(defaultOfficeLevel === 'mpdo' ? "MPDO_ONLY" : defaultOfficeLevel === 'mpo' ? "MPO_ONLY" : "SARP_SEC");
   const [pageSize, setPageSize] = useState<"A4" | "Legal" | "A5">("A4");
   const [draftIndex, setDraftIndex] = useState(1);
   const [copiedLetter, setCopiedLetter] = useState(false);
@@ -62,7 +63,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
           body: `మహాశయా,\n\nగ్రామ పంచాయతీ అభివృద్ధికి ప్రధాన వనరు అయిన ఇంటి పన్నులు మరియు నాన్-ట్యాక్స్ రెవెన్యూ వసూళ్లపై ప్రత్యేక దృష్టి పెట్టడం జరిగినది.\n\nప్రస్తుత అంశము: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్ 61 నుండి 70 వరకు గల నిబంధనల ప్రకారం ప్రతి భవన యజమాని వార్షిక ఇంటి పన్నును సకాలంలో చెల్లಿಸవలెను. గడువులోగా చెల్లించనిచో సెక్షన్ 195 మరియు 279 ప్రకారం రెవెన్యూ బకాయిల వలె ఆస్తుల జప్తు మరియు రికవరీ చర్యలు చేపట్టబడును.\n\nసదరు బకాయిదారులకు తుది డిమాండ్ నోటీసులు జారీ చేయడమైనది.`
         }
       ]);
-    } else {
+    } else if (officeLevel === "mpdo") {
       setDraftOptions([
         {
           subject: `మండల ప్రజా పరిషత్ ప్రొసీడింగ్స్ - ${txt.substring(0, 42)}... - తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్ 119-195 నిబంధనలు.`,
@@ -80,17 +81,92 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
           body: `ప్రొసీడింగ్స్: మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO), ${mandalName} వారి ఉత్తర్వులు.\n\nప్రస్తావన: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 లోని ఆర్థిక నిబంధనలు (సెక్షన్ 244-251) మరియు షెడ్యూల్డ్ ప్రాంతాల (PESA) ప్రత్యేక అధికారాల (సెక్షన్ 252-260) మార్గదర్శకాలకు అనుగుణంగా, మండల పరిషత్ సాధారణ నిధుల నుండి సదరు అభివృద్ధి పని నిమిత్తం పరిపాలనా అనుమతి మంజూరు చేయడమైనది.\n\nనిబంధనల ప్రకారం పనులు పూర్తి చేసి యుటిలైజేషన్ సర్టిఫికేట్ (UC) మరియు గ్రామ సభ తీర్మాన ప్రతిని సమర్పించవలసిందిగా సూచించడమైనది.`
         }
       ]);
+    } else {
+      // MPO Office Level (మండల పంచాయతీ అధికారి)
+      if (mpoTarget === "dpo") {
+        setDraftOptions([
+          {
+            subject: `మండల పంచాయతీ అధికారి (MPO) నివేదిక / మెమో టు DPO - ${txt.substring(0, 35)}... - సెక్షన్ 32, 37 & 195.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 32 & 37 (రికార్డులు & తనిఖీలు). 2) DPO గారి సర్క్యులర్, తేదీ: ${letterDate}.`,
+            body: `గౌరవనీయులైన జిల్లా పంచాయతీ అధికారి (DPO) గారికి,\n\nసమర్పించు నివేదిక ఏమనగా, ${mandalName} మండల పరిధిలోని గ్రామ పంచాయతీలలో ${txt} కు సంబంధించి క్షేత్రస్థాయి పరిశీలన నిర్వహించడం జరిగినది.\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 నిబంధనల ప్రకారం గ్రామ పంచాయతీల రికార్డులు, ట్యాక్స్ వసూళ్లు మరియు అభివృద్ధి పనుల పురోగతిని సమీక్షించి ఈ నివేదికను తమరి పరిశీలనార్థం సమర్పించుచున్నాము. తదుపరి ఆదేశాలకోసం విన్నవించడమైనది.`
+          },
+          {
+            subject: `MPO నుండి DPO గారికి ప్రతిపాదన / అభ్యర్థన - ${txt.substring(0, 35)}... - సెక్షన్ 58 & 195.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 58 & 195. 2) జీపీ తీర్మానం.`,
+            body: `గౌరవనీయులైన జిల్లా పంచాయతీ అధికారి (DPO) గారికి,\n\nఅంశం: ${txt}\n\nమండలంలోని గ్రామ పంచాయతీల పరిధిలో అత్యవసరంగా చేపట్టవలసిన పనులు మరియు పాలనాపరమైన అనుమతుల నిమిత్తం ఈ ప్రతిపాదనను తమరికి సమర్పించడమైనది. నిబంధనల ప్రకారం తగిన ఉత్తర్వులు జారీ చేయవలసిందిగా కోరడమైనది.`
+          },
+          {
+            subject: `MPO రెవెన్యూ & బకాయిల రికవరీ నివేదిక to DPO - ${txt.substring(0, 35)}... - సెక్షన్ 61-70.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 61-70 (ట్యాక్స్ అసెస్‌మెంట్). 2) మండల ట్యాక్స్ రిపోర్ట్.`,
+            body: `గౌరవనీయులైన జిల్లా పంచాయతీ అధికారి (DPO) గారికి,\n\n${mandalName} మండల పరిధిలో ఇంటి పన్నులు మరియు నాన్-ట్యాక్స్ రెవెన్యూ వసూళ్ల ప్రగతి నివేదిక:\n\nవివరములు: ${txt}\n\nచట్ట నిబంధనల ప్రకారం బకాయిదారులపై రెవెన్యూ రికవరీ చర్యలు వేగవంతం చేయడం జరిగినది. పూర్తి వివరాలు తమరి అవగాహనార్థం నివేదించడమైనది.`
+          }
+        ]);
+      } else if (mpoTarget === "dlpo") {
+        setDraftOptions([
+          {
+            subject: `మండల పంచాయతీ అధికారి (MPO) నివేదిక / మెమో టు DLPO - ${txt.substring(0, 35)}... - సెక్షన్ 32, 37 & 195.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 32 & 37. 2) DLPO గారి సర్క్యులర్, తేదీ: ${letterDate}.`,
+            body: `గౌరవనీయులైన డివిజనల్ పంచాయతీ అధికారి (DLPO) గారికి,\n\nసమర్పించు నివేదిక ఏమనగా, ${mandalName} మండల పరిధిలోని గ్రామ పంచాయతీలలో ${txt} కు సంబంధించి క్షేత్రస్థాయి పరిశీలన నిర్వహించడం జరిగినది.\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 నిబంధనల ప్రకారం గ్రామ పంచాయతీల రికార్డులు మరియు అభివృద్ధి పనుల పురోగతిని సమీక్షించి ఈ నివేదికను తమరి పరిశీలనార్థం సమర్పించుచున్నాము.`
+          },
+          {
+            subject: `MPO నుండి DLPO గారికి ప్రతిపాదన / అభ్యర్థన - ${txt.substring(0, 35)}... - సెక్షన్ 58 & 195.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 58 & 195. 2) జీపీ తీర్మానం.`,
+            body: `గౌరవనీయులైన డివిజనల్ పంచాయతీ అధికారి (DLPO) గారికి,\n\nఅంశం: ${txt}\n\nమండలంలోని గ్రామ పంచాయతీల పరిధిలో అత్యవసరంగా చేపట్టవలసిన పనులు మరియు పాలనాపరమైన అనుమతుల నిమిత్తం ఈ ప్రతిపాదనను తమరికి సమర్పించడమైనది. తగిన ఉత్తర్వులు జారీ చేయవలసిందిగా కోరడమైనది.`
+          },
+          {
+            subject: `MPO డివిజనల్ సమీక్షా నివేదిక to DLPO - ${txt.substring(0, 35)}... - సెక్షన్ 61-70.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 61-70. 2) డివిజనల్ మీటింగ్ మినిట్స్.`,
+            body: `గౌరవనీయులైన డివిజనల్ పంచాయతీ అధికారి (DLPO) గారికి,\n\n${mandalName} మండల పరిధిలో ఇంటి పన్నులు మరియు గ్రామ నిధి వసూళ్ల ప్రగతి నివేదిక:\n\nవివరములు: ${txt}\n\nనిబంధనల ప్రకారం బకాయిదారులపై రికవరీ చర్యలు వేగవంతం చేయడం జరిగినది. పూర్తి వివరాలు తమరి పరిశీలనార్థం నివేదించడమైనది.`
+          }
+        ]);
+      } else if (mpoTarget === "ps") {
+        setDraftOptions([
+          {
+            subject: `MPO షోకాజ్ నోటీసు to పంచాయతీ కార్యదర్శి (PS) - ${txt.substring(0, 35)}... - సెక్షన్ 42 & 43.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 42 & 43 (కార్యదర్శి విధులు & బాధ్యతలు). 2) MPO తనిఖీ నివేదిక.`,
+            body: `మండల పంచాయతీ అధికారి (MPO), ${mandalName} వారి ద్వారా పంచాయతీ కార్యదర్శికి జారీ చేయబడు షోకాజ్ మెమో:\n\nఅంశం: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్ 42 మరియు 43 ప్రకారం గ్రామ పంచాయతీ కార్యదర్శి తన విధులను, రికార్డుల నిర్వహణను మరియు పారిశుద్ధ్య పనులను సక్రమంగా నిర్వహించవలెను. విధి నిర్వహణలో చోటుచేసుకున్న ఈ వైఫల్యంపై రెండు రోజుల్లోగా తగిన వివరణను సమర్పించవలసిందిగా ఆదేశించడమైనది.`
+          },
+          {
+            subject: `MPO మెమో to పంచాయతీ కార్యదర్శి - ట్యాక్స్ వసూళ్లు & రికార్డులు - సెక్షన్ 61-70.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 61-70 & 195. 2) మండల సమీక్షా సమావేశం.`,
+            body: `మండల పంచాయతీ అధికారి (MPO) ఉత్తర్వులు / మెమో:\n\nగ్రామ పంచాయతీ కార్యదర్శికి సూచన: ${txt}\n\nగ్రామ పంచాయతీ పరిధిలో ఇంటి పన్నుల వసూలు మరియు గ్రామ నిధి (Gram Panchayat Fund) రికార్డులను వెంటనే అప్‌డేట్ చేసి, నివేదికను ఈ కార్యాలయంలో అందజేయవలెను. నిర్లక్ష్యం వహిస్తే శాఖాపరమైన చర్యలు ఉంటాయి.`
+          },
+          {
+            subject: `MPO అత్యవసర ఆదేశాలు to పంచాయతీ కార్యదర్శి - ${txt.substring(0, 35)}... - సెక్షన్ 268.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 268. 2) ప్రభుత్వ ఆదేశాలు.`,
+            body: `మండల పంచాయతీ అధికారి (MPO), ${mandalName} వారి హెచ్చరిక మెమో:\n\nవిషయము: ${txt}\n\nప్రభుత్వ ప్రాధాన్యతా కార్యక్రమాలు మరియు గ్రామ సభల నిర్వహణలో కార్యదర్శి ప్రదర్శించిన అలసత్వంపై తీవ్రంగా స్పందిస్తూ, తక్షణమే సదరు పనులను పూర్తి చేసి కంప్లైయన్స్ రిపోర్ట్ సమర్పించాలని ఆదేశించడమైనది.`
+          }
+        ]);
+      } else {
+        setDraftOptions([
+          {
+            subject: `MPO అధికారిక నోటీసు to సర్పంచ్ - ${txt.substring(0, 35)}... - సెక్షన్ 58 & 73 (అక్రమ కట్టడాలు).`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 58 (గ్రామ నిధి) & సెక్షన్ 73 (అక్రమ నిర్మాణాలు). 2) గ్రామస్థుల ఫిర్యాదు.`,
+            body: `మండల పంచాయతీ అధికారి (MPO), ${mandalName} వారి ద్వారా గ్రామ సర్పంచ్‌కు జారీ చేయబడు అధికారిక నోటీసు:\n\nవివరములు: ${txt}\n\nతెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 నిబంధనలకు విరుద్ధంగా జీపీ పరిధిలో జరుగుతున్న అనధికార పనులు మరియు నిధుల వినియోగంపై తక్షణమే వివరణ ఇవ్వవలసిందిగా కోరడమైనది. నిబంధనలను పాటించనిచో చట్టపరమైన చర్యలు తీసుకోబడతాయి.`
+          },
+          {
+            subject: `MPO మెమో to సర్పంచ్ - గ్రామ నిధులు & అభివృద్ధి పనులు - సెక్షన్ 52 & 58.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 52 & 58. 2) ఆడిట్ అభ్యంతరాలు.`,
+            body: `మండల పంచాయతీ అధికారి (MPO) ఉత్తర్వులు:\n\nగ్రామ పంచాయతీ సర్పంచ్‌కు జారీ చేయబడు మెమో: ${txt}\n\nగ్రామ నిధి (Gram Panchayat Fund) మరియు 15వ ఆర్థిక సంఘం నిధుల వ్యయములో పంచాయతీ తీర్మానాలు మరియు చట్ట నిబంధనలను కచ్చితంగా పాటించవలెను.`
+          },
+          {
+            subject: `MPO హెచ్చరిక నోటీసు to సర్పంచ్ - విధి నిర్వహణ & గ్రామ సభలు - సెక్షన్ 6 & 7.`,
+            ref: `1) తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 - సెక్షన్ 6 & 7 (గ్రామ సభ). 2) మండల స్థాయి సమీక్ష.`,
+            body: `మండల పంచాయతీ అధికారి (MPO), ${mandalName} వారి హెచ్చరిక నోటీసు:\n\nవిషయం: ${txt}\n\nనిర్ణీత కాలపరిమితిలో గ్రామ సభల నిర్వహణ మరియు పారిశుద్ధ్య నిర్వహణ చేపట్టడంలో సర్పంచ్ ప్రత్యేక చొరవ తీసుకోవాలని సూచించడమైనది.`
+          }
+        ]);
+      }
     }
   };
 
   useEffect(() => {
     generateDrafts();
-  }, [officeLevel, letterDate, officeName, mandalName, rawTopic]);
+  }, [officeLevel, mpoTarget, letterDate, officeName, mandalName, rawTopic]);
 
   const activeDraft = draftOptions[draftIndex - 1] || { subject: "", ref: "", body: "" };
 
   const handleCopyLetter = () => {
-    const textToCopy = `${letterNo} | తేదీ: ${letterDate}\nవిషయము: ${activeDraft.subject}\nసూచిక: ${activeDraft.ref}\n\n${activeDraft.body}`;
+    const textToCopy = `${letterNo} | తేదీ: ${letterDate}\nTo,\n${toWhom}\n\nవిషయము: ${activeDraft.subject}\nసూచిక: ${activeDraft.ref}\n\n${activeDraft.body}`;
     navigator.clipboard.writeText(textToCopy);
     setCopiedLetter(true);
     setTimeout(() => setCopiedLetter(false), 2000);
@@ -115,8 +191,8 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
       </head>
       <body style="font-family: 'Times New Roman', 'Nirmala UI', serif; padding: 20px; font-size: 12pt; color: #000;">
         <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px;">
-          <p style="font-size: 11pt; font-weight: bold; margin: 0;">తెలంగాణ ప్రభుత్వం</p>
-          <h2 style="font-size: 14pt; color: #0d3b66; margin: 5px 0;">${officeLevel === 'gp' ? `గ్రామ పంచాయతీ కార్యాలయం, ${officeName}` : `${mandalName} మండల ప్రజా పరిషత్`}</h2>
+          <p style="font-size: 11pt; font-weight: bold; margin: 0;">తెలంగాణ ప్రభుత్వం (Government of Telangana)</p>
+          <h2 style="font-size: 14pt; color: #0d3b66; margin: 5px 0;">${officeLevel === 'gp' ? `గ్రామ పంచాయతీ కార్యాలయం, ${officeName}` : officeLevel === 'mpdo' ? `${mandalName} మండల ప్రజా పరిషత్` : `మండల పంచాయతీ అధికారి (MPO) కార్యాలయం, ${mandalName}`}</h2>
           <p style="font-size: 10pt; margin: 0;">మండలం: ${mandalName}, జిల్లా: ${districtName}</p>
         </div>
         <table width="100%" style="font-weight: bold; font-size: 11pt; margin-bottom: 15px;">
@@ -128,6 +204,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
         <div style="font-size: 11pt; font-weight: bold; margin-bottom: 15px;">
           <p>To,</p>
           <p style="margin-left: 20px;">${toWhom}</p>
+          <p style="margin-left: 20px; font-weight: normal;">${officeLevel === 'gp' ? `${mandalName} మండలం, ${districtName} జిల్లా.` : `${districtName} జిల్లా.`}</p>
         </div>
         <div style="font-size: 11pt; margin-bottom: 15px;">
           <p><strong>విషయము:</strong> ${activeDraft.subject}</p>
@@ -136,18 +213,18 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
         <div style="font-size: 11pt; line-height: 1.8; white-space: pre-wrap; margin-bottom: 40px; text-align: justify;">
           ${activeDraft.body}
         </div>
-        <table width="100%" style="font-size: 11pt; font-weight: bold; margin-top: 50px;">
+        <div style="font-size: 11pt; margin-bottom: 25px;">
+          <p>Thanking you,</p>
+        </div>
+        <table width="100%" style="font-size: 11pt; font-weight: bold; margin-top: 40px;">
           <tr>
-            <td align="left" valign="top">
-              <p>స్థలం: ${officeName}</p>
-              <p>తేదీ: ${letterDate}</p>
-            </td>
-            <td align="center" valign="top">
-              <p>ఇట్లు,</p>
-              <br/><br/>
-              <p style="border-top: 1px solid #000; padding-top: 5px; display: inline-block; min-width: 180px;">
-                ${sigMode === 'SEC_ONLY' ? 'పంచాయతీ కార్యదర్శి' : sigMode === 'SARP_SEC' ? 'సర్పంచ్ & పంచాయతీ కార్యదర్శి' : sigMode === 'SARP_UPA_SEC' ? 'సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి' : sigMode === 'MPDO_ONLY' ? 'మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO)' : sigMode === 'MPDO_SUPT' ? 'సూపరింటెండెంట్ & MPDO' : sigMode === 'MPO_ONLY' ? 'మండల పంచాయతీ అధికారి (MPO)' : 'MPDO & మండల పంచాయతీ అధికారి (MPO)'}
+            <td align="right" valign="top" style="text-align: right;">
+              <p style="margin: 0; font-weight: bold;">తమ విధేయుడు,</p>
+              <br/><br/><br/>
+              <p style="margin: 0; font-weight: bold;">
+                ${sigMode === 'SEC_ONLY' ? 'పంచాయతీ కార్యదర్శి' : sigMode === 'SARP_SEC' ? 'సర్పంచ్ & పంచాయతీ కార్యదర్శి' : sigMode === 'SARP_UPA_SEC' ? 'సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి' : sigMode === 'MPDO_ONLY' ? 'మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి' : sigMode === 'MPDO_SUPT' ? 'సూపరింటెండెంట్ & MPDO' : sigMode === 'MPO_ONLY' ? 'మండల పంచాయతీ అధికారి' : sigMode === 'MPDO_MPO' ? 'MPDO & మండల పంచాయతీ అధికారి' : 'మండల పంచాయతీ అధికారి & DPO'}
               </p>
+              <p style="margin: 3px 0 0 0; font-weight: normal; font-size: 10pt;">${officeName.includes(mandalName) ? officeName + '.' : officeName + ', ' + mandalName + '.'}</p>
             </td>
           </tr>
         </table>
@@ -158,12 +235,12 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `GP_Letter_${officeName}_${Date.now()}.doc`;
+    a.download = `E-Vedhika_Official_Letter_${officeName}_${Date.now()}.doc`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    if (addToast) addToast("✅ తెలుగు ఫాంట్ మరియు ఆఫీస్ Author వివరాలతో MS Word (.doc) డౌన్‌లోడ్ అయింది!");
+    if (addToast) addToast("✅ E-Vedhika Author మెటాడేటా మరియు తెలుగు ఫాంట్‌తో MS Word (.doc) డౌన్‌లోడ్ అయింది!");
   };
 
   return (
@@ -197,40 +274,58 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
               ⭐ స్మార్ట్ అధికారిక లేఖల జనరేటర్ (Smart Official Letters)
             </div>
             <h1 className="text-xl sm:text-2xl font-black text-white flex flex-wrap items-center gap-2">
-              <span>గ్రామ పంచాయతీ & MPDO అధికారిక లేఖలు & ప్రొసీడింగ్స్</span>
+              <span>గ్రామ పంచాయతీ, MPDO & MPO అధికారిక లేఖలు, నోటీసులు & ప్రొసీడింగ్స్</span>
             </h1>
             <p className="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-              తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్లతో కూడిన అధికారిక లేఖలు మరియు ప్రొసీడింగ్స్ ప్రింట్ ప్రివ్యూ.
+              తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్లతో కూడిన అధికారిక లేఖలు, మెమోలు మరియు ప్రింట్ ప్రివ్యూ.
             </p>
           </div>
-          <div className="flex items-center gap-2 bg-slate-950 p-1.5 rounded-xl border border-slate-800">
-            <button
-              onClick={() => {
-                setOfficeLevel("gp");
-                setOfficeName("రాంపూర్");
-                setLetterNo("లేఖ నెం: 142/GP-RMP/2026");
-                setToWhom("గౌరవనీయులైన మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO) గారికి,");
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                officeLevel === "gp" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              <Building size={14} /> 🏢 గ్రామ పంచాయతీ
-            </button>
-            <button
-              onClick={() => {
-                setOfficeLevel("mpdo");
-                setOfficeName(`${mandalName} మండల ప్రజా పరిషత్`);
-                setLetterNo("నెం: MPDO/ADM/2026");
-                setToWhom("మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు / సర్పంచులకు,");
-              }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                officeLevel === "mpdo" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
-              }`}
-            >
-              <Landmark size={14} /> 🏛️ MPDO కార్యాలయం
-            </button>
-          </div>
+          {!defaultOfficeLevel && (
+            <div className="flex items-center gap-1.5 bg-slate-950 p-1.5 rounded-xl border border-slate-800 flex-wrap">
+              <button
+                onClick={() => {
+                  setOfficeLevel("gp");
+                  setOfficeName("రాంపూర్");
+                  setLetterNo("లేఖ నెం: 142/GP-RMP/2026");
+                  setToWhom("గౌరవనీయులైన మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO) గారికి,");
+                  setSigMode("SARP_SEC");
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  officeLevel === "gp" ? "bg-blue-600 text-white shadow" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Building size={14} /> 🏢 గ్రామ పంచాయతీ
+              </button>
+              <button
+                onClick={() => {
+                  setOfficeLevel("mpdo");
+                  setOfficeName(`${mandalName} మండల ప్రజా పరిషత్`);
+                  setLetterNo("నెం: MPDO/ADM/2026");
+                  setToWhom("మండలంలోని సమస్త గ్రామ పంచాయతీ కార్యదర్శులకు / సర్పంచులకు,");
+                  setSigMode("MPDO_ONLY");
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  officeLevel === "mpdo" ? "bg-indigo-600 text-white shadow" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Landmark size={14} /> 🏛️ MPDO కార్యాలయం
+              </button>
+              <button
+                onClick={() => {
+                  setOfficeLevel("mpo");
+                  setOfficeName(`ఎం.పి.డి.ఓ. కార్యాలయం, ${mandalName}`);
+                  setLetterNo("మెమో నెం: MPO/CHV/2026");
+                  setToWhom("గౌరవ జిల్లా పంచాయతీ అధికారి గారు,");
+                  setSigMode("MPO_ONLY");
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                  officeLevel === "mpo" ? "bg-teal-600 text-white shadow" : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <FileCheck size={14} /> 📋 MPO డెస్క్ (నోటీసులు/మెమోలు)
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -246,6 +341,50 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
           </div>
 
           <div className="space-y-3">
+            {officeLevel === "mpo" && (
+              <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200 space-y-2">
+                <label className="text-xs font-black text-teal-900 block">
+                  📋 MPO నోటీస్ / మెమో గ్రహీత (MPO Recipient):
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { id: "dpo", label: "DPO గారికి" },
+                    { id: "dlpo", label: "DLPO గారికి" },
+                    { id: "ps", label: "కార్యదర్శికి (PS)" },
+                    { id: "sarpanch", label: "సర్పంచ్‌కి" },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setMpoTarget(t.id as any);
+                        if (t.id === "dpo") {
+                          setToWhom("గౌరవ జిల్లా పంచాయతీ అధికారి గారు,");
+                          setLetterNo("మెమో నెం: MPO/DPO/2026");
+                        } else if (t.id === "dlpo") {
+                          setToWhom("గౌరవ డివిజనల్ పంచాయతీ అధికారి గారు,");
+                          setLetterNo("మెమో నెం: MPO/DLPO/2026");
+                        } else if (t.id === "ps") {
+                          setToWhom(`గ్రామ పంచాయతీ కార్యదర్శి, ${officeName} గారికి,`);
+                          setLetterNo("షోకాజ్ నెం: MPO/PS/2026");
+                        } else {
+                          setToWhom(`గ్రామ పంచాయతీ సర్పంచ్, ${officeName} గారికి,`);
+                          setLetterNo("నోటీస్ నెం: MPO/SARP/2026");
+                        }
+                      }}
+                      className={`py-2 rounded-lg text-xs font-black transition cursor-pointer border ${
+                        mpoTarget === t.id
+                          ? "bg-teal-700 text-white border-teal-700 shadow"
+                          : "bg-white text-teal-800 border-teal-200 hover:bg-teal-100"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">గ్రామం / కార్యాలయం పేరు (Ex: రాంపూర్)</label>
               <input
@@ -353,8 +492,9 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
                 <option value="SEC_ONLY">పంచాయతీ కార్యదర్శి మాత్రమే (Secretary Only)</option>
                 <option value="MPDO_ONLY">మండల పరిషత్ అభివృద్ధి అధికారి (MPDO)</option>
                 <option value="MPDO_SUPT">MPDO & సూపరింటెండెంట్</option>
-                <option value="MPO_ONLY">మండల పంచాయతీ అధికారి (MPO)</option>
+                <option value="MPO_ONLY">మండల పంచాయతీ అధికారి (MPO Only)</option>
                 <option value="MPDO_MPO">MPDO & మండల పంచాయతీ అధికారి (MPO)</option>
+                <option value="MPO_DPO">MPO & జిల్లా పంచాయతీ అధికారి (DPO)</option>
               </select>
             </div>
 
@@ -415,7 +555,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
               <div className="text-center border-b-2 border-slate-900 pb-4 space-y-1">
                 <p className="text-xs font-black uppercase tracking-widest text-slate-600">తెలంగాణ ప్రభుత్వం (Government of Telangana)</p>
                 <h3 className="text-lg sm:text-xl font-black text-[#0d3b66]">
-                  {officeLevel === 'gp' ? `గ్రామ పంచాయతీ కార్యాలయం, ${officeName}` : `${mandalName} మండల ప్రజా పరిషత్ కార్యాలయం`}
+                  {officeLevel === 'gp' ? `గ్రామ పంచాయతీ కార్యాలయం, ${officeName}` : officeLevel === 'mpdo' ? `${mandalName} మండల ప్రజా పరిషత్` : `మండల పంచాయతీ అధికారి (MPO) కార్యాలయం, ${mandalName}`}
                 </h3>
                 <p className="text-xs font-bold text-slate-700">
                   మండలం: {mandalName}, జిల్లా: {districtName}
@@ -432,7 +572,7 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
               <div className="text-xs font-bold space-y-0.5 pt-2">
                 <p>To,</p>
                 <p className="font-black text-slate-900 pl-4">{toWhom}</p>
-                <p className="pl-4">{officeLevel === 'gp' ? `${mandalName} మండలం, ${districtName} జిల్లా.` : `${districtName} జిల్లా.`}</p>
+                <p className="pl-4 font-normal text-slate-700">{officeLevel === 'gp' ? `${mandalName} మండలం, ${districtName} జిల్లా.` : `${districtName} జిల్లా.`}</p>
               </div>
 
               {/* Subject & Reference */}
@@ -452,23 +592,26 @@ export function SmartLettersTool({ addToast }: { addToast?: (msg: string) => voi
             </div>
 
             {/* Letter Footer Signatures */}
-            <div className="pt-16 mt-8 border-t border-slate-200 flex items-end justify-between text-xs font-bold">
-              <div className="space-y-1">
-                <p>స్థలం: {officeName}</p>
-                <p>తేదీ: {letterDate}</p>
-              </div>
-              <div className="text-center space-y-6">
-                <p className="font-black">ఇట్లు,</p>
-                <div className="h-12" />
-                <p className="font-black border-t border-slate-900 pt-1 px-4">
-                  {sigMode === 'SEC_ONLY' && 'పంచాయతీ కార్యదర్శి'}
-                  {sigMode === 'SARP_SEC' && 'సర్పంచ్ & పంచాయతీ కార్యదర్శి'}
-                  {sigMode === 'SARP_UPA_SEC' && 'సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి'}
-                  {sigMode === 'MPDO_ONLY' && 'మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO)'}
-                  {sigMode === 'MPDO_SUPT' && 'సూపరింటెండెంట్ & MPDO'}
-                  {sigMode === 'MPO_ONLY' && 'మండల పంచాయతీ అధికారి (MPO)'}
-                  {sigMode === 'MPDO_MPO' && 'MPDO & మండల పంచాయతీ అధికారి (MPO)'}
-                </p>
+            <div className="pt-12 mt-8 border-t border-slate-200">
+              <p className="text-xs font-bold mb-6">Thanking you,</p>
+              <div className="flex justify-end text-xs font-bold">
+                <div className="text-right space-y-4">
+                  <p className="font-black">తమ విధేయుడు,</p>
+                  <div className="h-14" />
+                  <div className="space-y-1">
+                    <p className="font-black">
+                      {sigMode === 'SEC_ONLY' && 'పంచాయతీ కార్యదర్శి'}
+                      {sigMode === 'SARP_SEC' && 'సర్పంచ్ & పంచాయతీ కార్యదర్శి'}
+                      {sigMode === 'SARP_UPA_SEC' && 'సర్పంచ్, ఉప సర్పంచ్ & కార్యదర్శి'}
+                      {sigMode === 'MPDO_ONLY' && 'మండల ప్రజా పరిషత్ అభివృద్ధి అధికారి (MPDO)'}
+                      {sigMode === 'MPDO_SUPT' && 'సూపరింటెండెంట్ & MPDO'}
+                      {sigMode === 'MPO_ONLY' && 'మండల పంచాయతీ అధికారి'}
+                      {sigMode === 'MPDO_MPO' && 'MPDO & మండల పంచాయతీ అధికారి'}
+                      {sigMode === 'MPO_DPO' && 'మండల పంచాయతీ అధికారి & జిల్లా పంచాయతీ అధికారి (DPO)'}
+                    </p>
+                    <p className="font-normal text-[11px] text-slate-700">{officeName.includes(mandalName) ? `${officeName}.` : `${officeName}, ${mandalName}.`}</p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -745,7 +888,218 @@ export function PublicNoticeBoardTool({ addToast }: { addToast?: (msg: string) =
   );
 }
 
-// 6. SMART ADMIN DESK WRAPPER
+// 6. GRAM SABHA RESOLUTIONS REGISTER TOOL
+export function GramSabhaRegisterTool({ addToast }: { addToast?: (msg: string) => void }) {
+  const [gpName, setGpName] = useState("రాంపూర్");
+  const [mandalName, setMandalName] = useState("చేవెళ్ల");
+  const [districtName, setDistrictName] = useState("రంగారెడ్డి");
+  const [meetingDate, setMeetingDate] = useState(() => getTodayDDMMYYYY());
+  const [meetingType, setMeetingType] = useState("సాధారణ గ్రామ సభ (Ordinary Gram Sabha)");
+  const [totalAttendees, setTotalAttendees] = useState("145");
+  const [womenAttendees, setWomenAttendees] = useState("82");
+  const [resolutions, setResolutions] = useState([
+    { no: "01", subject: "15వ కేంద్ర ఆర్థిక సంఘం (15th FC) టైడ్ & అన్‌టైడ్ గ్రాంట్ల వినియోగంపై తీర్మానం.", desc: "గ్రామ పంచాయతీ పరిధిలో మురుగునీటి కాలువలు మరియు తాగునీటి శుద్ధి కేంద్రం (RO Plant) నిర్వహణకు నిధులు కేటాయించుట.", status: "ఏకగ్రీవంగా ఆమోదించబడింది" },
+    { no: "02", subject: "గ్రామ పంచాయతీ వార్షిక బడ్జెట్ 2026-27 ఆమోదం.", desc: "రాబోయే ఆర్థిక సంవత్సరానికి గాను అంచనా ఆదాయం మరియు వ్యయ వివరాలతో కూడిన బడ్జెట్‌ను గ్రామ సభ ముందు ఉంచి ఆమోదించుట.", status: "ఏకగ్రీవంగా ఆమోదించబడింది" },
+    { no: "03", subject: "హరితహారం & పారిశుద్ధ్య ప్రత్యేక కార్యక్రమాలు.", desc: "ప్రతి ఇంటి వద్ద చెత్త సేకరణ మరియు గ్రామ అంతర్గత వీధులలో మొక్కల పెంపకం, రక్షణపై తీర్మానం.", status: "ఏకగ్రీవంగా ఆమోదించబడింది" }
+  ]);
+  const [newSub, setNewSub] = useState("");
+  const [newDesc, setNewDesc] = useState("");
+
+  const handleAddResolution = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSub.trim()) return;
+    const nextNo = String(resolutions.length + 1).padStart(2, '0');
+    setResolutions([...resolutions, { no: nextNo, subject: newSub, desc: newDesc || "గ్రామ సభ సమావేశంలో చర్చించి ఆమోదించబడినది.", status: "ఏకగ్రీవంగా ఆమోదించబడింది" }]);
+    setNewSub("");
+    setNewDesc("");
+    if (addToast) addToast("✅ కొత్త గ్రామ సభ తీర్మానం జోడించబడింది!");
+  };
+
+  const handleDownloadWord = () => {
+    const htmlContent = `
+      <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+        <title>గ్రామ సభ తీర్మానాల రిజిస్టర్ - ${gpName}</title>
+        <!--[if gte mso 9]>
+        <xml>
+         <o:DocumentProperties>
+          <o:Author>E-Vedhika - Mana Panchayath (ఈ-వేదిక)</o:Author>
+          <o:Company>తెలంగాణ ప్రభుత్వం - ఈ-వేదిక</o:Company>
+          <o:Title>గ్రామ సభ తీర్మానాల రిజిస్టర్</o:Title>
+         </o:DocumentProperties>
+        </xml>
+        <![endif]-->
+      </head>
+      <body style="font-family: 'Times New Roman', 'Nirmala UI', serif; padding: 20px; font-size: 12pt; color: #000;">
+        <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 15px; margin-bottom: 20px;">
+          <p style="font-size: 11pt; font-weight: bold; margin: 0;">తెలంగాణ ప్రభుత్వం (Government of Telangana)</p>
+          <h2 style="font-size: 14pt; color: #0d3b66; margin: 5px 0;">గ్రామ సభ తీర్మానాలు & మినిట్స్ రిజిస్టర్, ${gpName}</h2>
+          <p style="font-size: 10pt; margin: 0;">మండలం: ${mandalName}, జిల్లా: ${districtName} | తేదీ: ${meetingDate}</p>
+        </div>
+        <div style="margin-bottom: 20px; font-size: 11pt;">
+          <p><strong>సమావేశ రకం:</strong> ${meetingType}</p>
+          <p><strong>హాజరైన మొత్తం సభ్యులు:</strong> ${totalAttendees} (మహిళలు: ${womenAttendees})</p>
+        </div>
+        <table width="100%" border="1" cellspacing="0" cellpadding="8" style="border-collapse: collapse; font-size: 11pt;">
+          <thead>
+            <tr style="background: #f1f5f9;">
+              <th align="center" width="10%">తీర్మానం నెం</th>
+              <th align="left" width="45%">అంశం / విషయం</th>
+              <th align="left" width="45%">వివరణ & స్థితి</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${resolutions.map(r => `
+              <tr>
+                <td align="center"><strong>${r.no}</strong></td>
+                <td><strong>${r.subject}</strong></td>
+                <td>${r.desc}<br/><span style="color: #16a34a; font-weight: bold;">[${r.status}]</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <table width="100%" style="font-size: 11pt; font-weight: bold; margin-top: 50px;">
+          <tr>
+            <td align="left" valign="top">
+              <p>గ్రామ సభ అధ్యక్షులు (సర్పంచ్)</p>
+            </td>
+            <td align="right" valign="top">
+              <p>సమావేశ నిర్వహణాధికారి (పంచాయతీ కార్యదర్శి)</p>
+              <p>గ్రామ పంచాయతీ, ${gpName}</p>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `;
+    const blob = new Blob(['\ufeff' + htmlContent], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Gram_Sabha_Register_${gpName}_${Date.now()}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    if (addToast) addToast("✅ E-Vedhika Author మెటాడేటాతో గ్రామ సభ రిజిస్టర్ MS Word (.doc) డౌన్‌లోడ్ అయింది!");
+  };
+
+  return (
+    <div className="space-y-6 max-w-5xl mx-auto">
+      <div className="bg-gradient-to-r from-teal-900 via-blue-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+          <span className="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold mb-2 inline-block">
+            ⭐ కొత్త సెక్షన్ (New Section)
+          </span>
+          <h2 className="text-xl sm:text-2xl font-black mb-2">గ్రామ సభ తీర్మానాలు & మినిట్స్ డిజిటల్ రిజిస్టర్</h2>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 సెక్షన్ 6 & 7 ప్రకారం గ్రామ సభ తీర్మానాలు మరియు హాజరు వివరాల డిజిటల్ రిజిస్టర్.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleDownloadWord}
+            className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow"
+          >
+            <FileText size={16} /> వర్డ్ డౌన్‌లోడ్
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow"
+          >
+            <Printer size={16} /> ప్రింట్ రిజిస్టర్
+          </button>
+        </div>
+      </div>
+
+      {/* Config Form */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <h3 className="text-sm font-black text-slate-900 uppercase tracking-wide">సమావేశ వివరాలు (Meeting Info)</h3>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">గ్రామ పంచాయతీ</label>
+              <input type="text" value={gpName} onChange={(e) => setGpName(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">మండలం</label>
+                <input type="text" value={mandalName} onChange={(e) => setMandalName(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">జిల్లా</label>
+                <input type="text" value={districtName} onChange={(e) => setDistrictName(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">సమావేశ తేదీ</label>
+                <input type="text" value={meetingDate} onChange={(e) => setMeetingDate(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">మొత్తం హాజరైనవారు</label>
+                <input type="text" value={totalAttendees} onChange={(e) => setTotalAttendees(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+              </div>
+            </div>
+          </div>
+
+          <form onSubmit={handleAddResolution} className="pt-4 border-t border-slate-100 space-y-3">
+            <h4 className="text-xs font-black text-slate-900 uppercase">కొత్త తీర్మానం జోడించు (Add Resolution)</h4>
+            <div>
+              <input type="text" placeholder="తీర్మాన విషయం / సబ్జెక్ట్..." value={newSub} onChange={(e) => setNewSub(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold" />
+            </div>
+            <div>
+              <textarea rows={2} placeholder="తీర్మాన పూర్తి వివరాలు..." value={newDesc} onChange={(e) => setNewDesc(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold resize-none" />
+            </div>
+            <button type="submit" className="w-full py-2 bg-[#0d3b66] hover:bg-blue-900 text-white rounded-xl text-xs font-bold cursor-pointer">
+              + తీర్మానం యాడ్ చేయి
+            </button>
+          </form>
+        </div>
+
+        {/* Preview / Register View */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-300 p-6 shadow-sm space-y-6">
+          <div className="text-center border-b-2 border-slate-900 pb-3">
+            <p className="text-[11px] font-black uppercase text-slate-600">తెలంగాణ ప్రభుత్వం (Government of Telangana)</p>
+            <h3 className="text-base font-black text-[#0d3b66]">గ్రామ సభ తీర్మానాలు & మినిట్స్ రిజిస్టర్, {gpName}</h3>
+            <p className="text-xs font-bold text-slate-700">మండలం: {mandalName}, జిల్లా: {districtName} | తేది: {meetingDate}</p>
+          </div>
+
+          <div className="flex justify-between text-xs font-bold bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <span>సమావేశ రకం: {meetingType}</span>
+            <span>హాజరైన సభ్యులు: {totalAttendees} (మహిళలు: {womenAttendees})</span>
+          </div>
+
+          <div className="space-y-3">
+            {resolutions.map((r, i) => (
+              <div key={i} className="p-3 rounded-xl border border-slate-200 bg-white space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-blue-900">తీర్మానం నెం: {r.no}</span>
+                  <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{r.status}</span>
+                </div>
+                <h4 className="text-xs font-black text-slate-900">{r.subject}</h4>
+                <p className="text-xs text-slate-600 font-medium leading-relaxed">{r.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="pt-8 border-t border-slate-200 flex justify-between text-xs font-bold">
+            <div>
+              <p>గ్రామ సభ అధ్యక్షులు (సర్పంచ్)</p>
+            </div>
+            <div className="text-right">
+              <p>సమావేశ నిర్వహణాధికారి (కార్యదర్శి)</p>
+              <p>{gpName}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 7. SMART ADMIN DESK WRAPPER
 export function SmartAdminDesk({ addToast }: { addToast?: (msg: string) => void }) {
   return <SmartLettersTool addToast={addToast} />;
 }

@@ -213,7 +213,7 @@ import { AdSenseKnowledgeGuides, HomeEditorialStrip } from "./components/AdSense
 import { SoftwareHub } from "./components/SoftwareHub";
 import { AdminSoftwareHub } from "./components/admin/AdminSoftwareHub";
 import { parseTabFromUrl, useDeepLink } from "./hooks/useDeepLink";
-import { SmartLettersTool, PortalGatewayTool, PaymentVoucherTool, GPCertificatesTool, PublicNoticeBoardTool, SmartAdminDesk } from "./components/SmartAdminDesk";
+import { SmartLettersTool, PortalGatewayTool, PaymentVoucherTool, GPCertificatesTool, PublicNoticeBoardTool, GramSabhaRegisterTool, SmartAdminDesk } from "./components/SmartAdminDesk";
 
 const formatPostTitle = (title: string | undefined): string => {
   if (!title) return "";
@@ -7715,7 +7715,9 @@ E-Vedhika Support System`;
                                     <div className="h-px bg-slate-200/70 my-1" />
 
                                     {[
-                                      { id: 'smart-letters', label: 'Official Letters Generator (అధికారిక లేఖలు)', icon: <FileText size={16} />, isFree: false },
+                                      { id: 'mpo-notices', label: 'MPO నోటీసులు & మెమోలు (MPO Notices)', icon: <FileCheck size={16} />, isFree: false },
+                                      { id: 'mpdo-letters', label: 'MPDO కార్యాలయ ప్రొసీడింగ్స్ (MPDO)', icon: <Landmark size={16} />, isFree: false },
+                                      { id: 'gp-letters', label: 'గ్రామ పంచాయతీ అధికారిక లేఖలు (GP Letters)', icon: <Building size={16} />, isFree: false },
                                       { id: 'portal-gateway', label: 'Live Portals Gateway (లైవ్ గేట్‌వే)', icon: <Globe size={16} />, isFree: false },
                                       { id: 'payment-voucher', label: 'GP Payment Voucher (చెల్లింపు వోచర్)', icon: <FileCheck size={16} />, isFree: false },
                                       { id: 'gp-certificates', label: 'Certificates & NOC (ధ్రువీకరణ పత్రాలు)', icon: <FileBadge size={16} />, isFree: false },
@@ -19796,12 +19798,28 @@ function DigitalWorkspaceSection({
 
   const tools = [
     {
-      id: "smart-letters",
+      id: "mpo-notices",
       category: "office",
-      title: "Official Letters & Proceedings Generator",
-      icon: FileText,
-      desc: "గ్రామ పంచాయతీ & MPDO అధికారిక లేఖలు (A4/Legal ప్రింట్, స్మార్ట్ సంతకాలు)",
-      descEn: "GP & MPDO official letters, notices & proceedings with A4/Legal print & signatures",
+      title: "MPO నోటీసులు & మెమోలు (DPO, PS & సర్పంచ్)",
+      icon: FileCheck,
+      desc: "ఎంపీవో నుండి DPO/DLPO, కార్యదర్శి (PS) లేదా సర్పంచ్‌కు నోటీసులు & మెమోలు",
+      descEn: "MPO Notices & Memos to DPO/DLPO, PS or Sarpanch with A4/Legal print & signatures",
+    },
+    {
+      id: "mpdo-letters",
+      category: "office",
+      title: "MPDO కార్యాలయ ప్రొసీడింగ్స్ & ఉత్తర్వులు",
+      icon: Landmark,
+      desc: "మండల ప్రజా పరిషత్ ప్రొసీడింగ్స్ మరియు కార్యదర్శుల షోకాజ్ నోటీసులు",
+      descEn: "MPDO office proceedings, circulars and Panchayat Secretary show-cause notices",
+    },
+    {
+      id: "gp-letters",
+      category: "office",
+      title: "గ్రామ పంచాయతీ అధికారిక లేఖలు (GP Letters)",
+      icon: Building,
+      desc: "గ్రామ పంచాయతీ అధికారిక లేఖలు, నిధుల విన్నపాలు & నోటీసులు (A4/Legal ప్రింట్)",
+      descEn: "GP official letters, fund requests & notices with A4/Legal print & signatures",
     },
     {
       id: "portal-gateway",
@@ -19834,6 +19852,14 @@ function DigitalWorkspaceSection({
       icon: Share2,
       desc: "పన్నుల గడువు, తాగునీటి సరఫరా ప్రకటనల కోసం పెద్ద అక్షరాల అధికారిక పోస్టర్",
       descEn: "Printable large-font GP public announcements & tax deadline posters",
+    },
+    {
+      id: "gram-sabha-register",
+      category: "office",
+      title: "Gram Sabha Resolutions & Minutes Register",
+      icon: ClipboardList,
+      desc: "గ్రామ సభ తీర్మానాలు, హాజరు మరియు మినిట్స్ డిజిటల్ రిజిస్టర్ (తెలంగాణ పంచాయతీ రాజ్ చట్టం)",
+      descEn: "Gram Sabha resolutions, attendance and minutes digital register",
     },
     {
       id: "dsr",
@@ -20270,8 +20296,14 @@ function DigitalWorkspaceSection({
                 />
               ) : (
                 <>
-              {activeTool === "smart-letters" && (
-                <SmartLettersTool addToast={addToast} />
+              {activeTool === "gp-letters" && (
+                <SmartLettersTool addToast={addToast} defaultOfficeLevel="gp" />
+              )}
+              {activeTool === "mpdo-letters" && (
+                <SmartLettersTool addToast={addToast} defaultOfficeLevel="mpdo" />
+              )}
+              {activeTool === "mpo-notices" && (
+                <SmartLettersTool addToast={addToast} defaultOfficeLevel="mpo" />
               )}
               {activeTool === "portal-gateway" && (
                 <PortalGatewayTool addToast={addToast} />
@@ -20284,6 +20316,9 @@ function DigitalWorkspaceSection({
               )}
               {activeTool === "public-notice-board" && (
                 <PublicNoticeBoardTool addToast={addToast} />
+              )}
+              {activeTool === "gram-sabha-register" && (
+                <GramSabhaRegisterTool addToast={addToast} />
               )}
               {activeTool === "smart-admin-desk" && (
                 <SmartLettersTool addToast={addToast} />
