@@ -4,8 +4,10 @@ import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import Swal from 'sweetalert2';
 import { generateTicketTrackingNumber, notifySupportTicketToTelegram } from '../services/supportTicketService';
+import { useSiteLang, tx } from '../utils/i18n';
 
 export function ContactAdminModal({ user, userProfile, onClose }: any) {
+  const { isEn } = useSiteLang();
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [hpWebsite, setHpWebsite] = useState("");
@@ -18,15 +20,15 @@ export function ContactAdminModal({ user, userProfile, onClose }: any) {
     }
     const lastTs = Number(sessionStorage.getItem("ev_contact_admin_ts") || "0");
     if (Date.now() - lastTs < 15000) {
-      Swal.fire("Wait", "దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి.", "info");
+      Swal.fire(tx(isEn, "Please Wait", "Wait"), tx(isEn, "Please wait a few seconds before submitting again.", "దయచేసి కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి."), "info");
       return;
     }
     if (!subject.trim() || !message.trim()) {
-      Swal.fire("Error", "దయచేసి అన్ని వివరాలు పూరించండి", "warning");
+      Swal.fire("Error", tx(isEn, "Please fill in all required fields.", "దయచేసి అన్ని వివరాలు పూరించండి"), "warning");
       return;
     }
     if (subject.trim().length > 200 || message.trim().length > 3000) {
-      Swal.fire("Error", "సందేశం పరిమితి మించిపోయింది.", "warning");
+      Swal.fire("Error", tx(isEn, "Message exceeds length limit.", "సందేశం పరిమితి మించిపోయింది."), "warning");
       return;
     }
 
@@ -70,14 +72,14 @@ export function ContactAdminModal({ user, userProfile, onClose }: any) {
       sessionStorage.setItem("ev_contact_admin_ts", String(Date.now()));
       Swal.fire({
         icon: "success",
-        title: "సందేశం పంపబడింది!",
-        text: `మీ సపోర్ట్ విన్నపం అడ్మిన్ టీమ్‌కు చేరింది. ట్రాకింగ్ నెంబర్: #${trackingNumber}`,
+        title: tx(isEn, "Message Sent!", "సందేశం పంపబడింది!"),
+        text: tx(isEn, `Your support inquiry reached the Admin Team. Tracking ID: #${trackingNumber}`, `మీ సపోర్ట్ విన్నపం అడ్మిన్ టీమ్‌కు చేరింది. ట్రాకింగ్ నెంబర్: #${trackingNumber}`),
         confirmButtonColor: "#005bb5"
       });
       onClose();
     } catch (e: any) {
       console.error(e);
-      Swal.fire("Error", "సందేశం పంపడం విఫలమైంది.", "error");
+      Swal.fire("Error", tx(isEn, "Failed to send message.", "సందేశం పంపడం విఫలమైంది."), "error");
     } finally {
       setIsSubmitting(false);
     }

@@ -3,6 +3,7 @@ import { encryptPDF, AlreadyEncryptedError } from "@pdfsmaller/pdf-encrypt-lite"
 import * as pdfjsLib from "pdfjs-dist";
 import { jsPDF } from "jspdf";
 import XLSX from "xlsx-js-style";
+import { getSiteLang } from "./i18n";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -20,7 +21,7 @@ export async function mergePdfFilesLossless(
 ): Promise<Blob> {
   const merged = await PDFDocument.create();
   for (let i = 0; i < files.length; i++) {
-    onProgress?.(`ఫైల్ ${i + 1}/${files.length} కలుపుతున్నాము: ${files[i].name}...`);
+    onProgress?.(getSiteLang() === "te" ? `ఫైల్ ${i + 1}/${files.length} కలుపుతున్నాము: ${files[i].name}...` : `Merging file ${i + 1}/${files.length}: ${files[i].name}...`);
     const bytes = new Uint8Array(await files[i].arrayBuffer());
     const src = await PDFDocument.load(bytes);
     const copied = await merged.copyPages(src, src.getPageIndices());
@@ -56,7 +57,7 @@ export async function organizePdfLossless(
   keptPages: OrganizePageSpec[]
 ): Promise<Blob> {
   if (keptPages.length === 0) {
-    throw new Error("కనీసం ఒక పేజీని అయినా ఉంచాలి.");
+    throw new Error(getSiteLang() === "te" ? "కనీసం ఒక పేజీని అయినా ఉంచాలి." : "Keep at least one page.");
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const src = await PDFDocument.load(bytes);
@@ -91,7 +92,7 @@ export async function protectPdfWithPassword(
 ): Promise<Blob> {
   const pwd = options.userPassword;
   if (!pwd) {
-    throw new Error("దయచేసి పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+    throw new Error(getSiteLang() === "te" ? "దయచేసి పాస్‌వర్డ్ ఎంటర్ చేయండి." : "Please enter a password.");
   }
   const rawBytes = new Uint8Array(await file.arrayBuffer());
 
@@ -107,7 +108,7 @@ export async function protectPdfWithPassword(
     return new Blob([encrypted], { type: "application/pdf" });
   } catch (err: any) {
     if (err instanceof AlreadyEncryptedError || err?.code === "ALREADY_ENCRYPTED") {
-      throw new Error("ఈ PDF పై ఇప్పటికే పాస్‌వర్డ్ లాక్ ఉంది. ముందు Unlock PDF ట్యాబ్ లో ఓపెన్ చేయండి.");
+      throw new Error(getSiteLang() === "te" ? "ఈ PDF పై ఇప్పటికే పాస్‌వర్డ్ లాక్ ఉంది. ముందు Unlock PDF ట్యాబ్ లో ఓపెన్ చేయండి." : "This PDF is already password-protected. Unlock it in the Unlock PDF tab first.");
     }
     throw err;
   }
@@ -125,14 +126,14 @@ export async function unlockPdfWithPassword(
     pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer, password }).promise;
   } catch (err: any) {
     if (err?.name === "PasswordException") {
-      throw new Error("పాస్‌వర్డ్ తప్పు లేదా అవసరం — దయచేసి సరైన పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+      throw new Error(getSiteLang() === "te" ? "పాస్‌వర్డ్ తప్పు లేదా అవసరం — దయచేసి సరైన పాస్‌వర్డ్ ఎంటర్ చేయండి." : "Incorrect or missing password — please enter the correct PDF password.");
     }
     throw err;
   }
 
   let outPdf: jsPDF | null = null;
   for (let p = 1; p <= pdfDoc.numPages; p++) {
-    onProgress?.(`పేజీ ${p}/${pdfDoc.numPages} అన్‌లాక్ అవుతోంది...`);
+    onProgress?.(getSiteLang() === "te" ? `పేజీ ${p}/${pdfDoc.numPages} అన్‌లాక్ అవుతోంది...` : `Unlocking page ${p}/${pdfDoc.numPages}...`);
     const page = await pdfDoc.getPage(p);
     const viewport = page.getViewport({ scale: 1.8 });
     const canvas = document.createElement("canvas");
@@ -157,7 +158,7 @@ export async function unlockPdfWithPassword(
   }
 
   if (!outPdf) {
-    throw new Error("PDF లో పేజీలు కనిపించలేదు.");
+    throw new Error(getSiteLang() === "te" ? "PDF లో పేజీలు కనిపించలేదు." : "No pages found in PDF.");
   }
   return outPdf.output("blob");
 }
@@ -190,7 +191,7 @@ export async function extractPdfTextAndTables(
   const pages: ExtractedPdfPage[] = [];
 
   for (let p = 1; p <= pdfDoc.numPages; p++) {
-    onProgress?.(`పేజీ ${p}/${pdfDoc.numPages} టెక్స్ట్ చదువుతున్నాము...`);
+    onProgress?.(getSiteLang() === "te" ? `పేజీ ${p}/${pdfDoc.numPages} టెక్స్ట్ చదువుతున్నాము...` : `Reading text on page ${p}/${pdfDoc.numPages}...`);
     const page = await pdfDoc.getPage(p);
     const content = await page.getTextContent();
 

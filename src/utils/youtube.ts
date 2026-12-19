@@ -93,171 +93,171 @@ export function getYouTubeThumbnailUrl(url: string): string {
 export const DEFAULT_TOOL_TUTORIALS: ToolTutorial[] = [
   {
     id: 'dsr_analyzer',
-    toolName: 'Daily DSR Analyzer (రోజువారీ నివేదిక విశ్లేషణ)',
-    category: 'రిపోర్టుల టూల్స్',
+    toolName: 'Daily DSR Analyzer',
+    category: 'Report Tools',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'రోజువారీ DSR ఫైళ్లను సులభంగా అప్‌లోడ్ చేసి విశ్లేషించే పూర్తి విధానం మరియు ఎర్రర్స్ పరిష్కారం.',
+    description: 'Complete workflow for uploading daily DSR spreadsheets, analyzing attendance stats, and resolving common errors.',
     steps: [
-      'DSR ఎక్సెల్ ఫైల్‌ను టూల్‌లో అప్‌లోడ్ చేయండి.',
-      'ఆటోమేటిక్ డేటా రీడింగ్ పూర్తయిన తర్వాత సమగ్ర నివేదికను పరిశీలించండి.',
-      'పిడిఎఫ్ లేదా ఎక్సెల్ రూపంలో డౌన్‌లోడ్ చేసుకోండి.'
+      'Upload the DSR Excel or HTML file into the analyzer.',
+      'Review the automatically parsed Mandal and GP metrics.',
+      'Download the consolidated PDF or Excel summary report.'
     ]
   },
   {
     id: 'multi_dsr',
-    toolName: 'Multi-Day DSR Analyzer (మల్టీ డే DSR అనలైజర్)',
-    category: 'రిపోర్టుల టూల్స్',
+    toolName: 'Multi-Day DSR Analyzer',
+    category: 'Report Tools',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'ఒకేసారి పలు రోజుల DSR డేటాను కంబైన్ చేసి సమగ్ర నివేదిక తయారుచేసే గైడ్.',
+    description: 'Guide for combining multi-day DSR files together into a single comparative summary report.',
     steps: [
-      'కంబైన్ చేయవలసిన పలు తేదీల DSR ఫైళ్లను ఎంచుకోండి.',
-      'అనలైజ్ బటన్ క్లిక్ చేసి సమగ్ర గ్రాఫ్స్ మరియు సమ్మరీ చూడండి.'
+      'Select DSR Excel files across multiple dates.',
+      'Click Analyze to inspect combined trends and GP summaries.'
     ]
   },
   {
     id: 'excel_merger',
-    toolName: 'Excel File Merge (ఎక్సెల్ ఫైళ్ల విలీనం)',
-    category: 'డేటా ప్రాసెసింగ్',
+    toolName: 'Excel File Merge Tool',
+    category: 'Data Processing',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'పలు ఎక్సెల్ షీట్‌లను లేదా ఫైళ్లను సింగిల్ మాస్టర్ ఎక్సెల్ ఫైల్‌గా విలీనం చేయడం.',
+    description: 'Combine multiple Excel workbooks or sheets into a single master Excel workbook.',
     steps: [
-      'మీ వద్ద ఉన్న అన్ని ఎక్సెల్ ఫైళ్లను ఒకేసారి డ్రాగ్ అండ్ డ్రాప్ చేయండి.',
-      'షీట్స్ ఆర్డర్ సరిచూసుకొని "Merge Excel Files" క్లిక్ చేయండి.'
+      'Drag and drop multiple Excel files at once.',
+      'Verify sheet order and click "Merge Excel Files".'
     ]
   },
   {
     id: 'pdf_compressor',
-    toolName: 'PDF Compressor & Converter (పిడిఎఫ్ కంప్రెసర్)',
-    category: 'డాక్యుమెంట్ టూల్స్',
+    toolName: 'PDF Compressor & Studio',
+    category: 'Document Tools',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'పెద్ద సైజ్ పిడిఎఫ్ ఫైళ్లను నాణ్యత తగ్గకుండా చిన్న సైజ్‌కి కంప్రెస్ చేయడం.',
+    description: 'Compress large PDF files down to portal size limits without losing readability.',
     steps: [
-      'PDF ఫైల్ ఎంచుకోండి, కంప్రెషన్ లెవల్ ఎంపిక చేయండి.',
-      'కంప్రెస్ బటన్ క్లిక్ చేసి కొత్త సైజ్ ఫైల్‌ను డౌన్‌లోడ్ చేసుకోండి.'
+      'Choose a PDF file and select your target size/compression level.',
+      'Click Compress and download the optimized PDF.'
     ]
   },
   {
     id: 'farmer_registry',
-    toolName: 'Farmer Registry (రైతు రిజిస్ట్రీ సేవలు)',
-    category: 'గ్రామీణ మరియు వ్యవసాయ సేవా టూల్స్',
+    toolName: 'Farmer Registry Tool',
+    category: 'Rural & Agriculture Tools',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'రైతుల వివరాలు సేకరించడం, సరిచూసుకోవడం మరియు నివేదికలు తయారు చేయడం.',
+    description: 'Collect, verify, and reconcile farmer records and Pattadar passbook details.',
     steps: [
-      'రైతు ఆధార్ లేదా సర్వే నంబర్ నమోదు చేయండి.',
-      'వివరాలు సరిచూసి సబ్మిట్ చేయండి.'
+      'Upload your Bucket ID and Passbook Excel sheets.',
+      'Verify farmer records and export the matched output.'
     ]
   },
   {
     id: 'gpdp',
-    toolName: 'GPDP Planning Tool (గ్రామ పంచాయతీ ప్రణాళిక టూల్)',
-    category: 'పంచాయతీ నిర్వహణ',
+    toolName: 'GPDP Planning Tool',
+    category: 'Panchayat Administration',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'గ్రామ పంచాయతీ అభివృద్ధి ప్రణాళిక (GPDP) వివరాలను ఆన్‌లైన్‌లో తయారు చేయడం.',
+    description: 'Prepare Gram Panchayat Development Plan (GPDP) budget estimates and grant allocations online.',
     steps: [
-      'పంచాయతీ సమాచారం మరియు పనుల వివరాలు ఎంటర్ చేయండి.',
-      'డ్రాఫ్ట్ మరియు ఫైనల్ ప్రణాళిక డౌన్‌లోడ్ చేసుకోండి.'
+      'Enter Gram Panchayat details and 15th Finance grant amounts.',
+      'Download the draft and final development plan report.'
     ]
   },
   {
     id: 'monthly_activity',
-    toolName: 'Monthly Activity Formatter (నెలవారీ కార్యాచరణ ఫార్మాటర్)',
-    category: 'రిపోర్టుల టూల్స్',
+    toolName: 'Monthly Activity (MAS) Formatter',
+    category: 'Report Tools',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'నెలవారీ పనుల నివేదికలను ప్రభుత్వ ప్రమాణాలకు అనుగుణంగా ఫార్మాట్ చేసే ట్యుటోరియల్.',
+    description: 'Format monthly e-Panchayat MAS activity spreadsheets into clean, print-ready government tables.',
     steps: [
-      'నెలవారీ సమాచారం అప్‌లోడ్ చేయండి.',
-      'ఆటో ఫార్మాట్ ఉపయోగించి రెడీమేడ్ ప్రింట్ డాక్యుమెంట్ పొందండి.'
+      'Upload your Monthly Activity Excel export.',
+      'Use auto-format to generate the ready-to-print matrix.'
     ]
   },
   {
     id: 'cloud_storage',
-    toolName: 'Excel File Manager & Cloud Storage (క్లౌడ్ స్టోరేజ్)',
-    category: 'డేటా సెక్యూరిటీ & బ్యాకప్',
+    toolName: 'Excel File Manager & Cloud Storage',
+    category: 'Data Security & Backup',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'ముఖ్యమైన ఫైళ్లను సురక్షితంగా క్లౌడ్‌లో దాచుకోవడం మరియు ఎప్పుడైనా డౌన్‌లోడ్ చేసుకోవడం.',
+    description: 'Organize important official spreadsheets and download templates anytime from cloud storage.',
     steps: [
-      'ఫైల్ సెక్షన్ ఓపెన్ చేసి అప్‌లోడ్ చేయండి.',
-      'ఫోల్డర్ వైజ్ వర్గీకరించి భద్రపరచండి.'
+      'Open the File Manager and upload files.',
+      'Organize folders cleanly for quick team retrieval.'
     ]
   },
   {
     id: 'software_hub',
-    toolName: 'Software Hub (సాఫ్ట్‌వేర్ డౌన్‌లోడ్ హబ్)',
-    category: 'సాఫ్ట్‌వేర్‌లు & డ్రైవర్లు',
+    toolName: 'Software Hub (Drivers & Utilities)',
+    category: 'Software & Drivers',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'అధికారిక డ్రైవర్లు, డిజిటల్ సిగ్నేచర్ (DSC) సాఫ్ట్‌వేర్లు ఉచితంగా పొందే విధానం.',
+    description: 'Download official DSC token drivers, Java 32-bit installers, and workstation setup utilities.',
     steps: [
-      'కావలసిన సాఫ్ట్‌వేర్ ఎంచుకోండి.',
-      'డౌన్‌లోడ్ లేదా ఇన్‌స్టాలేషన్ మార్గదర్శకాలను పాటించండి.'
+      'Select the required driver or setup utility.',
+      'Follow the installation notes for Windows & Edge IE Mode.'
     ]
   },
   {
     id: 'gos_formats',
-    toolName: 'Application Formats & GOs (జీవోలు & అప్లికేషన్ ఫార్మాట్లు)',
-    category: 'ప్రభుత్వ ఉత్తర్వులు',
+    toolName: 'Application Formats & GOs',
+    category: 'Government Orders',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'తాజా జీవోలు, దరఖాస్తు ఫార్మాట్‌లు మరియు ప్రొఫార్మాలను శోధించడం.',
+    description: 'Browse the latest Government Orders (GOs), official proformas, and application formats.',
     steps: [
-      'కేటగిరీ లేదా కీవర్డ్ తో వెతకండి.',
-      'కావలసిన పత్రం క్లిక్ చేసి ప్రింట్ తీసుకోండి.'
+      'Search by keyword or filter by category.',
+      'Open any document to preview or print.'
     ]
   },
   {
     id: 'useful_links',
-    toolName: 'Useful Web Links (ఉపయోగకరమైన లింక్‌లు)',
-    category: 'పోర్టల్స్ & డైరెక్టరీలు',
+    toolName: 'Useful Web Links',
+    category: 'Portals & Directory',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'వివిధ ప్రభుత్వ వెబ్‌సైట్‌లు మరియు విభాగాల అధికారిక లింక్‌ల వినియోగం.',
+    description: 'Quick-access directory of official department websites and government web portals.',
     steps: [
-      'కావలసిన విభాగం పై క్లిక్ చేయండి.',
-      'నేరుగా అధికారిక వెబ్‌సైట్‌కి వెళ్ళండి.'
+      'Select any department card.',
+      'Launch the official external portal directly.'
     ]
   },
   {
     id: 'excel_a4_print',
-    toolName: 'Excel → A4 Print Formatter (ఎక్సెల్ A4 ప్రింట్ ప్రిపరేషన్)',
-    category: 'ప్రింటింగ్ టూల్స్',
+    toolName: 'Excel → A4 Print Formatter',
+    category: 'Printing Tools',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'ఎక్సెల్ పట్టికలను A4 పేజీలో కట్ కాకుండా సరిగ్గా అమర్చే విధానం.',
+    description: 'Format wide Excel spreadsheets so columns fit cleanly onto A4 print pages without cutoff.',
     steps: [
-      'ఎక్సెల్ షీట్ ఎంచుకోండి.',
-      'పేజీ లేఅవుట్ మరియు మార్జిన్స్ ఆటో అడ్జస్ట్ చేయండి.'
+      'Choose your Excel workbook.',
+      'Auto-fit page orientation, columns, and print headers.'
     ]
   },
   {
     id: 'knowledge_hub',
-    toolName: 'Digital Training & Knowledge Hub (జ్ఞాన వేదిక)',
-    category: 'శిక్షణ & నాలెడ్జ్',
+    toolName: 'Digital Training & Knowledge Hub',
+    category: 'Training & Knowledge',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'వివిధ అధికారిక శిక్షణ మెటీరియల్స్, యూజర్ మాన్యువల్స్ మరియు వీడియోలు వీక్షించండి.',
+    description: 'Access official training guides, user manuals, and interactive walkthrough modules.',
     steps: [
-      'విషయ సూచిక చూడండి.',
-      'కావలసిన కోర్సు లేదా మాన్యువల్ ఎంచుకోండి.'
+      'Browse the table of contents.',
+      'Select any training topic or reference manual.'
     ]
   },
   {
     id: 'ubd_monitoring',
-    toolName: 'UBD Monitoring Center (UBD లైవ్ మానిటరింగ్ సిస్టమ్)',
-    category: 'సిస్టమ్ మానిటరింగ్',
+    toolName: 'UBD Live Monitoring Center',
+    category: 'System Monitoring',
     youtubeUrl: '',
     embedUrl: '',
-    description: 'వివిధ మండల పీసీల లైవ్ స్టేటస్ మరియు డయాగ్నోస్టిక్స్ రిపోర్ట్ మానిటర్ చేయడం.',
+    description: 'Monitor workstation live telemetry, DSC token health, and Mandal PC diagnostics.',
     steps: [
-      'లైవ్ మానిటరింగ్ సెక్షన్ ఓపెన్ చేయండి.',
-      'పిసి నేమ్, DSC స్టేటస్ మరియు యాక్టివిటీ నివేదికలు పరిశీలించండి.'
+      'Open the UBD Monitoring tab.',
+      'Review workstation health, DSC token status, and activity logs.'
     ]
   }
 ];

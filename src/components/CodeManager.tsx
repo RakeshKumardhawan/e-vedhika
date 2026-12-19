@@ -8,6 +8,7 @@ import {
   RotateCcw, Sparkles, Layers, Info, CheckCircle, XCircle, FileText
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useSiteLang, tx } from '../utils/i18n';
 
 export interface CodeFileMeta {
   id: string;
@@ -191,6 +192,7 @@ const CODE_FILES: CodeFileMeta[] = [  {
 ];
 
 export function CodeManager({ addToast }: { addToast: (msg: string) => void }) {
+  const { isEn } = useSiteLang();
   const [activeFile, setActiveFile] = useState(CODE_FILES[0].id);
   const [code, setCode] = useState('');
   const [liveCode, setLiveCode] = useState('');
@@ -375,7 +377,7 @@ export function CodeManager({ addToast }: { addToast: (msg: string) => void }) {
     } catch (e: any) {
       console.warn('Firestore code save bypassed, saved locally:', e.message);
       setLastSaved(new Date(now).toLocaleString() + " (Local)");
-      addToast(`కోడ్ లోకల్‌గా సేవ్ అయింది మరియు లైవ్ వర్తింపజేయబడింది! (Saved & Applied Live)`);
+      addToast(tx(isEn, 'Code saved locally and applied live!', 'కోడ్ లోకల్‌గా సేవ్ అయింది మరియు లైవ్ వర్తింపజేయబడింది! (Saved & Applied Live)'));
     } finally {
       setIsSaving(false);
     }
@@ -764,10 +766,10 @@ export function CodeManager({ addToast }: { addToast: (msg: string) => void }) {
           <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 text-emerald-900 space-y-2">
             <h4 className="font-bold text-xs flex items-center gap-2 text-emerald-800">
               <CheckCircle size={16} className="text-emerald-600" />
-              డేటా పరిరక్షణ మరియు రక్షణ హామీ (Data Preservation Active)
+              {tx(isEn, 'Data Preservation & Protection Active', 'డేటా పరిరక్షణ మరియు రక్షణ హామీ (Data Preservation Active)')}
             </h4>
             <p className="text-[11px] leading-relaxed font-medium text-emerald-800">
-              కోడ్ లేదా కాన్ఫిగరేషన్ అప్‌డేట్ చేసినప్పుడు పాత పోస్ట్‌లు, డేటా మరియు ఫైళ్లు ఎట్టి పరిస్థితుల్లోనూ తొలగించబడవు. నాన్-డిస్ట్రక్టివ్ మెర్జ్ (Merge Mode) మరియు ఆటోమేటిక్ బ్యాకప్ స్నాప్‌షాట్ ద్వారా పూర్తి డేటా సేఫ్‌గా ఉంటుంది.
+              {tx(isEn, 'Old posts, database records, and uploaded files are never deleted when updating code or configuration. Non-destructive Merge Mode and automatic backup snapshots keep all data completely safe.', 'కోడ్ లేదా కాన్ఫిగరేషన్ అప్‌డేట్ చేసినప్పుడు పాత పోస్ట్‌లు, డేటా మరియు ఫైళ్లు ఎట్టి పరిస్థితుల్లోనూ తొలగించబడవు. నాన్-డిస్ట్రక్టివ్ మెర్జ్ (Merge Mode) మరియు ఆటోమేటిక్ బ్యాకప్ స్నాప్‌షాట్ ద్వారా పూర్తి డేటా సేఫ్‌గా ఉంటుంది.')}
             </p>
           </div>
 

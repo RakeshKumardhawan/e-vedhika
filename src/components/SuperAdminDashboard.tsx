@@ -11,6 +11,7 @@ import Swal from 'sweetalert2';
 import { pushPostToSupportSystem } from '../services/supportTicketService';
 import { notifyPostUpdate, notifyEmergencyBroadcast } from '../services/telegramService';
 import { authFetch } from '../utils/authFetch';
+import { useSiteLang, tx } from '../utils/i18n';
 import { 
   AreaChart, Area, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, Legend
 } from 'recharts';
@@ -48,7 +49,8 @@ import { GoogleAuthDiagnosticsReport } from './admin/GoogleAuthDiagnosticsReport
 import { YouTubeTutorialsAdmin } from './admin/YouTubeTutorialsAdmin';
 import { LiveWebsitesManager } from './admin/LiveWebsitesManager';
 import { SystemNotificationsManager } from './admin/SystemNotificationsManager';
-import { Youtube } from 'lucide-react';
+import { DynamicSiteControlHub } from './admin/DynamicSiteControlHub';
+import { Youtube, Star } from 'lucide-react';
 
 
 interface SuperAdminDashboardProps {
@@ -61,6 +63,8 @@ interface SuperAdminDashboardProps {
   onBroadcastWelcomeDM?: () => void;
   supportChatUnreadCount?: number;
   onOpenSupportChat?: () => void;
+  siteConfig?: any;
+  setSiteConfig?: React.Dispatch<React.SetStateAction<any>>;
 }
 
 export function SuperAdminDashboard({ 
@@ -72,8 +76,11 @@ export function SuperAdminDashboard({
   onEditPost,
   onBroadcastWelcomeDM,
   supportChatUnreadCount = 0,
-  onOpenSupportChat
+  onOpenSupportChat,
+  siteConfig,
+  setSiteConfig
 }: SuperAdminDashboardProps) {
+  const { isEn } = useSiteLang();
   const currentActiveTab = (propActiveTab === "super_admin" || propActiveTab === "dash" || !propActiveTab) ? "overview" : propActiveTab;
   const [localActiveTab, setLocalActiveTab] = useState<string>(currentActiveTab);
 
@@ -108,13 +115,13 @@ export function SuperAdminDashboard({
       const data = await res.json();
       if (data.success) {
         setWelcomeReportData(data);
-        if (addToast) addToast(`వెల్కమ్ మెసేజ్ విడుదల పూర్తయింది! (${data.deliveredCount} కొత్తవి, ${data.alreadyHadCount} ఇప్పటికే పంపినవి)`, "success");
+        if (addToast) addToast(tx(isEn, `Welcome message broadcast complete! (${data.deliveredCount} new, ${data.alreadyHadCount} previously sent)`, `వెల్కమ్ మెసేజ్ విడుదల పూర్తయింది! (${data.deliveredCount} కొత్తవి, ${data.alreadyHadCount} ఇప్పటికే పంపినవి)`), "success");
       } else {
-        if (addToast) addToast("విడుదల విఫలమైంది: " + (data.error || "Unknown error"), "error");
+        if (addToast) addToast(tx(isEn, "Broadcast failed: ", "విడుదల విఫలమైంది: ") + (data.error || "Unknown error"), "error");
       }
     } catch (err: any) {
       console.error("Welcome broadcast trigger error:", err);
-      if (addToast) addToast("వెల్కమ్ మెసేజ్ విడుదలలో లోపం జరిగింది", "error");
+      if (addToast) addToast(tx(isEn, "Error running welcome message broadcast", "వెల్కమ్ మెసేజ్ విడుదలలో లోపం జరిగింది"), "error");
     } finally {
       setWelcomeReportLoading(false);
     }
@@ -190,15 +197,62 @@ export function SuperAdminDashboard({
     };
   }, []);
 
-  // Real Live Server Health & Telemetry Metrics (Connected directly to Render container stats)
+  // Real Live Server Health & Telemetry Metrics (Gracefully skips polling on static GitHub Pages)
   const [serverUptime, setServerUptime] = useState<string>("Active");
+  const [customizeOpsMode, setCustomizeOpsMode] = useState(false);
+  const [pinnedOps, setPinnedOps] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("evedhika_admin_pinned_ops_v1");
+      if (saved) {
+        const arr = JSON.parse(saved);
+        if (Array.isArray(arr) && arr.length > 0) return arr;
+      }
+    } catch {}
+    return [
+      "dynamic_control",
+      "admin_online_portal",
+      "users",
+      "cms",
+      "live_websites",
+      "moderation",
+      "broadcast",
+      "db_backup",
+      "admin_software_hub",
+      "security",
+    ];
+  });
+
+  const togglePinOp = (opId: string) => {
+    setPinnedOps((prev) => {
+      const next = prev.includes(opId) ? prev.filter((id) => id !== opId) : [...prev, opId];
+      const safe = next.length > 0 ? next : [opId];
+      try {
+        localStorage.setItem("evedhika_admin_pinned_ops_v1", JSON.stringify(safe));
+      } catch {}
+      return safe;
+    });
+  };
 
   useEffect(() => {
     let isMounted = true;
+    const isLocalHost =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+    let healthEndpointAvailable = isLocalHost;
+
     const fetchRealHealth = async () => {
+      if (!healthEndpointAvailable) {
+        if (isMounted) setServerUptime("Cloud Edge Active");
+        return;
+      }
       const pingStart = Date.now();
       try {
         const res = await authFetch('/api/admin/system-health');
+        if (res.status === 404 || res.status === 405) {
+          healthEndpointAvailable = false;
+          if (isMounted) setServerUptime("Cloud Edge Active");
+          return;
+        }
         if (res.ok && isMounted) {
           const data = await res.json();
           const pingDuration = Date.now() - pingStart;
@@ -213,15 +267,16 @@ export function SuperAdminDashboard({
             setServerUptime(data.uptimeFormatted);
           }
         }
-      } catch (err) {
+      } catch {
         if (isMounted) setNetworkPing(Date.now() - pingStart);
       }
     };
 
     fetchRealHealth();
     const timer = setInterval(() => {
+      if (!isMounted) return;
       setCurrentTime(new Date());
-      fetchRealHealth();
+      if (healthEndpointAvailable) fetchRealHealth();
     }, 5000);
     return () => {
       isMounted = false;
@@ -257,11 +312,10 @@ export function SuperAdminDashboard({
       const ampm = h >= 12 ? 'PM' : 'AM';
       const h12 = h % 12 || 12;
       const recorded = hoursMap[h] || 0;
-      const baseTraffic = recorded > 0 ? recorded : Math.floor(10 + Math.abs(Math.sin(h / 2)) * 15 + (h % 6) * 4);
       data.push({
         time: `${h12} ${ampm}`,
-        users: baseTraffic,
-        requests: baseTraffic * 3 + 15
+        users: recorded,
+        requests: recorded
       });
     }
     setChartData(data);
@@ -689,6 +743,13 @@ export function SuperAdminDashboard({
       {/* Route to specific sub-tool or default to Analytics Hub Overview */}
       {effectiveTab === "cms" ? (
         <VisualCMS />
+      ) : effectiveTab === "dynamic_control" ? (
+        <DynamicSiteControlHub
+          user={user}
+          siteConfig={siteConfig}
+          setSiteConfig={setSiteConfig}
+          addToast={addToast}
+        />
       ) : effectiveTab === "live_websites" ? (
         <LiveWebsitesManager user={user} addToast={addToast} />
       ) : effectiveTab === "moderation" ? (
@@ -778,16 +839,29 @@ export function SuperAdminDashboard({
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider px-3 py-1 bg-white/10 text-blue-200 rounded-full border border-white/10 mb-2 inline-block">
-                  Official Admin Portal v1.4.8+
+                  Live Dynamic Control Hub
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
                   <ShieldCheck className="text-emerald-400" size={26} /> E-Vedhika Super Admin Dashboard
                 </h2>
                 <p className="text-xs text-slate-300 font-medium mt-1">
-                  Centralized panel for Users, Posts, Live Visitors, and System Health Monitoring.
+                  Centralized real-time panel for Site Flags, Posts, Live Visitors, Tickets &amp; Portal Control.
                 </p>
               </div>
               <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  onClick={() => setIsSearchOpen(true)}
+                  className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-2xl text-xs font-black border border-white/20 transition-all flex items-center gap-2 cursor-pointer"
+                  title="Search Admin Modules (Ctrl+K)"
+                >
+                  <Search size={14} /> Search (Ctrl+K)
+                </button>
+                <button
+                  onClick={() => navigateToTab("dynamic_control")}
+                  className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl text-xs font-black shadow-lg transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <Sliders size={14} /> Dynamic Site Controls
+                </button>
                 <button
                   onClick={() => navigateToTab("moderation")}
                   className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-black shadow-lg shadow-indigo-600/30 transition-all flex items-center gap-2 cursor-pointer"
@@ -958,42 +1032,73 @@ export function SuperAdminDashboard({
               </div>
             </div>
 
-            {/* Quick Access Power Modules */}
+            {/* Quick Access Power Modules (Customizable Pins) */}
             <div className="bg-slate-900 rounded-3xl p-6 text-white relative overflow-hidden shadow-xl shadow-slate-900/10 flex flex-col justify-between">
               <div className="absolute -top-20 -right-20 w-40 h-40 bg-blue-500/20 rounded-full blur-[35px]"></div>
               
               <div>
-                <div className="mb-4">
-                  <h3 className="text-base font-black flex items-center gap-2 mb-0.5">
-                    <Zap size={18} className="text-amber-400" /> Quick Operations
-                  </h3>
-                  <p className="text-xs text-slate-400 font-medium">Instant shortcuts to core administrative systems</p>
+                <div className="mb-4 flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-black flex items-center gap-2 mb-0.5">
+                      <Zap size={18} className="text-amber-400" /> Quick Operations
+                    </h3>
+                    <p className="text-xs text-slate-400 font-medium">Pin or customize your top shortcuts</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCustomizeOpsMode((v) => !v)}
+                    className={`px-2.5 py-1 rounded-xl text-[10px] font-black border cursor-pointer transition-all ${
+                      customizeOpsMode
+                        ? "bg-amber-400 text-slate-950 border-amber-300"
+                        : "bg-white/10 text-slate-200 border-white/15 hover:bg-white/20"
+                    }`}
+                  >
+                    {customizeOpsMode ? "Done Pinning" : "Customize Pins"}
+                  </button>
                 </div>
                 
                 <div className="grid grid-cols-2 gap-2.5 mb-4">
                   {[
+                    { l: "Dynamic Controls", i: "dynamic_control", icon: Sliders, color: "text-cyan-400", bg: "bg-cyan-400/10" },
+                    { l: "Online Portal", i: "admin_online_portal", icon: Globe, color: "text-emerald-400", bg: "bg-emerald-400/10" },
                     { l: "User Directory", i: "users", icon: Users, color: "text-blue-400", bg: "bg-blue-400/10" },
                     { l: "Content CMS", i: "cms", icon: LayoutDashboard, color: "text-purple-400", bg: "bg-purple-400/10" },
-                    { l: "లైవ్ వెబ్సైట్లు", i: "live_websites", icon: Globe, color: "text-emerald-400", bg: "bg-emerald-400/10" },
+                    { l: tx(isEn, "Live Websites", "లైవ్ వెబ్సైట్లు"), i: "live_websites", icon: Globe, color: "text-emerald-400", bg: "bg-emerald-400/10" },
                     { l: "Moderation Queue", i: "moderation", icon: Bot, color: "text-amber-400", bg: "bg-amber-400/10" },
                     { l: "Emergency Broadcast", i: "broadcast", icon: Megaphone, color: "text-emerald-400", bg: "bg-emerald-400/10" },
                     { l: "Database Backups", i: "db_backup", icon: Database, color: "text-cyan-400", bg: "bg-cyan-400/10" },
                     { l: "Software Hub & Files", i: "admin_software_hub", icon: HardDrive, color: "text-indigo-400", bg: "bg-indigo-400/10" },
-                    { l: "యూట్యూబ్ ట్యుటోరియల్స్", i: "youtube_tutorials", icon: Youtube, color: "text-red-400", bg: "bg-red-400/10" },
+                    { l: tx(isEn, "YouTube Tutorials", "యూట్యూబ్ ట్యుటోరియల్స్"), i: "youtube_tutorials", icon: Youtube, color: "text-red-400", bg: "bg-red-400/10" },
                     { l: "Security & Audit", i: "security", icon: ShieldAlert, color: "text-pink-400", bg: "bg-pink-400/10" },
                     { l: "Broadcast Welcome DM", i: "broadcast_dm", icon: MessageCircle, color: "text-rose-400", bg: "bg-rose-400/10", action: () => { if (onBroadcastWelcomeDM) onBroadcastWelcomeDM(); handleRunWelcomeBroadcast(); } },
-                  ].map((btn, i) => (
-                    <button 
-                      key={i} 
-                      onClick={() => btn.action ? btn.action() : navigateToTab(btn.i)}
-                      className="p-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl flex flex-col items-center justify-center gap-1.5 transition-all text-left group cursor-pointer active:scale-95"
-                    >
-                      <div className={`p-1.5 rounded-xl ${btn.bg} ${btn.color} group-hover:scale-105 transition-transform`}>
-                        <btn.icon size={16} />
-                      </div>
-                      <span className="text-[10px] font-bold text-slate-300 text-center leading-tight">{btn.l}</span>
-                    </button>
-                  ))}
+                  ]
+                    .filter((btn) => customizeOpsMode || pinnedOps.includes(btn.i))
+                    .map((btn) => {
+                      const isPinned = pinnedOps.includes(btn.i);
+                      return (
+                        <div key={btn.i} className="relative">
+                          <button 
+                            type="button"
+                            onClick={() => customizeOpsMode ? togglePinOp(btn.i) : (btn.action ? btn.action() : navigateToTab(btn.i))}
+                            className={`w-full p-3 border rounded-2xl flex flex-col items-center justify-center gap-1.5 transition-all text-left group cursor-pointer active:scale-95 ${
+                              customizeOpsMode && isPinned
+                                ? "bg-amber-400/15 border-amber-400/60"
+                                : "bg-white/5 hover:bg-white/10 border-white/10"
+                            }`}
+                          >
+                            <div className={`p-1.5 rounded-xl ${btn.bg} ${btn.color} group-hover:scale-105 transition-transform`}>
+                              <btn.icon size={16} />
+                            </div>
+                            <span className="text-[10px] font-bold text-slate-300 text-center leading-tight">{btn.l}</span>
+                          </button>
+                          {customizeOpsMode && (
+                            <span className={`absolute top-1.5 right-1.5 p-0.5 rounded-md ${isPinned ? "text-amber-300" : "text-slate-500"}`}>
+                              <Star size={11} fill={isPinned ? "currentColor" : "none"} />
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
                 </div>
               </div>
               
@@ -1093,6 +1198,110 @@ export function SuperAdminDashboard({
               </ResponsiveContainer>
             </div>
           </div>
+
+          {/* Live Action Queue: 1-Click Pending Posts & Open Support Tickets */}
+          {(pendingPostsCount > 0 || openSupportCount > 0) && (
+            <div className="bg-white rounded-3xl border border-amber-200/80 overflow-hidden shadow-xs">
+              <div className="p-5 border-b border-amber-100 bg-amber-50/50 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-2xl bg-amber-100 text-amber-700 border border-amber-200">
+                    <Clock size={20} />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black text-slate-900">
+                      ⏳ Live Pending Action Queue ({pendingPostsCount} Posts • {openSupportCount} Tickets)
+                    </h3>
+                    <p className="text-xs text-slate-500 font-medium">
+                      {tx(isEn, "Take instant action on pending posts and open support tickets without leaving this dashboard.", "వేరే పేజీలోకి వెళ్ళకుండానే పెండింగ్ పోస్ట్‌లు / టికెట్లపై తక్షణ చర్య తీసుకోండి")}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigateToTab("reports")}
+                    className="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer"
+                  >
+                    All Posts Queue
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateToTab("support")}
+                    className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer"
+                  >
+                    Open Support Desk
+                  </button>
+                </div>
+              </div>
+              <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                {postsList
+                  .filter((p) => (p.status || "").toLowerCase() === "pending")
+                  .slice(0, 4)
+                  .map((p) => (
+                    <div
+                      key={p.id}
+                      className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black uppercase">
+                          Pending Post
+                        </span>
+                        <div className="text-xs font-black text-slate-900 truncate mt-1">
+                          {p.title || p.subject || "Untitled Submission"}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {p.userName || p.author || "User"} • {p.category || "General"}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleUpdatePostStatus(p.id, "published")}
+                          className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          <Check size={12} /> Approve
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleUpdatePostStatus(p.id, "rejected")}
+                          className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-black flex items-center gap-1 cursor-pointer"
+                        >
+                          <X size={12} /> Reject
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                {supportTickets
+                  .filter((t) => t.status !== "closed" && t.status !== "resolved")
+                  .slice(0, 4)
+                  .map((t) => (
+                    <div
+                      key={t.id}
+                      className="p-3.5 rounded-2xl border border-sky-200 bg-sky-50/40 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[9px] font-black uppercase">
+                          Open Support Ticket
+                        </span>
+                        <div className="text-xs font-black text-slate-900 truncate mt-1">
+                          {t.subject || t.title || t.message || "Support Inquiry"}
+                        </div>
+                        <div className="text-[10px] text-slate-500 truncate">
+                          {t.userName || t.email || "User"}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigateToTab("support")}
+                        className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-black shrink-0 cursor-pointer"
+                      >
+                        Reply &rarr;
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
 
           {/* Live Active & Online Users Panel */}
           <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden shadow-xs">
@@ -1407,10 +1616,10 @@ export function SuperAdminDashboard({
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-2">
-                    💬 వెల్కమ్ మెసేజ్ డెలివరీ రిపోర్ట్ (Welcome Message Delivery Report)
+                    {tx(isEn, "Welcome Message Delivery Report", "💬 వెల్కమ్ మెసేజ్ డెలివరీ రిపోర్ట్ (Welcome Message Delivery Report)")}
                   </h3>
                   <p className="text-xs text-blue-200 font-medium">
-                    నమోదిత యూజర్లందరికీ స్వాగత సందేశం విడుదల ఫలితాలు & డెలివరీ స్టేటస్
+                    {tx(isEn, "Broadcast delivery results & status across all registered users", "నమోదిత యూజర్లందరికీ స్వాగత సందేశం విడుదల ఫలితాలు & డెలివరీ స్టేటస్")}
                   </p>
                 </div>
               </div>
@@ -1427,27 +1636,27 @@ export function SuperAdminDashboard({
               {welcomeReportLoading ? (
                 <div className="py-16 text-center space-y-3">
                   <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-                  <p className="text-sm font-bold text-slate-800">యూజర్లందరికీ వెల్కమ్ మెసేజ్ ప్రాసెస్ చేయబడుతోంది...</p>
-                  <p className="text-xs text-slate-500">Firestore చాట్ డొక్యుమెంట్స్ & నోటిఫికేషన్లు తనిఖీ చేసి పంపబడుతున్నాయి.</p>
+                  <p className="text-sm font-bold text-slate-800">{tx(isEn, "Processing welcome messages for all users...", "యూజర్లందరికీ వెల్కమ్ మెసేజ్ ప్రాసెస్ చేయబడుతోంది...")}</p>
+                  <p className="text-xs text-slate-500">{tx(isEn, "Checking Firestore chat threads and dispatching notifications.", "Firestore చాట్ డొక్యుమెంట్స్ & నోటిఫికేషన్లు తనిఖీ చేసి పంపబడుతున్నాయి.")}</p>
                 </div>
               ) : welcomeReportData ? (
                 <>
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-center">
-                      <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">మొత్తం యూజర్లు</p>
+                      <p className="text-[10px] font-black uppercase text-slate-500 tracking-wider">{tx(isEn, "Total Users", "మొత్తం యూజర్లు")}</p>
                       <p className="text-2xl font-black text-slate-900 mt-1">{welcomeReportData.totalUsers || 0}</p>
                     </div>
                     <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-center">
-                      <p className="text-[10px] font-black uppercase text-emerald-700 tracking-wider">ఇప్పుడే పంపినవి</p>
+                      <p className="text-[10px] font-black uppercase text-emerald-700 tracking-wider">{tx(isEn, "Newly Delivered", "ఇప్పుడే పంపినవి")}</p>
                       <p className="text-2xl font-black text-emerald-800 mt-1">+{welcomeReportData.deliveredCount || 0}</p>
                     </div>
                     <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl text-center">
-                      <p className="text-[10px] font-black uppercase text-blue-700 tracking-wider">గతంలో పంపినవి</p>
+                      <p className="text-[10px] font-black uppercase text-blue-700 tracking-wider">{tx(isEn, "Previously Sent", "గతంలో పంపినవి")}</p>
                       <p className="text-2xl font-black text-blue-800 mt-1">{welcomeReportData.alreadyHadCount || 0}</p>
                     </div>
                     <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-center">
-                      <p className="text-[10px] font-black uppercase text-rose-700 tracking-wider">విఫలమైనవి</p>
+                      <p className="text-[10px] font-black uppercase text-rose-700 tracking-wider">{tx(isEn, "Failed", "విఫలమైనవి")}</p>
                       <p className="text-2xl font-black text-rose-800 mt-1">{welcomeReportData.failedCount || 0}</p>
                     </div>
                   </div>
@@ -1463,7 +1672,7 @@ export function SuperAdminDashboard({
                             welcomeFilter === f ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
                           }`}
                         >
-                          {f === 'all' ? 'అన్నీ (All)' : f === 'delivered' ? 'కొత్తవి (Delivered)' : f === 'already_received' ? 'గతంలో పంపినవి' : 'విఫలమైనవి'}
+                          {f === 'all' ? tx(isEn, 'All', 'అన్నీ (All)') : f === 'delivered' ? tx(isEn, 'Delivered', 'కొత్తవి (Delivered)') : f === 'already_received' ? tx(isEn, 'Previously Sent', 'గతంలో పంపినవి') : tx(isEn, 'Failed', 'విఫలమైనవి')}
                         </button>
                       ))}
                     </div>
@@ -1487,11 +1696,11 @@ export function SuperAdminDashboard({
                         <thead className="bg-slate-100 sticky top-0 font-black uppercase text-[10px] text-slate-600 border-b border-slate-200">
                           <tr>
                             <th className="p-3">#</th>
-                            <th className="p-3">యూజర్ పేరు (Name)</th>
-                            <th className="p-3">యూజర్‌నేమ్ / ఈమెయిల్</th>
-                            <th className="p-3">జిల్లా (District)</th>
-                            <th className="p-3">డెలివరీ స్టేటస్</th>
-                            <th className="p-3 text-right">సమయం</th>
+                            <th className="p-3">{tx(isEn, "Name", "యూజర్ పేరు (Name)")}</th>
+                            <th className="p-3">{tx(isEn, "Username / Email", "యూజర్‌నేమ్ / ఈమెయిల్")}</th>
+                            <th className="p-3">{tx(isEn, "District", "జిల్లా (District)")}</th>
+                            <th className="p-3">{tx(isEn, "Delivery Status", "డెలివరీ స్టేటస్")}</th>
+                            <th className="p-3 text-right">{tx(isEn, "Time", "సమయం")}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -1533,7 +1742,7 @@ export function SuperAdminDashboard({
               ) : (
                 <div className="py-12 text-center text-slate-400">
                   <MessageCircle size={40} className="mx-auto text-slate-300 mb-2" />
-                  <p className="text-sm font-semibold text-slate-600">వెల్కమ్ మెసేజ్ రిపోర్ట్ ప్రారంభించడానికి క్రింది బటన్ నొక్కండి.</p>
+                  <p className="text-sm font-semibold text-slate-600">{tx(isEn, "Click the button below to run the welcome message delivery report.", "వెల్కమ్ మెసేజ్ రిపోర్ట్ ప్రారంభించడానికి క్రింది బటన్ నొక్కండి.")}</p>
                 </div>
               )}
             </div>
@@ -1563,13 +1772,13 @@ export function SuperAdminDashboard({
                   disabled={welcomeReportLoading}
                   className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shadow-md shadow-emerald-600/20 cursor-pointer"
                 >
-                  <RefreshCw size={14} className={welcomeReportLoading ? "animate-spin" : ""} /> మళ్లీ విడుదల చేయి (Re-Run)
+                  <RefreshCw size={14} className={welcomeReportLoading ? "animate-spin" : ""} /> {tx(isEn, "Re-Run Broadcast", "మళ్లీ విడుదల చేయి (Re-Run)")}
                 </button>
                 <button
                   onClick={() => setShowWelcomeReportModal(false)}
                   className="px-5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-black transition-all cursor-pointer"
                 >
-                  ముగించు (Close)
+                  {tx(isEn, "Close", "ముగించు (Close)")}
                 </button>
               </div>
             </div>

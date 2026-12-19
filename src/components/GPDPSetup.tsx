@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useSiteLang, tx } from "../utils/i18n";
 
 const THEMES = [
   "Theme 1 - Poverty Free and Enhanced Livelihoods Village",
@@ -13,6 +14,7 @@ const THEMES = [
 ];
 
 export default function GPDPSetup() {
+  const { isEn } = useSiteLang();
   const [gpName, setGpName] = useState("");
   const [sankalpTheme1, setSankalpTheme1] = useState(THEMES[3]); // Default to Theme 4
   const [sankalpTheme2, setSankalpTheme2] = useState(THEMES[4]); // Default to Theme 5
@@ -169,9 +171,9 @@ export default function GPDPSetup() {
             </tr>
             <tr>
               <td colSpan={6} className="border border-black p-1 bg-gray-50 text-xs">
-                <div>{THEMES[3]} లో ఇంకా 8 ఆక్టివిటీలు మీరు తీసుకోవాలి</div>
-                <div>{THEMES[4]} లో ఇంకా 18 ఆక్టివిటీలు మీరు తీసుకోవాలి</div>
-                <div>మొత్తం ఆక్టివిటీలు: 26</div>
+                <div>{tx(isEn, `${THEMES[3]}: 8 more activities need to be added`, `${THEMES[3]} లో ఇంకా 8 ఆక్టివిటీలు మీరు తీసుకోవాలి`)}</div>
+                <div>{tx(isEn, `${THEMES[4]}: 18 more activities need to be added`, `${THEMES[4]} లో ఇంకా 18 ఆక్టివిటీలు మీరు తీసుకోవాలి`)}</div>
+                <div>{tx(isEn, "Total Activities: 26", "మొత్తం ఆక్టివిటీలు: 26")}</div>
               </td>
             </tr>
             <tr className="bg-gray-100 font-bold text-xs">

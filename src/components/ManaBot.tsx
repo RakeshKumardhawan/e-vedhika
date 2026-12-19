@@ -8,6 +8,7 @@ import { askMana } from '../services/geminiService';
 import { exportExcelReport, exportPdfReport, fetchLiveDatabaseSnapshot, DatabaseSnapshot } from '../services/dbAnalysisService';
 import { SafeMarkdown as ReactMarkdown } from './SafeMarkdown';
 import remarkBreaks from 'remark-breaks';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface Message {
   id: string;
@@ -18,16 +19,17 @@ interface Message {
 }
 
 export function ManaBot({ currentTab, userName }: { currentTab: string, userName?: string }) {
+  const { isEn } = useSiteLang();
   const [isOpen, setIsOpen] = useState(false);
   const [showApiKeyGuide, setShowApiKeyGuide] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
-      text: `నమస్కారం ${userName || ''}! నేను **E-Vedhika AI Assistant** (ఈ-వేదిక AI అసిస్టెంట్). 
-
-నేను కేవలం E-Vedhika పోర్టల్, పంచాయతీ ఆపరేటర్లు మరియు మండల ఆపరేటర్ల విధులు, జీవోలు, UBD ట్రాకర్, రైతు రిజిస్ట్రీ మరియు గ్రామ పంచాయతీ సేవల నాలెడ్జ్ బేస్ నుండి మాత్రమే సమాధానాలు ఇస్తాను.
-
-నన్ను ఏమడిగినా కేవలం E-Vedhika కంటెంట్ నుండి మాత్రమే సమాధానాలు లభిస్తాయి! 👍`,
+      text: tx(
+        isEn,
+        `Hello ${userName || ''}! I am **E-Vedhika AI Assistant**.\n\nI provide guidance grounded strictly in the E-Vedhika portal knowledge base — Panchayat & Mandal Operator duties, GOs, UBD Tracker, Farmer Registry, and Grama Panchayat digital workflows.\n\nAsk me anything about E-Vedhika tools and services! 👍`,
+        `నమస్కారం ${userName || ''}! నేను **E-Vedhika AI Assistant** (ఈ-వేదిక AI అసిస్టెంట్). \n\nనేను కేవలం E-Vedhika పోర్టల్, పంచాయతీ ఆపరేటర్లు మరియు మండల ఆపరేటర్ల విధులు, జీవోలు, UBD ట్రాకర్, రైతు రిజిస్ట్రీ మరియు గ్రామ పంచాయతీ సేవల నాలెడ్జ్ బేస్ నుండి మాత్రమే సమాధానాలు ఇస్తాను.\n\nనన్ను ఏమడిగినా కేవలం E-Vedhika కంటెంట్ నుండి మాత్రమే సమాధానాలు లభిస్తాయి! 👍`
+      ),
       sender: 'bot',
       timestamp: Date.now()
     }
@@ -67,7 +69,7 @@ export function ManaBot({ currentTab, userName }: { currentTab: string, userName
 
     const botMsg: Message = {
       id: (Date.now() + 1).toString(),
-      text: res.text || 'క్షమించాలి, స్పందన నమోదు కాలేదు.',
+      text: res.text || tx(isEn, 'Sorry, no response was received.', 'క్షమించాలి, స్పందన నమోదు కాలేదు.'),
       sender: 'bot',
       timestamp: Date.now(),
       dbSnapshot: res.dbSnapshot
@@ -116,7 +118,7 @@ export function ManaBot({ currentTab, userName }: { currentTab: string, userName
               <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2 text-indigo-700 font-black text-lg">
                   <Key size={22} className="text-amber-500" />
-                  <span>GEMINI API Key సెటప్ మార్గదర్శకం</span>
+                  <span>{tx(isEn, "GEMINI API Key Setup Guide", "GEMINI API Key సెటప్ మార్గదర్శకం")}</span>
                 </div>
                 <button 
                   onClick={() => setShowApiKeyGuide(false)}
@@ -130,31 +132,31 @@ export function ManaBot({ currentTab, userName }: { currentTab: string, userName
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-semibold flex items-start gap-2">
                   <ShieldCheck size={18} className="text-amber-600 shrink-0 mt-0.5" />
                   <div>
-                    <strong>భద్రతా సూచన (Security Rule):</strong> GEMINI_API_KEY ఎప్పుడూ ఫ్రంట్ ఎండ్ కోడ్ లో ఉండకూడదు! కేవలం బ్యాక్ ఎండ్ వాతావరణంలో మాత్రమే సురక్షితంగా సేవ్ చేయాలి.
+                    <strong>{tx(isEn, "Security Rule:", "భద్రతా సూచన (Security Rule):")}</strong> {tx(isEn, "GEMINI_API_KEY must NEVER be exposed in frontend code! Save it strictly inside your backend environment.", "GEMINI_API_KEY ఎప్పుడూ ఫ్రంట్ ఎండ్ కోడ్ లో ఉండకూడదు! కేవలం బ్యాక్ ఎండ్ వాతావరణంలో మాత్రమే సురక్షితంగా సేవ్ చేయాలి.")}
                   </div>
                 </div>
 
-                <p className="font-bold text-slate-900">ఉచితంగా Gemini API Key సృష్టించుకునే విధానం (Step-by-Step):</p>
+                <p className="font-bold text-slate-900">{tx(isEn, "How to generate a free Gemini API Key (Step-by-Step):", "ఉచితంగా Gemini API Key సృష్టించుకునే విధానం (Step-by-Step):")}</p>
                 <ol className="list-decimal list-inside space-y-2.5 text-xs text-slate-700 font-medium pl-1">
                   <li className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <strong>స్టెప్ 1:</strong> మొదట Google AI Studio వెబ్‌సైట్‌కి వెళ్ళండి: <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" className="text-indigo-600 font-bold underline inline-flex items-center gap-1">aistudio.google.com <ExternalLink size={12}/></a>
+                    <strong>{tx(isEn, "Step 1:", "స్టెప్ 1:")}</strong> {tx(isEn, "Go to Google AI Studio:", "మొదట Google AI Studio వెబ్‌సైట్‌కి వెళ్ళండి:")} <a href="https://aistudio.google.com/" target="_blank" rel="noopener noreferrer" className="text-indigo-600 font-bold underline inline-flex items-center gap-1">aistudio.google.com <ExternalLink size={12}/></a>
                   </li>
                   <li className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <strong>స్టెప్ 2:</strong> మీ గూగుల్ (Gmail) అకౌంట్‌తో లాగిన్ అవ్వండి.
+                    <strong>{tx(isEn, "Step 2:", "స్టెప్ 2:")}</strong> {tx(isEn, "Sign in with your Gmail account.", "మీ గూగుల్ (Gmail) అకౌంట్‌తో లాగిన్ అవ్వండి.")}
                   </li>
                   <li className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <strong>స్టెప్ 3:</strong> స్క్రీన్ పైన కనిపించే <strong>'Create API Key'</strong> బటన్‌పై క్లిక్ చేయండి. బిల్లింగ్ లేని ఉచిత ప్రాజెక్ట్‌ను ఎంచుకుని కొత్త API కీ ని జనరేట్ చేయండి.
+                    <strong>{tx(isEn, "Step 3:", "స్టెప్ 3:")}</strong> {tx(isEn, <>Click <strong>'Create API Key'</strong> and choose a free-tier project without billing.</>, <>స్క్రీన్ పైన కనిపించే <strong>'Create API Key'</strong> బటన్‌పై క్లిక్ చేయండి. బిల్లింగ్ లేని ఉచిత ప్రాజెక్ట్‌ను ఎంచుకుని కొత్త API కీ ని జనరేట్ చేయండి.</>)}
                   </li>
                   <li className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <strong>స్టెప్ 4:</strong> ఆ API కీ ని కాపీ చేయండి.
+                    <strong>{tx(isEn, "Step 4:", "స్టెప్ 4:")}</strong> {tx(isEn, "Copy the generated API key.", "ఆ API కీ ని కాపీ చేయండి.")}
                   </li>
                   <li className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <strong>స్టెప్ 5:</strong> AI Studio ఇంటర్‌ఫేస్ లోని <strong>Settings Menu &gt; Secrets</strong> విభాగానికి వెళ్ళి <code>GEMINI_API_KEY</code> పేరుతో మీ కీని పేస్ట్ చేసి సేవ్ చేయండి.
+                    <strong>{tx(isEn, "Step 5:", "స్టెప్ 5:")}</strong> {tx(isEn, <>Go to <strong>Settings &gt; Secrets</strong> in your server environment and save it as <code>GEMINI_API_KEY</code>.</>, <>AI Studio ఇంటర్‌ఫేస్ లోని <strong>Settings Menu &gt; Secrets</strong> విభాగానికి వెళ్ళి <code>GEMINI_API_KEY</code> పేరుతో మీ కీని పేస్ట్ చేసి సేవ్ చేయండి.</>)}
                   </li>
                 </ol>
 
                 <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-900 text-xs font-medium">
-                  ✨ ఇలా చేయడం వల్ల మీకు రూపాయి కూడా ఛార్జ్ పడదు. ఇది 100% ఉచితంగా లైఫ్‌టైమ్ రన్ అవుతుంది!
+                  {tx(isEn, "✨ The free tier covers standard testing and daily assistant usage with zero charges.", "✨ ఇలా చేయడం వల్ల మీకు రూపాయి కూడా ఛార్జ్ పడదు. ఇది 100% ఉచితంగా లైఫ్‌టైమ్ రన్ అవుతుంది!")}
                 </div>
               </div>
 
@@ -163,7 +165,7 @@ export function ManaBot({ currentTab, userName }: { currentTab: string, userName
                   onClick={() => setShowApiKeyGuide(false)}
                   className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-xs font-bold transition-all shadow-md"
                 >
-                  అర్థమైంది (Close)
+                  {tx(isEn, "Got It (Close)", "అర్థమైంది (Close)")}
                 </button>
               </div>
             </div>
@@ -221,32 +223,32 @@ export function ManaBot({ currentTab, userName }: { currentTab: string, userName
             {/* Quick Action Chips Bar */}
             <div className="bg-slate-100/90 px-3 py-2 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] font-bold text-slate-700">
               <button
-                onClick={() => handleSendPrompt("E-Vedhika పోర్టల్ అంటే ఏమిటి? వివరాలు ఇవ్వండి.")}
+                onClick={() => handleSendPrompt(tx(isEn, "What is the E-Vedhika portal? Please provide an overview.", "E-Vedhika పోర్టల్ అంటే ఏమిటి? వివరాలు ఇవ్వండి."))}
                 className="px-2.5 py-1 bg-white hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 rounded-lg flex items-center gap-1 whitespace-nowrap transition-all shadow-xs"
               >
                 <BookOpen size={12} className="text-indigo-600" />
-                <span>E-Vedhika పరిచయం</span>
+                <span>{tx(isEn, "About E-Vedhika", "E-Vedhika పరిచయం")}</span>
               </button>
               <button
-                onClick={() => handleSendPrompt("UBD (జనన మరణాల) ట్రాకర్ ఉపయోగించే విధానం ఏమిటి?")}
+                onClick={() => handleSendPrompt(tx(isEn, "How do I use the UBD Birth/Death Tracker tool?", "UBD (జనన మరణాల) ట్రాకర్ ఉపయోగించే విధానం ఏమిటి?"))}
                 className="px-2.5 py-1 bg-white hover:bg-teal-50 hover:text-teal-700 border border-slate-200 rounded-lg flex items-center gap-1 whitespace-nowrap transition-all shadow-xs"
               >
                 <AlertCircle size={12} className="text-teal-600" />
-                <span>UBD ట్రాకర్</span>
+                <span>{tx(isEn, "UBD Tracker", "UBD ట్రాకర్")}</span>
               </button>
               <button
-                onClick={() => handleSendPrompt("రైతు రిజిస్ట్రీ & పాస్‌బుక్ వెరిఫికేషన్ వర్క్ ఫ్లో ఏమిటి?")}
+                onClick={() => handleSendPrompt(tx(isEn, "What is the Farmer Registry & Passbook verification workflow?", "రైతు రిజిస్ట్రీ & పాస్‌బుక్ వెరిఫికేషన్ వర్క్ ఫ్లో ఏమిటి?"))}
                 className="px-2.5 py-1 bg-white hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 rounded-lg flex items-center gap-1 whitespace-nowrap transition-all shadow-xs"
               >
                 <Users size={12} className="text-emerald-600" />
-                <span>రైతు రిజిస్ట్రీ</span>
+                <span>{tx(isEn, "Farmer Registry", "రైతు రిజిస్ట్రీ")}</span>
               </button>
               <button
-                onClick={() => handleSendPrompt("GEMINI_API_KEY ని ఉచితంగా ఎలా పొందాలి?")}
+                onClick={() => handleSendPrompt(tx(isEn, "How can I obtain a free GEMINI_API_KEY?", "GEMINI_API_KEY ని ఉచితంగా ఎలా పొందాలి?"))}
                 className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 rounded-lg flex items-center gap-1 whitespace-nowrap transition-all shadow-xs"
               >
                 <Key size={12} className="text-amber-600" />
-                <span>API Key సెటప్</span>
+                <span>{tx(isEn, "API Key Setup", "API Key సెటప్")}</span>
               </button>
             </div>
 
@@ -298,7 +300,7 @@ export function ManaBot({ currentTab, userName }: { currentTab: string, userName
                   <div className="bg-white border border-slate-100 rounded-2xl p-4 flex items-center gap-3 shadow-sm rounded-tl-none">
                     <Loader2 size={16} className="animate-spin text-emerald-600" />
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-widest animate-pulse">
-                      E-Vedhika నాలెడ్జ్ బేస్ పరిశీలిస్తున్నాను...
+                      {tx(isEn, "Searching E-Vedhika knowledge base...", "E-Vedhika నాలెడ్జ్ బేస్ పరిశీలిస్తున్నాను...")}
                     </span>
                   </div>
                 </div>
@@ -314,7 +316,7 @@ export function ManaBot({ currentTab, userName }: { currentTab: string, userName
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyPress={(e) => e.key === 'Enter' && handleSend()}
-                  placeholder="E-Vedhika సేవలు, జీవోలు, UBD గురించి అడగండి..."
+                  placeholder={tx(isEn, "Ask about E-Vedhika tools, GOs, or UBD...", "E-Vedhika సేవలు, జీవోలు, UBD గురించి అడగండి...")}
                   className="flex-1 bg-transparent px-3 py-2 text-sm outline-none font-bold text-slate-700 placeholder:text-slate-400"
                 />
                 <button 

@@ -1,6 +1,24 @@
 import React, { useEffect, useState } from "react";
 import { KeyRound, Eye, EyeOff, Save, Users, Plus, Trash2, X } from "lucide-react";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db } from "../../firebase";
 import { authFetch } from "../utils/authFetch";
+import { useSiteLang, tx } from "../utils/i18n";
+
+const DEFAULT_MASTER_HASH = "e2b770745d8b1b5e9c78307978f8c7b881363d4f3d58972b1f3b8935cf37c519";
+
+async function sha256Hex(value: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(buf))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function isLocalHost(): boolean {
+  if (typeof window === "undefined") return false;
+  const h = window.location.hostname.toLowerCase();
+  return h === "localhost" || h === "127.0.0.1";
+}
 
 export interface PortalUserPasscodeEntry {
   id: string;
@@ -14,6 +32,7 @@ interface PortalPasscodeManagerProps {
 }
 
 export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) {
+  const { isEn } = useSiteLang();
   const [testPassEnabled, setTestPassEnabled] = useState(true);
   const [hasTestPasscode, setHasTestPasscode] = useState(true);
   const [isDefaultPasscode, setIsDefaultPasscode] = useState(true);
@@ -31,47 +50,117 @@ export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) 
 
   const applyPasscodeResponse = (data: any) => {
     setTestPassEnabled(Boolean(data.enabled));
-    setHasTestPasscode(Boolean(data.hasPasscode));
-    setIsDefaultPasscode(Boolean(data.isDefaultPasscode));
+    setHasTestPasscode(Boolean(data.hasPasscode ?? data.passcodeHash));
+    if (typeof data.isDefaultPasscode === "boolean") {
+      setIsDefaultPasscode(data.isDefaultPasscode);
+    } else if (typeof data.passcodeHash === "string") {
+      setIsDefaultPasscode(data.passcodeHash === DEFAULT_MASTER_HASH);
+    }
     if (Array.isArray(data.userPasscodes)) setUserPasscodes(data.userPasscodes);
   };
 
+  const loadFromFirestore = async () => {
+    const snap = await getDoc(doc(db, "settings", "online_portal_secret"));
+    if (snap.exists()) {
+      const d = snap.data() || {};
+      applyPasscodeResponse({
+        enabled: d.enabled !== false,
+        passcodeHash: d.passcodeHash || DEFAULT_MASTER_HASH,
+        userPasscodes: Array.isArray(d.userPasscodes) ? d.userPasscodes : [],
+      });
+    }
+  };
+
+  const readFirestoreRaw = async () => {
+    const snap = await getDoc(doc(db, "settings", "online_portal_secret"));
+    const d = snap.exists() ? snap.data() || {} : {};
+    return {
+      enabled: d.enabled !== false,
+      passcodeHash: typeof d.passcodeHash === "string" && d.passcodeHash.length === 64 ? d.passcodeHash : DEFAULT_MASTER_HASH,
+      userPasscodes: Array.isArray(d.userPasscodes) ? d.userPasscodes : [],
+      updatedAt: Number(d.updatedAt || 0),
+    };
+  };
+
   useEffect(() => {
-    authFetch("/api/admin/online-portal-passcode")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.success) applyPasscodeResponse(data);
-      })
-      .catch(() => {});
+    let active = true;
+    const init = async () => {
+      if (isLocalHost()) {
+        try {
+          const r = await authFetch("/api/admin/online-portal-passcode");
+          if (r.ok && (r.headers.get("content-type") || "").includes("application/json")) {
+            const data = await r.json();
+            if (active && data?.success) {
+              applyPasscodeResponse(data);
+              return;
+            }
+          }
+        } catch {}
+      }
+      try {
+        if (active) await loadFromFirestore();
+      } catch {}
+    };
+    init();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSaveTestPasscode = async (nextEnabledOverride?: boolean) => {
     setIsSavingPasscode(true);
     setPasscodeNotice("");
     const targetEnabled = nextEnabledOverride !== undefined ? nextEnabledOverride : testPassEnabled;
+    const cleanPass = newTestPasscode.trim();
     try {
-      const resp = await authFetch("/api/admin/online-portal-passcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          passcode: newTestPasscode.trim() || undefined,
-          enabled: targetEnabled,
-        }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && data?.success) {
-        applyPasscodeResponse(data);
-        setNewTestPasscode("");
-        const msg = data.message || "Master Test Password అప్‌డేట్ చేయబడింది!";
-        setPasscodeNotice(msg);
-        if (addToast) addToast(msg, "success");
-      } else {
-        const err = data?.error || "పాస్‌వర్డ్ సేవ్ విఫలమైంది";
+      if (cleanPass && (cleanPass.length < 4 || cleanPass.length > 40)) {
+        const err = tx(isEn, "Password must be between 4 and 40 characters.", "పాస్‌వర్డ్ 4 నుండి 40 అక్షరాల మధ్య ఉండాలి.");
         setPasscodeNotice(err);
         if (addToast) addToast(err, "error");
+        return;
       }
+
+      if (isLocalHost()) {
+        try {
+          const resp = await authFetch("/api/admin/online-portal-passcode", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              passcode: cleanPass || undefined,
+              enabled: targetEnabled,
+            }),
+          });
+          if (resp.ok && (resp.headers.get("content-type") || "").includes("application/json")) {
+            const data = await resp.json().catch(() => ({}));
+            if (data?.success) {
+              applyPasscodeResponse(data);
+              setNewTestPasscode("");
+              const msg = tx(isEn, "Master Test Password updated!", "Master Test Password అప్‌డేట్ చేయబడింది!");
+              setPasscodeNotice(msg);
+              if (addToast) addToast(msg, "success");
+              return;
+            }
+          }
+        } catch {}
+      }
+
+      // Direct Firestore sync for live static hosting (www.e-vedhika.in)
+      const current = await readFirestoreRaw();
+      const nextHash = cleanPass ? await sha256Hex(cleanPass) : current.passcodeHash;
+      const nextDoc = {
+        enabled: targetEnabled,
+        passcodeHash: nextHash,
+        userPasscodes: current.userPasscodes,
+        updatedAt: Date.now(),
+      };
+      await setDoc(doc(db, "settings", "online_portal_secret"), nextDoc, { merge: true });
+      applyPasscodeResponse(nextDoc);
+      setNewTestPasscode("");
+      const msg = tx(isEn, "Master Test Password updated in cloud!", "Master Test Password అప్‌డేట్ చేయబడింది!");
+      setPasscodeNotice(msg);
+      if (addToast) addToast(msg, "success");
     } catch {
-      const msg = "సర్వర్ కనెక్షన్ లోపం";
+      const msg = tx(isEn, "Failed to save password. Check Admin login permissions.", "పాస్‌వర్డ్ సేవ్ విఫలమైంది. దయచేసి Admin లాగిన్ చెక్ చేయండి.");
       setPasscodeNotice(msg);
       if (addToast) addToast(msg, "error");
     } finally {
@@ -89,31 +178,102 @@ export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) 
     setIsSavingPasscode(true);
     setPasscodeNotice("");
     try {
-      const resp = await authFetch("/api/admin/online-portal-passcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && data?.success) {
-        applyPasscodeResponse(data);
-        if (payload.userPasscodeAction === "add") {
-          setNewPersonLabel("");
-          setNewPersonPassword("");
-        } else if (payload.userPasscodeAction === "update") {
-          setEditingUserId(null);
-          setEditingUserPass("");
-        }
-        const msg = data.message || "యూజర్ పాస్‌వర్డ్ అప్‌డేట్ అయింది!";
-        setPasscodeNotice(msg);
-        if (addToast) addToast(msg, "success");
-      } else {
-        const err = data?.error || "యూజర్ పాస్‌వర్డ్ మార్పు విఫలమైంది";
-        setPasscodeNotice(err);
-        if (addToast) addToast(err, "error");
+      if (isLocalHost()) {
+        try {
+          const resp = await authFetch("/api/admin/online-portal-passcode", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (resp.ok && (resp.headers.get("content-type") || "").includes("application/json")) {
+            const data = await resp.json().catch(() => ({}));
+            if (data?.success) {
+              applyPasscodeResponse(data);
+              if (payload.userPasscodeAction === "add") {
+                setNewPersonLabel("");
+                setNewPersonPassword("");
+              } else if (payload.userPasscodeAction === "update") {
+                setEditingUserId(null);
+                setEditingUserPass("");
+              }
+              const msg = tx(isEn, "Test user password list updated!", "టెస్ట్ యూజర్ పాస్‌వర్డ్ జాబితా అప్‌డేట్ చేయబడింది!");
+              setPasscodeNotice(msg);
+              if (addToast) addToast(msg, "success");
+              return;
+            }
+          }
+        } catch {}
       }
+
+      // Direct Firestore CRUD for live static hosting (www.e-vedhika.in)
+      const current = await readFirestoreRaw();
+      let nextList = [...current.userPasscodes];
+      if (payload.userPasscodeAction === "add") {
+        const cleanLabel = String(payload.label || "").trim().slice(0, 80);
+        const cleanPass = String(payload.userPasscode || "").trim();
+        if (!cleanLabel || cleanPass.length < 4 || cleanPass.length > 40) {
+          const err = tx(isEn, "Name and password (4–40 chars) are required.", "పేరు మరియు పాస్‌వర్డ్ (4–40 అక్షరాలు) తప్పనిసరి.");
+          setPasscodeNotice(err);
+          if (addToast) addToast(err, "error");
+          return;
+        }
+        nextList.unshift({
+          id: `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+          label: cleanLabel,
+          passcodeHash: await sha256Hex(cleanPass),
+          active: true,
+          updatedAt: Date.now(),
+        });
+      } else if (payload.userPasscodeAction === "update") {
+        const idx = nextList.findIndex((u: any) => u.id === payload.userId);
+        if (idx !== -1) {
+          const cleanPass = String(payload.userPasscode || "").trim();
+          if (cleanPass && (cleanPass.length < 4 || cleanPass.length > 40)) {
+            const err = tx(isEn, "Password must be between 4 and 40 characters.", "పాస్‌వర్డ్ 4 నుండి 40 అక్షరాల మధ్య ఉండాలి.");
+            setPasscodeNotice(err);
+            if (addToast) addToast(err, "error");
+            return;
+          }
+          nextList[idx] = {
+            ...nextList[idx],
+            passcodeHash: cleanPass ? await sha256Hex(cleanPass) : nextList[idx].passcodeHash,
+            active: payload.active !== undefined ? Boolean(payload.active) : nextList[idx].active,
+            updatedAt: Date.now(),
+          };
+        }
+      } else if (payload.userPasscodeAction === "toggle") {
+        const idx = nextList.findIndex((u: any) => u.id === payload.userId);
+        if (idx !== -1) {
+          nextList[idx] = {
+            ...nextList[idx],
+            active: payload.active !== undefined ? Boolean(payload.active) : !nextList[idx].active,
+            updatedAt: Date.now(),
+          };
+        }
+      } else if (payload.userPasscodeAction === "delete") {
+        nextList = nextList.filter((u: any) => u.id !== payload.userId);
+      }
+
+      const nextDoc = {
+        enabled: current.enabled,
+        passcodeHash: current.passcodeHash,
+        userPasscodes: nextList,
+        updatedAt: Date.now(),
+      };
+      await setDoc(doc(db, "settings", "online_portal_secret"), nextDoc, { merge: true });
+      applyPasscodeResponse(nextDoc);
+      if (payload.userPasscodeAction === "add") {
+        setNewPersonLabel("");
+        setNewPersonPassword("");
+      } else if (payload.userPasscodeAction === "update") {
+        setEditingUserId(null);
+        setEditingUserPass("");
+      }
+      const msg = tx(isEn, "Test user password list updated!", "టెస్ట్ యూజర్ పాస్‌వర్డ్ జాబితా అప్‌డేట్ చేయబడింది!");
+      setPasscodeNotice(msg);
+      if (addToast) addToast(msg, "success");
     } catch {
-      const msg = "సర్వర్ కనెక్షన్ లోపం";
+      const msg = tx(isEn, "Failed to update user password. Check Admin login permissions.", "యూజర్ పాస్‌వర్డ్ మార్పు విఫలమైంది.");
       setPasscodeNotice(msg);
       if (addToast) addToast(msg, "error");
     } finally {
@@ -130,7 +290,11 @@ export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) 
             <span>Test Users &amp; Admin Unlock Passwords (`/online_portal` Under Construction)</span>
           </h4>
           <p className="text-[11px] text-amber-800/85 mt-0.5">
-            డిఫాల్ట్ Master పాస్‌వర్డ్‌ను (`ev2026secure`) మరియు ఎవరిదైనా వ్యక్తిగత Test User పాస్‌వర్డ్‌ను ఇక్కడే ఆన్‌లైన్‌లో మార్చుకోవచ్చు లేదా ఆఫ్ చేయవచ్చు.
+            {tx(
+              isEn,
+              "Change or toggle the default Master Passcode (ev2026secure) and individual test user passwords online here.",
+              "డిఫాల్ట్ Master పాస్‌వర్డ్‌ను (`ev2026secure`) మరియు ఎవరిదైనా వ్యక్తిగత Test User పాస్‌వర్డ్‌ను ఇక్కడే ఆన్‌లైన్‌లో మార్చుకోవచ్చు లేదా ఆఫ్ చేయవచ్చు.",
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
@@ -160,8 +324,8 @@ export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) 
             onChange={(e) => setNewTestPasscode(e.target.value)}
             placeholder={
               isDefaultPasscode
-                ? "కొత్త Master పాస్‌వర్డ్ సెట్ చేసి డిఫాల్ట్ మార్చండి"
-                : "కొత్త Master పాస్‌వర్డ్ (మార్చాలంటే టైప్ చేయండి)"
+                ? tx(isEn, "Set a new Master Password to replace default", "కొత్త Master పాస్‌వర్డ్ సెట్ చేసి డిఫాల్ట్ మార్చండి")
+                : tx(isEn, "New Master Password (type to change)", "కొత్త Master పాస్‌వర్డ్ (మార్చాలంటే టైప్ చేయండి)")
             }
             className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-white border border-amber-300 text-xs font-bold text-slate-900 outline-none focus:border-amber-600"
           />
@@ -206,7 +370,7 @@ export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) 
       <div className="pt-3 border-t border-amber-200/80 space-y-3">
         <div className="text-[11px] font-black text-amber-950 flex items-center gap-1.5">
           <Users size={14} className="text-amber-700" />
-          <span>వ్యక్తిగత Test Users పాస్‌వర్డ్‌లు (ఎవరి కోసం అయినా వేర్వేరు పాస్‌వర్డ్ ఇవ్వండి/మార్చండి)</span>
+          <span>{tx(isEn, "Individual Test User Passwords (Assign or update per-user access codes)", "వ్యక్తిగత Test Users పాస్‌వర్డ్‌లు (ఎవరి కోసం అయినా వేర్వేరు పాస్‌వర్డ్ ఇవ్వండి/మార్చండి)")}</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
@@ -214,14 +378,14 @@ export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) 
             type="text"
             value={newPersonLabel}
             onChange={(e) => setNewPersonLabel(e.target.value)}
-            placeholder="పేరు / హోదా (ఉదా: Raju MPO, Test User 1)"
+            placeholder={tx(isEn, "Name / Designation (e.g., Raju MPO, Test User 1)", "పేరు / హోదా (ఉదా: Raju MPO, Test User 1)")}
             className="md:col-span-5 px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold text-slate-900 outline-none focus:border-amber-600"
           />
           <input
             type="text"
             value={newPersonPassword}
             onChange={(e) => setNewPersonPassword(e.target.value)}
-            placeholder="వారి కోసం పాస్‌వర్డ్ (min 4 chars)"
+            placeholder={tx(isEn, "Password for user (min 4 chars)", "వారి కోసం పాస్‌వర్డ్ (min 4 chars)")}
             className="md:col-span-4 px-3 py-2 rounded-xl bg-white border border-amber-300 text-xs font-bold text-slate-900 outline-none focus:border-amber-600"
           />
           <button
@@ -264,7 +428,7 @@ export function PortalPasscodeManager({ addToast }: PortalPasscodeManagerProps) 
                         type="text"
                         value={editingUserPass}
                         onChange={(e) => setEditingUserPass(e.target.value)}
-                        placeholder="కొత్త పాస్‌వర్డ్ (min 4)"
+                        placeholder={tx(isEn, "New password (min 4 chars)", "కొత్త పాస్‌వర్డ్ (min 4)")}
                         className="px-2.5 py-1 rounded-lg border border-indigo-300 text-xs font-bold text-slate-900 outline-none focus:border-indigo-600"
                       />
                       <button

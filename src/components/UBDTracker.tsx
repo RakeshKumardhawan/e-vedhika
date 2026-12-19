@@ -7,6 +7,7 @@ import {
 import XLSX from 'xlsx-js-style';
 import { UBD_REAL_RECORDS, UbdRecord } from '../data/ubdRecordsData';
 import TS_GP_DIRECTORY from '../data/tsGpDirectory.json';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface UBDTrackerProps {
   user?: any;
@@ -14,6 +15,7 @@ interface UBDTrackerProps {
 }
 
 export function UBDTracker({ user, addToast }: UBDTrackerProps) {
+  const { isEn } = useSiteLang();
   const [selectedState, setSelectedState] = useState<'TS' | 'AP'>('TS');
   const [registerType, setRegisterType] = useState<'BIR' | 'DEA'>('BIR');
   const [unitIdInput, setUnitIdInput] = useState('');
@@ -168,7 +170,7 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
     } catch (primaryErr: any) {
       primaryCode = primaryErr?.name === 'AbortError' ? 'PROXY_TIMEOUT' : 'NETWORK_ERROR';
       primaryReason = primaryErr?.name === 'AbortError'
-        ? "ప్రైమరీ బ్యాకెండ్ 14 సెకన్లలో స్పందించలేదు (NIC Geo-Firewall / Timeout)."
+        ? tx(isEn, "Primary backend did not respond within 14s (NIC Geo-Firewall / Timeout).", "ప్రైమరీ బ్యాకెండ్ 14 సెకన్లలో స్పందించలేదు (NIC Geo-Firewall / Timeout).")
         : (primaryErr?.message || "Primary server connection failed");
       console.warn("Primary NIC proxy failed/timed out, trying Cloudflare edge gateway:", primaryErr);
     }
@@ -274,9 +276,9 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
       const combinedDetail = [primaryReason, edgeReason ? `Edge Gateway: ${edgeReason}` : ""].filter(Boolean).join(" | ");
       setFetchError({
         reasonCode: primaryCode || "NIC_UNREACHABLE",
-        detail: combinedDetail || "NIC UBDMIS సర్వర్ నుండి డేటా లోడ్ కాలేదు."
+        detail: combinedDetail || tx(isEn, "Failed to load data from NIC UBDMIS server.", "NIC UBDMIS సర్వర్ నుండి డేటా లోడ్ కాలేదు.")
       });
-      if (addToast) addToast("NIC లైవ్ సర్వర్ స్పందించలేదు — కారణం స్క్రీన్‌పై చూడండి.");
+      if (addToast) addToast(tx(isEn, "Live NIC server did not respond — see details on screen.", "NIC లైవ్ సర్వర్ స్పందించలేదు — కారణం స్క్రీన్‌పై చూడండి."));
     }
 
     setIsLoading(false);
@@ -332,9 +334,13 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
 
   const handleShareOnWhatsApp = () => {
     const isDeath = registerType === 'DEA';
-    const regLabel = isDeath ? 'మరణాల' : 'జననాల';
-    const gpInfo = activeUnitId ? `— గ్రామ పంచాయతీ: ${gpName} (ID: ${activeUnitId})` : '';
-    const shareText = `🏛️ *E-VEDHIKA | UBD MIS లైవ్ ట్రాకర్* 🏛️\n\nతెలంగాణ & ఏపీ UBD పోర్టల్ ${regLabel} రిజిస్టర్ మరియు సంతకాల వివరాలు తనిఖీ చేయండి ${gpInfo}.\n\n👇 *లైవ్ పోర్టల్ లింక్:*\nhttps://www.e-vedhika.in/ubd_tracker`;
+    const regLabel = isDeath ? tx(isEn, 'Death', 'మరణాల') : tx(isEn, 'Birth', 'జననాల');
+    const gpInfo = activeUnitId ? tx(isEn, `— Gram Panchayat: ${gpName} (ID: ${activeUnitId})`, `— గ్రామ పంచాయతీ: ${gpName} (ID: ${activeUnitId})`) : '';
+    const shareText = tx(
+      isEn,
+      `🏛️ *E-VEDHIKA | UBD MIS Live Tracker* 🏛️\n\nCheck Telangana & AP UBD portal ${regLabel} register & digital signature details ${gpInfo}.\n\n👇 *Live Portal Link:*\nhttps://www.e-vedhika.in/ubd_tracker`,
+      `🏛️ *E-VEDHIKA | UBD MIS లైవ్ ట్రాకర్* 🏛️\n\nతెలంగాణ & ఏపీ UBD పోర్టల్ ${regLabel} రిజిస్టర్ మరియు సంతకాల వివరాలు తనిఖీ చేయండి ${gpInfo}.\n\n👇 *లైవ్ పోర్టల్ లింక్:*\nhttps://www.e-vedhika.in/ubd_tracker`
+    );
 
     if (navigator.share) {
       navigator.share({
@@ -804,20 +810,28 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
               <div className="space-y-1 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm sm:text-base font-black text-rose-950">
-                    లైవ్ NIC సర్వర్ నుండి డేటా రాలేదు (Unable to Fetch from Cloud Server)
+                    {tx(isEn, "Unable to Fetch Data from Live NIC Server", "లైవ్ NIC సర్వర్ నుండి డేటా రాలేదు (Unable to Fetch from Cloud Server)")}
                   </h3>
                   <span className="px-2 py-0.5 rounded bg-rose-200/80 text-rose-900 font-mono text-[10px] font-black">
                     {fetchError.reasonCode}
                   </span>
                 </div>
                 <p className="text-xs sm:text-[13px] text-rose-900/90 leading-relaxed font-medium">
-                  {selectedState === 'AP' ? 'ఆంధ్రప్రదేశ్ UBDMIS' : 'తెలంగాణ NIC'} (<code className="px-1 py-0.5 bg-white/80 rounded border border-rose-200 font-mono text-[11px]">{selectedState === 'AP' ? 'epanchayat.ap.gov.in' : 'ubdmis.telangana.gov.in'}</code>) సర్వర్ క్లౌడ్/విదేశీ సర్వర్ ఐపీల నుండి వచ్చే కనెక్షన్లను Geo-Firewall ద్వారా బ్లాక్ చేస్తుంది (లోకల్ ఇండియన్ ఇంటర్నెట్ నుండి డైరెక్ట్‌గా పనిచేస్తుంది).
+                  {tx(
+                    isEn,
+                    <>
+                      {selectedState === 'AP' ? 'Andhra Pradesh UBDMIS' : 'Telangana NIC'} (<code className="px-1 py-0.5 bg-white/80 rounded border border-rose-200 font-mono text-[11px]">{selectedState === 'AP' ? 'epanchayat.ap.gov.in' : 'ubdmis.telangana.gov.in'}</code>) blocks cloud/foreign server IPs via Geo-Firewall (works directly from local Indian networks).
+                    </>,
+                    <>
+                      {selectedState === 'AP' ? 'ఆంధ్రప్రదేశ్ UBDMIS' : 'తెలంగాణ NIC'} (<code className="px-1 py-0.5 bg-white/80 rounded border border-rose-200 font-mono text-[11px]">{selectedState === 'AP' ? 'epanchayat.ap.gov.in' : 'ubdmis.telangana.gov.in'}</code>) సర్వర్ క్లౌడ్/విదేశీ సర్వర్ ఐపీల నుండి వచ్చే కనెక్షన్లను Geo-Firewall ద్వారా బ్లాక్ చేస్తుంది (లోకల్ ఇండియన్ ఇంటర్నెట్ నుండి డైరెక్ట్‌గా పనిచేస్తుంది).
+                    </>
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-white border border-rose-200/80 text-xs text-slate-700 space-y-1">
-              <div className="font-black text-slate-900">🔍 సాంకేతిక కారణం (Technical Reason):</div>
+              <div className="font-black text-slate-900">{tx(isEn, "🔍 Technical Reason:", "🔍 సాంకేతిక కారణం (Technical Reason):")}</div>
               <p className="font-mono text-[11px] text-rose-700 break-words leading-relaxed">
                 {fetchError.detail}
               </p>
@@ -831,7 +845,7 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-black shadow-sm transition-all active:scale-95"
               >
                 <ExternalLink size={15} />
-                <span>మీ బ్రౌజర్‌లో నేరుగా NIC రిజిస్టర్ చూడండి (Open Direct NIC Portal)</span>
+                <span>{tx(isEn, "Open Direct NIC Portal in Browser", "మీ బ్రౌజర్‌లో నేరుగా NIC రిజిస్టర్ చూడండి (Open Direct NIC Portal)")}</span>
               </a>
               <button
                 type="button"
@@ -839,7 +853,7 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs sm:text-sm font-bold cursor-pointer transition-all"
               >
                 <RotateCcw size={14} />
-                <span>మళ్ళీ ప్రయత్నించండి (Retry)</span>
+                <span>{tx(isEn, "Retry", "మళ్ళీ ప్రయత్నించండి (Retry)")}</span>
               </button>
             </div>
           </div>
@@ -908,7 +922,7 @@ export function UBDTracker({ user, addToast }: UBDTrackerProps) {
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-1.5 text-[11px] text-blue-700 bg-blue-50/90 border border-blue-200/80 px-2.5 py-1 rounded-lg font-sans font-medium">
                     <span>↔️</span>
-                    <span>మొబైల్‌లో పూర్తి టేబుల్ చూడటానికి పక్కకి స్క్రోల్ చేయండి (Swipe horizontally)</span>
+                    <span>{tx(isEn, "Swipe horizontally on mobile to view the full table", "మొబైల్‌లో పూర్తి టేబుల్ చూడటానికి పక్కకి స్క్రోల్ చేయండి (Swipe horizontally)")}</span>
                   </div>
                   <button
                     type="button"

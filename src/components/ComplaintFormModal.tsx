@@ -4,8 +4,10 @@ import { collection, addDoc } from 'firebase/firestore';
 import { db } from '../../firebase';
 import Swal from 'sweetalert2';
 import { generateTicketTrackingNumber, notifySupportTicketToTelegram } from '../services/supportTicketService';
+import { useSiteLang, tx } from '../utils/i18n';
 
 export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any) {
+  const { isEn } = useSiteLang();
   const [ticketType, setTicketType] = useState("New Task");
   const [moduleName, setModuleName] = useState("");
   const [subModule, setSubModule] = useState("");
@@ -29,8 +31,8 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
     if (Date.now() - lastTs < 15000) {
       Swal.fire({
         icon: 'info',
-        title: 'దయచేసి వేచి ఉండండి',
-        text: '15 సెకన్ల తర్వాత మళ్ళీ టికెట్ సమర్పించండి.',
+        title: tx(isEn, 'Please Wait', 'దయచేసి వేచి ఉండండి'),
+        text: tx(isEn, 'Please wait 15 seconds before submitting another ticket.', '15 సెకన్ల తర్వాత మళ్ళీ టికెట్ సమర్పించండి.'),
         confirmButtonColor: '#005bb5'
       });
       return;
@@ -39,8 +41,8 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
     if (!moduleName || !subModule || !contactNo || !subject || !message) {
       Swal.fire({
         icon: 'warning',
-        title: 'అన్ని వివరాలు తప్పనిసరి',
-        text: 'దయచేసి గుర్తు (*) ఉన్న అన్ని ఫీల్డ్స్ పూరించండి.',
+        title: tx(isEn, 'All Details Required', 'అన్ని వివరాలు తప్పనిసరి'),
+        text: tx(isEn, 'Please fill in all required (*) fields.', 'దయచేసి గుర్తు (*) ఉన్న అన్ని ఫీల్డ్స్ పూరించండి.'),
         confirmButtonColor: '#005bb5'
       });
       return;
@@ -48,8 +50,8 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
     if (subject.trim().length > 200 || message.trim().length > 3500) {
       Swal.fire({
         icon: 'warning',
-        title: 'పరిమితి మించింది',
-        text: 'దయచేసి క్లుప్తంగా వివరాలు నమోదు చేయండి.',
+        title: tx(isEn, 'Length Limit Exceeded', 'పరిమితి మించింది'),
+        text: tx(isEn, 'Please keep the details concise.', 'దయచేసి క్లుప్తంగా వివరాలు నమోదు చేయండి.'),
         confirmButtonColor: '#005bb5'
       });
       return;
@@ -88,8 +90,8 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
 
       await addDoc(collection(db, "notifications"), {
         type: "admin_alert",
-        title: "🚨 కొత్త సపోర్ట్ టికెట్",
-        message: `${userName} - ${subject.substring(0, 40)}... [ట్రాకింగ్: #${trackingNumber}]`,
+        title: "🚨 New Support Ticket",
+        message: `${userName} - ${subject.substring(0, 40)}... [Tracking: #${trackingNumber}]`,
         read: false,
         time: Date.now(),
         complaintId: ticketRef.id,
@@ -110,7 +112,7 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
       }).catch(console.error);
 
       if (addToast) {
-        addToast(`టికెట్ విజయవంతంగా సమర్పించబడింది! నెంబర్: #${trackingNumber}`);
+        addToast(tx(isEn, `Ticket submitted successfully! ID: #${trackingNumber}`, `టికెట్ విజయవంతంగా సమర్పించబడింది! నెంబర్: #${trackingNumber}`));
       }
 
       sessionStorage.setItem("ev_complaint_ts", String(Date.now()));
@@ -119,8 +121,8 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
       console.error("Error submitting support request:", err);
       Swal.fire({
         icon: 'error',
-        title: 'లోపం ఏర్పడింది!',
-        text: 'దయచేసి నెట్‌వర్క్ కనెక్షన్ సరిచూసుకుని మళ్లీ ప్రయత్నించండి.',
+        title: tx(isEn, 'Submission Error!', 'లోపం ఏర్పడింది!'),
+        text: tx(isEn, 'Please check your network connection and try again.', 'దయచేసి నెట్‌వర్క్ కనెక్షన్ సరిచూసుకుని మళ్లీ ప్రయత్నించండి.'),
         confirmButtonColor: '#e11d48'
       });
     } finally {
@@ -152,23 +154,23 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h3 className="text-2xl font-bold text-slate-800">విజయవంతంగా సమర్పించబడింది! (Submitted Successfully!)</h3>
+            <h3 className="text-2xl font-bold text-slate-800">{tx(isEn, "Submitted Successfully!", "విజయవంతంగా సమర్పించబడింది! (Submitted Successfully!)")}</h3>
             <p className="text-slate-600 text-[15px] max-w-md">
-              మీ సమస్య/విజ్ఞప్తి మా బృందానికి చేరింది. దయచేసి భవిష్యత్తు సూచన కోసం మీ టికెట్ నంబరును సేవ్ చేసుకోండి.
+              {tx(isEn, "Your issue/request has been received by our support team. Please save your ticket ID for future tracking.", "మీ సమస్య/విజ్ఞప్తి మా బృందానికి చేరింది. దయచేసి భవిష్యత్తు సూచన కోసం మీ టికెట్ నంబరును సేవ్ చేసుకోండి.")}
             </p>
             <div className="bg-white border-2 border-dashed border-indigo-200 p-5 rounded-2xl max-w-sm w-full space-y-2">
-              <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">యూనిక్ ట్రాకింగ్ నెంబర్ (Tracking ID)</p>
+              <p className="text-slate-500 text-xs font-bold uppercase tracking-wider">{tx(isEn, "Unique Tracking ID", "యూనిక్ ట్రాకింగ్ నెంబర్ (Tracking ID)")}</p>
               <p className="text-2xl sm:text-3xl font-mono font-black text-indigo-700">#{successTicketId}</p>
               <div className="flex items-center justify-center gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(successTicketId);
-                    if (addToast) addToast("ట్రాకింగ్ నెంబర్ కాపీ అయ్యింది!", "success");
+                    if (addToast) addToast(tx(isEn, "Tracking ID copied!", "ట్రాకింగ్ నెంబర్ కాపీ అయ్యింది!"), "success");
                   }}
                   className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                 >
-                  <Copy size={12} /> కాపీ చేయండి
+                  <Copy size={12} /> {tx(isEn, "Copy ID", "కాపీ చేయండి")}
                 </button>
                 <button
                   type="button"
@@ -178,7 +180,7 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
                   }}
                   className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
                 >
-                  <Search size={12} /> లైవ్ స్టేటస్ ట్రాక్ చేయండి
+                  <Search size={12} /> {tx(isEn, "Track Live Status", "లైవ్ స్టేటస్ ట్రాక్ చేయండి")}
                 </button>
               </div>
             </div>
@@ -186,7 +188,7 @@ export function ComplaintFormModal({ user, userProfile, onClose, addToast }: any
               onClick={onClose}
               className="mt-2 bg-slate-800 hover:bg-slate-900 text-white px-8 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all cursor-pointer"
             >
-              విండోను మూసివేయి (Close Window)
+              {tx(isEn, "Close Window", "విండోను మూసివేయి (Close Window)")}
             </button>
           </div>
         ) : (

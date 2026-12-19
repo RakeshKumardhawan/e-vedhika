@@ -14,12 +14,14 @@ import {
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface DcbReportAnalyzerProps {
   addToast: (msg: string) => void;
 }
 
 export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
+  const { isEn } = useSiteLang();
   const [dcbRecords, setDcbRecords] = useState<any[]>([]);
   const [fileName, setFileName] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -41,7 +43,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
       ];
       setDcbRecords(sample);
       setIsLoading(false);
-      addToast('సాంపుల్ DCB నివేదిక విజయవంతంగా లోడ్ చేయబడింది!');
+      addToast(tx(isEn, 'Sample DCB report loaded successfully!', 'సాంపుల్ DCB నివేదిక విజయవంతంగా లోడ్ చేయబడింది!'));
     }, 300);
   };
 
@@ -88,10 +90,10 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
         }));
 
         setDcbRecords(mapped);
-        addToast(`విజయవంతంగా ${mapped.length} DCB రికార్డులు అప్‌లోడ్ చేయబడ్డాయి!`);
+        addToast(tx(isEn, `Successfully uploaded ${mapped.length} DCB records!`, `విజయవంతంగా ${mapped.length} DCB రికార్డులు అప్‌లోడ్ చేయబడ్డాయి!`));
       } catch (err) {
         console.error(err);
-        addToast('DCB ఎక్సెల్ ఫైల్ రీడ్ చేయడంలో ఎర్రర్ ఏర్పడింది.');
+        addToast(tx(isEn, 'Error reading the DCB Excel file.', 'DCB ఎక్సెల్ ఫైల్ రీడ్ చేయడంలో ఎర్రర్ ఏర్పడింది.'));
       } finally {
         setIsLoading(false);
       }
@@ -154,7 +156,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "DCB_Report");
     XLSX.writeFile(wb, `E_Vedhika_DCB_Tax_Analysis_Report.xlsx`);
-    addToast('DCB మాస్టర్ ఎక్సెల్ రిపోర్ట్ డౌన్‌లోడ్ చేయబడింది!');
+    addToast(tx(isEn, 'DCB Master Excel report downloaded!', 'DCB మాస్టర్ ఎక్సెల్ రిపోర్ట్ డౌన్‌లోడ్ చేయబడింది!'));
   };
 
   const exportPdf = () => {
@@ -187,7 +189,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
     });
 
     doc.save(`E_Vedhika_DCB_Report.pdf`);
-    addToast('DCB PDF రిపోర్ట్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది!');
+    addToast(tx(isEn, 'DCB PDF report downloaded successfully!', 'DCB PDF రిపోర్ట్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది!'));
   };
 
   return (
@@ -196,13 +198,17 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
       <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold uppercase tracking-wider">
-            <Coins size={14} /> పన్నుల వసూళ్ల విశ్లేషణ సాధనం
+            <Coins size={14} /> {tx(isEn, "Tax Collection Analysis Tool", "పన్నుల వసూళ్ల విశ్లేషణ సాధనం")}
           </div>
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
             DCB Tax Reports Analyzer
           </h2>
           <p className="text-slate-300 text-xs sm:text-sm max-w-2xl font-medium leading-relaxed">
-            గ్రామ పంచాయతీల వారీగా డిమాండ్, కలెక్షన్ మరియు బ్యాలెన్స్ (Demand, Collection & Balance) పన్నుల నివేదికలను అప్‌లోడ్ చేసి బ్యాలెన్స్, వసూళ్లు మరియు కలెక్షన్ శాతాన్ని ఆటోమేటిక్‌గా విశ్లేషించండి.
+            {tx(
+              isEn,
+              "Upload Grama Panchayat-wise Demand, Collection & Balance (DCB) tax sheets to automatically analyze pending dues, receipts, and collection percentages.",
+              "గ్రామ పంచాయతీల వారీగా డిమాండ్, కలెక్షన్ మరియు బ్యాలెన్స్ (Demand, Collection & Balance) పన్నుల నివేదికలను అప్‌లోడ్ చేసి బ్యాలెన్స్, వసూళ్లు మరియు కలెక్షన్ శాతాన్ని ఆటోమేటిక్‌గా విశ్లేషించండి."
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -210,7 +216,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
             onClick={loadSampleDcbData}
             className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-lg transition-all flex items-center gap-2 cursor-pointer"
           >
-            <RefreshCw size={15} /> సాంపుల్ DCB డేటా లోడ్ చేయండి
+            <RefreshCw size={15} /> {tx(isEn, "Load Sample DCB Data", "సాంపుల్ DCB డేటా లోడ్ చేయండి")}
           </button>
         </div>
       </div>
@@ -220,7 +226,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div className="w-full md:w-auto flex-1">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-              DCB ఎక్సెల్ ఫైల్ అప్‌లోడ్ చేయండి (Upload DCB Excel)
+              {tx(isEn, "Upload DCB Excel File", "DCB ఎక్సెల్ ఫైల్ అప్‌లోడ్ చేయండి (Upload DCB Excel)")}
             </label>
             <input
               type="file"
@@ -231,7 +237,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
           </div>
           {fileName && (
             <div className="px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-bold text-slate-700">
-              ఫైల్: <span className="text-emerald-700">{fileName}</span>
+              {tx(isEn, "File:", "ఫైల్:")} <span className="text-emerald-700">{fileName}</span>
             </div>
           )}
         </div>
@@ -240,24 +246,24 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
         {computedRecords.length > 0 && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="bg-blue-50/60 p-4 rounded-2xl border border-blue-100 space-y-1">
-              <span className="text-[11px] font-bold text-blue-600 uppercase">మొత్తం డిమాండ్ (Total Demand)</span>
+              <span className="text-[11px] font-bold text-blue-600 uppercase">{tx(isEn, "Total Demand", "మొత్తం డిమాండ్ (Total Demand)")}</span>
               <h3 className="text-xl font-black text-blue-950 font-mono">₹{grandTotals.totalDemand.toLocaleString()}</h3>
               <p className="text-[10px] text-blue-700">Arrear: ₹{grandTotals.arrear.toLocaleString()} | Current: ₹{grandTotals.currentDemand.toLocaleString()}</p>
             </div>
             <div className="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100 space-y-1">
-              <span className="text-[11px] font-bold text-emerald-600 uppercase">మొత్తం వసూలు (Total Collection)</span>
+              <span className="text-[11px] font-bold text-emerald-600 uppercase">{tx(isEn, "Total Collection", "మొత్తం వసూలు (Total Collection)")}</span>
               <h3 className="text-xl font-black text-emerald-950 font-mono">₹{grandTotals.totalCollection.toLocaleString()}</h3>
               <p className="text-[10px] text-emerald-700">Arrear Coll: ₹{grandTotals.arrearCollection.toLocaleString()}</p>
             </div>
             <div className="bg-amber-50/60 p-4 rounded-2xl border border-amber-100 space-y-1">
-              <span className="text-[11px] font-bold text-amber-600 uppercase">బకాయి వారాసు (Pending Balance)</span>
+              <span className="text-[11px] font-bold text-amber-600 uppercase">{tx(isEn, "Pending Balance", "బకాయి వారాసు (Pending Balance)")}</span>
               <h3 className="text-xl font-black text-amber-950 font-mono">₹{grandTotals.pendingBalance.toLocaleString()}</h3>
-              <p className="text-[10px] text-amber-700">వసూలు కావాల్సిన మొత్తం</p>
+              <p className="text-[10px] text-amber-700">{tx(isEn, "Amount remaining to collect", "వసూలు కావాల్సిన మొత్తం")}</p>
             </div>
             <div className="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100 space-y-1">
-              <span className="text-[11px] font-bold text-indigo-600 uppercase">మొత్తం కలెక్షన్ % (Collection %)</span>
+              <span className="text-[11px] font-bold text-indigo-600 uppercase">{tx(isEn, "Collection %", "మొత్తం కలెక్షన్ % (Collection %)")}</span>
               <h3 className="text-xl font-black text-indigo-950 font-mono">{grandCollectionPct}%</h3>
-              <p className="text-[10px] text-indigo-700">సమగ్ర వసూళ్ల పురోగతి</p>
+              <p className="text-[10px] text-indigo-700">{tx(isEn, "Overall collection efficiency", "సమగ్ర వసూళ్ల పురోగతి")}</p>
             </div>
           </div>
         )}
@@ -270,7 +276,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
                 <Search size={16} className="text-slate-400 shrink-0" />
                 <input
                   type="text"
-                  placeholder="పంచాయతీ లేదా పన్ను రకం వెతకండి..."
+                  placeholder={tx(isEn, "Search panchayat or tax type...", "పంచాయతీ లేదా పన్ను రకం వెతకండి...")}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
@@ -282,7 +288,7 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
                 onChange={(e) => setFilterMandal(e.target.value)}
                 className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700"
               >
-                <option value="all">అన్ని మండలాలు (All Mandals)</option>
+                <option value="all">{tx(isEn, "All Mandals", "అన్ని మండలాలు (All Mandals)")}</option>
                 {mandalsList.map(m => (
                   <option key={m} value={m}>{m}</option>
                 ))}
@@ -294,19 +300,19 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
                 onClick={exportExcel}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
               >
-                <Download size={14} /> మాస్టర్ ఎక్సెల్
+                <Download size={14} /> {tx(isEn, "Master Excel", "మాస్టర్ ఎక్సెల్")}
               </button>
               <button
                 onClick={exportPdf}
                 className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
               >
-                <FileSpreadsheet size={14} /> PDF రిపోర్ట్
+                <FileSpreadsheet size={14} /> {tx(isEn, "PDF Report", "PDF రిపోర్ట్")}
               </button>
               <button
                 onClick={() => window.print()}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-1.5 transition-all cursor-pointer"
               >
-                <Printer size={14} /> ప్రింట్
+                <Printer size={14} /> {tx(isEn, "Print", "ప్రింట్")}
               </button>
             </div>
           </div>
@@ -319,15 +325,15 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
               <thead>
                 <tr className="bg-slate-100/80 text-slate-700 border-b border-slate-200 font-black">
                   <th className="p-3 border-r border-slate-200 w-12 text-center">#</th>
-                  <th className="p-3 border-r border-slate-200">మండలం (Mandal)</th>
-                  <th className="p-3 border-r border-slate-200">గ్రామ పంచాయతీ (Panchayat)</th>
-                  <th className="p-3 border-r border-slate-200">పన్ను రకం (Category)</th>
-                  <th className="p-3 border-r border-slate-200 text-right">మునుపటి బకాయి (Arrear)</th>
-                  <th className="p-3 border-r border-slate-200 text-right">ప్రస్తుత డిమాండ్ (Current)</th>
-                  <th className="p-3 border-r border-slate-200 text-right font-bold text-blue-700">మొత్తం డిమాండ్</th>
-                  <th className="p-3 border-r border-slate-200 text-right text-emerald-700">మొత్తం వసూలు</th>
-                  <th className="p-3 border-r border-slate-200 text-right text-amber-700">బకాయి (Pending)</th>
-                  <th className="p-3 text-center">కలెక్షన్ %</th>
+                  <th className="p-3 border-r border-slate-200">{tx(isEn, "Mandal", "మండలం (Mandal)")}</th>
+                  <th className="p-3 border-r border-slate-200">{tx(isEn, "Grama Panchayat", "గ్రామ పంచాయతీ (Panchayat)")}</th>
+                  <th className="p-3 border-r border-slate-200">{tx(isEn, "Tax Type", "పన్ను రకం (Category)")}</th>
+                  <th className="p-3 border-r border-slate-200 text-right">{tx(isEn, "Arrear", "మునుపటి బకాయి (Arrear)")}</th>
+                  <th className="p-3 border-r border-slate-200 text-right">{tx(isEn, "Current Demand", "ప్రస్తుత డిమాండ్ (Current)")}</th>
+                  <th className="p-3 border-r border-slate-200 text-right font-bold text-blue-700">{tx(isEn, "Total Demand", "మొత్తం డిమాండ్")}</th>
+                  <th className="p-3 border-r border-slate-200 text-right text-emerald-700">{tx(isEn, "Total Collection", "మొత్తం వసూలు")}</th>
+                  <th className="p-3 border-r border-slate-200 text-right text-amber-700">{tx(isEn, "Pending", "బకాయి (Pending)")}</th>
+                  <th className="p-3 text-center">{tx(isEn, "Coll %", "కలెక్షన్ %")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 font-medium text-slate-700">
@@ -359,15 +365,15 @@ export function DcbReportAnalyzer({ addToast }: DcbReportAnalyzerProps) {
             <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-3">
               <Coins size={32} />
             </div>
-            <h3 className="text-base font-black text-slate-800 mb-1">DCB డేటా ఇంకా అప్‌లోడ్ చేయబడలేదు</h3>
+            <h3 className="text-base font-black text-slate-800 mb-1">{tx(isEn, "No DCB Data Uploaded Yet", "DCB డేటా ఇంకా అప్‌లోడ్ చేయబడలేదు")}</h3>
             <p className="text-xs text-slate-500 max-w-sm mb-4">
-              పైన ఫైల్ అప్‌లోడ్ చేయండి లేదా సాంపుల్ DCB డేటాను లోడ్ చేసి రిపోర్టులను పరిశీలించండి.
+              {tx(isEn, "Upload a file above or load sample DCB data to explore tax analytics.", "పైన ఫైల్ అప్‌లోడ్ చేయండి లేదా సాంపుల్ DCB డేటాను లోడ్ చేసి రిపోర్టులను పరిశీలించండి.")}
             </p>
             <button
               onClick={loadSampleDcbData}
               className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
             >
-              సాంపుల్ డేటాతో ప్రారంభించండి
+              {tx(isEn, "Start with Sample Data", "సాంపుల్ డేటాతో ప్రారంభించండి")}
             </button>
           </div>
         )}

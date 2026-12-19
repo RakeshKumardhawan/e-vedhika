@@ -48,6 +48,7 @@ import {
   getDocs,
 } from "firebase/firestore";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
+import { useSiteLang, tx } from "../../utils/i18n";
 import {
   SoftwareItem,
   SoftwareFolder,
@@ -79,6 +80,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
   addToast,
   onViewPublicHub,
 }) => {
+  const { isEn } = useSiteLang();
   // Navigation Tabs in Admin:
   // 1: software (Items List & Links)
   // 2: folders (Folder Manager - Windows Style)
@@ -366,7 +368,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
   const uploadSingleFileSmart = async (file: File, onProgress?: (p: number) => void): Promise<string> => {
     const token = await auth.currentUser?.getIdToken();
     if (!token) {
-      throw new Error("Admin login token లేదు — దయచేసి మళ్ళీ Sign In అవ్వండి.");
+      throw new Error(tx(isEn, "Admin login token missing — please sign in again.", "Admin login token లేదు — దయచేసి మళ్ళీ Sign In అవ్వండి."));
     }
 
     if (onProgress) onProgress(20);
@@ -383,7 +385,11 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     }
     if (!data.r2 && addToast) {
       addToast(
-        `'${file.name}' Cloudflare R2 లోకి కాకుండా లోకల్ /uploads లో సేవ్ అయింది — R2 కీస్ చెక్ చేయండి.`,
+        tx(
+          isEn,
+          `'${file.name}' was saved to local /uploads instead of Cloudflare R2 — please check R2 keys.`,
+          `'${file.name}' Cloudflare R2 లోకి కాకుండా లోకల్ /uploads లో సేవ్ అయింది — R2 కీస్ చెక్ చేయండి.`,
+        ),
         "error"
       );
     }
@@ -417,7 +423,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
             const newFolder: SoftwareFolder = {
               id: newFId,
               name: droppedFolder,
-              descriptionTelugu: `${droppedFolder} ఫోల్డర్ ఫైల్స్`,
+              descriptionTelugu: tx(isEn, `${droppedFolder} folder files`, `${droppedFolder} ఫోల్డర్ ఫైల్స్`),
               iconName: "Folder",
               colorTheme: "indigo",
               allowedRoles: [], // Public folder
@@ -458,13 +464,13 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
         successCount++;
       } catch (err: any) {
         console.error(`Failed uploading ${file.name}:`, err);
-        if (addToast) addToast(`'${file.name}' అప్‌లోడ్ విఫలమైంది: ${err?.message || "Upload error"}`, "error");
+        if (addToast) addToast(tx(isEn, `'${file.name}' upload failed: ${err?.message || "Upload error"}`, `'${file.name}' అప్‌లోడ్ విఫలమైంది: ${err?.message || "Upload error"}`), "error");
       }
     }
 
     setBulkUploadStatus(null);
     if (successCount > 0 && addToast) {
-      addToast(`${successCount}/${entries.length} ఫైల్స్ Software Hub లోకి అప్‌లోడ్ అయ్యాయి!`, "success");
+      addToast(tx(isEn, `${successCount}/${entries.length} files uploaded to Software Hub!`, `${successCount}/${entries.length} ఫైల్స్ Software Hub లోకి అప్‌లోడ్ అయ్యాయి!`), "success");
     }
   };
 
@@ -544,7 +550,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     } catch (err: any) {
       console.error("File upload error:", err);
       if (isQuick) setIsUploading(false);
-      if (addToast) addToast(`ఫైల్ అప్‌లోడ్ విఫలమైంది: ${err?.message || "Storage error"}`, "error");
+      if (addToast) addToast(tx(isEn, `File upload failed: ${err?.message || "Storage error"}`, `ఫైల్ అప్‌లోడ్ విఫలమైంది: ${err?.message || "Storage error"}`), "error");
     }
   };
 
@@ -1088,10 +1094,14 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
                 </div>
                 <div>
                   <div className="text-sm font-black text-slate-900">
-                    Drag &amp; Drop Files or Folder from PC (ఒకేసారి బహుళ ఫైల్స్ / ఫోల్డర్)
+                    {tx(isEn, "Drag & Drop Files or Folders from PC (Bulk Multi-File Upload)", "Drag & Drop Files or Folder from PC (ఒకేసారి బహుళ ఫైల్స్ / ఫోల్డర్)")}
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    మీ కంప్యూటర్ నుండి ఫైల్స్ లేదా మొత్తం ఫోల్డర్‌ను ఇక్కడ డ్రాగ్ చేసి వదలండి — ఆటోమేటిక్‌గా Cloud లో సేవ్ అయ్యి పబ్లిక్ Software Hub లో కనిపిస్తాయి.
+                    {tx(
+                      isEn,
+                      "Drag and drop files or an entire folder from your computer here — they automatically upload to Cloud storage and appear in the public Software Hub.",
+                      "మీ కంప్యూటర్ నుండి ఫైల్స్ లేదా మొత్తం ఫోల్డర్‌ను ఇక్కడ డ్రాగ్ చేసి వదలండి — ఆటోమేటిక్‌గా Cloud లో సేవ్ అయ్యి పబ్లిక్ Software Hub లో కనిపిస్తాయి.",
+                    )}
                   </p>
                 </div>
               </div>

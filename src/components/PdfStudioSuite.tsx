@@ -29,6 +29,7 @@ import * as pdfjsLib from "pdfjs-dist";
 import { jsPDF } from "jspdf";
 import JSZip from "jszip";
 import { PdfCompressTool } from "./PdfCompressTool";
+import { useSiteLang, tx } from "../utils/i18n";
 import {
   downloadBlob,
   mergePdfFilesLossless,
@@ -129,6 +130,7 @@ async function renderPdfPageToDataUrl(
 }
 
 export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
+  const { isEn } = useSiteLang();
   const [activeTab, setActiveTab] = useState<StudioTab>("compress");
   const [processing, setProcessing] = useState(false);
   const [progressText, setProgressText] = useState("");
@@ -189,33 +191,33 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
   };
 
   const tabs: { id: StudioTab; label: string; sub: string; icon: React.ComponentType<any>; isNew?: boolean }[] = [
-    { id: "compress", label: "PDF కంప్రెస్", sub: "సైజ్ తగ్గించండి", icon: Minimize2 },
-    { id: "merge", label: "PDF మెర్జ్", sub: "ఫైల్స్ కలపండి", icon: Layers },
-    { id: "split", label: "PDF స్ప్లిట్", sub: "పేజీలు వేరు చేయండి", icon: Scissors },
-    { id: "organize", label: "పేజీల ఆర్గనైజ్", sub: "Reorder / Delete / Rotate", icon: LayoutGrid, isNew: true },
-    { id: "img-to-pdf", label: "ఇమేజ్ టు PDF", sub: "ఫోటోల నుండి PDF", icon: ImageIcon },
-    { id: "pdf-to-img", label: "PDF టు ఇమేజ్", sub: "పేజీలను ఫోటోలుగా", icon: FileImage },
-    { id: "pdf-convert", label: "PDF → Word / Excel", sub: "టెక్స్ట్ & టేబుల్ ఎక్స్‌ట్రాక్ట్", icon: FileSpreadsheet, isNew: true },
-    { id: "stamp", label: "రొటేట్ / వాటర్‌మార్క్", sub: "పేజ్ నంబర్లు & రొటేట్", icon: RotateCw },
-    { id: "protect", label: "PDF పాస్‌వర్డ్ లాక్", sub: "Protect PDF", icon: Lock, isNew: true },
-    { id: "unlock", label: "PDF లాక్ ఓపెన్", sub: "Unlock PDF", icon: Unlock, isNew: true },
+    { id: "compress", label: isEn ? "Compress PDF" : "PDF కంప్రెస్", sub: isEn ? "Reduce file size" : "సైజ్ తగ్గించండి", icon: Minimize2 },
+    { id: "merge", label: isEn ? "Merge PDF" : "PDF మెర్జ్", sub: isEn ? "Combine PDFs" : "ఫైల్స్ కలపండి", icon: Layers },
+    { id: "split", label: isEn ? "Split PDF" : "PDF స్ప్లిట్", sub: isEn ? "Extract pages" : "పేజీలు వేరు చేయండి", icon: Scissors },
+    { id: "organize", label: isEn ? "Organize Pages" : "పేజీల ఆర్గనైజ్", sub: isEn ? "Reorder / Delete / Rotate" : "Reorder / Delete / Rotate", icon: LayoutGrid, isNew: true },
+    { id: "img-to-pdf", label: isEn ? "Image to PDF" : "ఇమేజ్ టు PDF", sub: isEn ? "Photos to PDF" : "ఫోటోల నుండి PDF", icon: ImageIcon },
+    { id: "pdf-to-img", label: isEn ? "PDF to Image" : "PDF టు ఇమేజ్", sub: isEn ? "Pages to JPGs" : "పేజీలను ఫోటోలుగా", icon: FileImage },
+    { id: "pdf-convert", label: "PDF → Word / Excel", sub: isEn ? "Extract text & tables" : "టెక్స్ట్ & టేబుల్ ఎక్స్‌ట్రాక్ట్", icon: FileSpreadsheet, isNew: true },
+    { id: "stamp", label: isEn ? "Rotate / Watermark" : "రొటేట్ / వాటర్‌మార్క్", sub: isEn ? "Page numbers & rotate" : "పేజ్ నంబర్లు & రొటేట్", icon: RotateCw },
+    { id: "protect", label: isEn ? "Protect PDF" : "PDF పాస్‌వర్డ్ లాక్", sub: isEn ? "Add Password Lock" : "Protect PDF", icon: Lock, isNew: true },
+    { id: "unlock", label: isEn ? "Unlock PDF" : "PDF లాక్ ఓపెన్", sub: isEn ? "Remove Password" : "Unlock PDF", icon: Unlock, isNew: true },
   ];
 
   // 1. Merge PDFs Handler (Lossless via pdf-lib)
   const handleMergePdfs = async () => {
     if (mergeFiles.length < 2) {
-      notify("కనీసం 2 PDF ఫైళ్లను ఎంచుకోండి.");
+      notify(isEn ? "Please select at least 2 PDF files." : "కనీసం 2 PDF ఫైళ్లను ఎంచుకోండి.");
       return;
     }
     setProcessing(true);
-    setProgressText("PDF ఫైళ్లను విలీనం చేస్తున్నాము...");
+    setProgressText(isEn ? "Merging PDF files..." : "PDF ఫైళ్లను విలీనం చేస్తున్నాము...");
     try {
       const mergedBlob = await mergePdfFilesLossless(mergeFiles, setProgressText);
       downloadBlob(mergedBlob, "E-Vedhika-Merged.pdf");
-      notify("PDF ఫైళ్లు విజయవంతంగా మెర్జ్ అయ్యాయి!");
+      notify(isEn ? "PDF files merged successfully!" : "PDF ఫైళ్లు విజయవంతంగా మెర్జ్ అయ్యాయి!");
     } catch (err) {
       console.error("Merge PDF error:", err);
-      notify("PDF మెర్జ్ చేయడంలో సమస్య ఎదురైంది (పాస్‌వర్డ్ లాక్ ఉన్న ఫైల్ ఉంటే ముందు Unlock చేయండి).");
+      notify(isEn ? "Error merging PDFs (unlock password-protected files first)." : "PDF మెర్జ్ చేయడంలో సమస్య ఎదురైంది (పాస్‌వర్డ్ లాక్ ఉన్న ఫైల్ ఉంటే ముందు Unlock చేయండి).");
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -233,29 +235,29 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       setSplitTotalPages(pdfDoc.numPages);
       setSplitRange(pdfDoc.numPages > 1 ? `1-${Math.min(2, pdfDoc.numPages)}` : "1");
     } catch {
-      notify("PDF చదవడంలో లోపం జరిగింది.");
+      notify(isEn ? "Error reading PDF." : "PDF చదవడంలో లోపం జరిగింది.");
     }
   };
 
   const handleSplitPdf = async () => {
     if (!splitFile) return;
     setProcessing(true);
-    setProgressText("ఎంచుకున్న పేజీలను వేరు చేస్తున్నాము...");
+    setProgressText(isEn ? "Extracting selected pages..." : "ఎంచుకున్న పేజీలను వేరు చేస్తున్నాము...");
     try {
       const buffer = await splitFile.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
       const pages = parsePageRange(splitRange, pdfDoc.numPages);
       if (pages.length === 0) {
-        notify("సరైన పేజీ నంబర్లు ఇవ్వండి (ఉదా: 1-3, 5).");
+        notify(isEn ? "Enter valid page numbers (e.g., 1-3, 5)." : "సరైన పేజీ నంబర్లు ఇవ్వండి (ఉదా: 1-3, 5).");
         return;
       }
       const splitBlob = await splitPdfLossless(splitFile, pages);
       const baseName = splitFile.name.replace(/\.pdf$/i, "");
       downloadBlob(splitBlob, `${baseName}_pages_${splitRange.replace(/\s+/g, "")}.pdf`);
-      notify(`${pages.length} పేజీలతో కొత్త PDF డౌన్‌లోడ్ అయింది!`);
+      notify(isEn ? `New PDF with ${pages.length} page(s) downloaded!` : `${pages.length} పేజీలతో కొత్త PDF డౌన్‌లోడ్ అయింది!`);
     } catch (err) {
       console.error("Split PDF error:", err);
-      notify("PDF స్ప్లిట్ చేయడంలో లోపం జరిగింది.");
+      notify(isEn ? "Error splitting PDF." : "PDF స్ప్లిట్ చేయడంలో లోపం జరిగింది.");
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -265,11 +267,11 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
   // 3. Images to PDF Handler
   const handleImagesToPdf = async () => {
     if (imageFiles.length === 0) {
-      notify("కనీసం ఒక ఇమేజ్ ఎంచుకోండి.");
+      notify(isEn ? "Please select at least one image." : "కనీసం ఒక ఇమేజ్ ఎంచుకోండి.");
       return;
     }
     setProcessing(true);
-    setProgressText("ఇమేజ్‌లను PDF గా మారుస్తున్నాము...");
+    setProgressText(isEn ? "Converting images to PDF..." : "ఇమేజ్‌లను PDF గా మారుస్తున్నాము...");
     try {
       const pdf = new jsPDF({
         orientation: imgOrientation === "landscape" ? "l" : "p",
@@ -281,7 +283,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       const margin = 8;
 
       for (let i = 0; i < imageFiles.length; i++) {
-        setProgressText(`ఇమేజ్ ${i + 1}/${imageFiles.length} జతచేస్తున్నాము...`);
+        setProgressText(isEn ? `Adding image ${i + 1}/${imageFiles.length}...` : `ఇమేజ్ ${i + 1}/${imageFiles.length} జతచేస్తున్నాము...`);
         const file = imageFiles[i];
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
@@ -308,10 +310,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
         pdf.addImage(dataUrl, format, x, y, drawW, drawH);
       }
       pdf.save("E-Vedhika-Images.pdf");
-      notify("ఇమేజ్‌లు PDF గా విజయవంతంగా మారాయి!");
+      notify(isEn ? "Images converted to PDF successfully!" : "ఇమేజ్‌లు PDF గా విజయవంతంగా మారాయి!");
     } catch (err) {
       console.error("Images to PDF error:", err);
-      notify("ఇమేజ్ నుండి PDF తయారీలో సమస్య ఎదురైంది.");
+      notify(isEn ? "Error converting images to PDF." : "ఇమేజ్ నుండి PDF తయారీలో సమస్య ఎదురైంది.");
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -322,7 +324,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
   const handlePdfToImages = async () => {
     if (!pdfToImgFile) return;
     setProcessing(true);
-    setProgressText("PDF పేజీలను ఇమేజ్‌లుగా మారుస్తున్నాము...");
+    setProgressText(isEn ? "Converting PDF pages to images..." : "PDF పేజీలను ఇమేజ్‌లుగా మారుస్తున్నాము...");
     try {
       const buffer = await pdfToImgFile.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
@@ -330,7 +332,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       const baseName = pdfToImgFile.name.replace(/\.pdf$/i, "");
 
       for (let p = 1; p <= pdfDoc.numPages; p++) {
-        setProgressText(`పేజీ ${p}/${pdfDoc.numPages} ఎక్స్‌పోర్ట్ అవుతోంది...`);
+        setProgressText(isEn ? `Exporting page ${p}/${pdfDoc.numPages}...` : `పేజీ ${p}/${pdfDoc.numPages} ఎక్స్‌పోర్ట్ అవుతోంది...`);
         const { dataUrl } = await renderPdfPageToDataUrl(pdfDoc, p, 1.8);
         const base64 = dataUrl.split(",")[1];
         zip.file(`${baseName}_page_${String(p).padStart(2, "0")}.jpg`, base64, {
@@ -345,10 +347,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       a.download = `${baseName}_images.zip`;
       a.click();
       URL.revokeObjectURL(url);
-      notify(`${pdfDoc.numPages} పేజీలు ZIP ఇమేజ్‌లుగా డౌన్‌లోడ్ అయ్యాయి!`);
+      notify(isEn ? `${pdfDoc.numPages} page(s) downloaded as ZIP images!` : `${pdfDoc.numPages} పేజీలు ZIP ఇమేజ్‌లుగా డౌన్‌లోడ్ అయ్యాయి!`);
     } catch (err) {
       console.error("PDF to images error:", err);
-      notify("PDF నుండి ఇమేజ్ ఎక్స్‌పోర్ట్ చేయడంలో లోపం జరిగింది.");
+      notify(isEn ? "Error exporting PDF pages to images." : "PDF నుండి ఇమేజ్ ఎక్స్‌పోర్ట్ చేయడంలో లోపం జరిగింది.");
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -359,14 +361,14 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
   const handleStampPdf = async () => {
     if (!stampFile) return;
     setProcessing(true);
-    setProgressText("PDF పేజీలను అప్‌డేట్ చేస్తున్నాము...");
+    setProgressText(isEn ? "Updating PDF pages..." : "PDF పేజీలను అప్‌డేట్ చేస్తున్నాము...");
     try {
       const buffer = await stampFile.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
       let outPdf: jsPDF | null = null;
 
       for (let p = 1; p <= pdfDoc.numPages; p++) {
-        setProgressText(`పేజీ ${p}/${pdfDoc.numPages} ప్రాసెస్ అవుతోంది...`);
+        setProgressText(isEn ? `Processing page ${p}/${pdfDoc.numPages}...` : `పేజీ ${p}/${pdfDoc.numPages} ప్రాసెస్ అవుతోంది...`);
         const { dataUrl, width, height } = await renderPdfPageToDataUrl(
           pdfDoc,
           p,
@@ -405,11 +407,11 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       if (outPdf) {
         const baseName = stampFile.name.replace(/\.pdf$/i, "");
         outPdf.save(`${baseName}_edited.pdf`);
-        notify("PDF విజయవంతంగా అప్‌డేట్ & డౌన్‌లోడ్ అయింది!");
+        notify(isEn ? "PDF updated & downloaded successfully!" : "PDF విజయవంతంగా అప్‌డేట్ & డౌన్‌లోడ్ అయింది!");
       }
     } catch (err) {
       console.error("Stamp PDF error:", err);
-      notify("PDF ఎడిట్ చేయడంలో లోపం జరిగింది.");
+      notify(isEn ? "Error editing PDF." : "PDF ఎడిట్ చేయడంలో లోపం జరిగింది.");
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -422,13 +424,13 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
     setOrgPages([]);
     if (!file) return;
     setProcessing(true);
-    setProgressText("పేజీ ప్రివ్యూలు లోడ్ అవుతున్నాయి...");
+    setProgressText(isEn ? "Loading page previews..." : "పేజీ ప్రివ్యూలు లోడ్ అవుతున్నాయి...");
     try {
       const buffer = await file.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
       const cards: OrganizePageCard[] = [];
       for (let p = 1; p <= pdfDoc.numPages; p++) {
-        setProgressText(`పేజీ ప్రివ్యూ ${p}/${pdfDoc.numPages}...`);
+        setProgressText(isEn ? `Page preview ${p}/${pdfDoc.numPages}...` : `పేజీ ప్రివ్యూ ${p}/${pdfDoc.numPages}...`);
         const { dataUrl } = await renderPdfPageToDataUrl(pdfDoc, p, 0.35);
         cards.push({
           uid: `pg_${p}_${Date.now()}`,
@@ -441,7 +443,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       setOrgPages(cards);
     } catch (err) {
       console.error("Organize load error:", err);
-      notify("PDF పేజీలను లోడ్ చేయడంలో లోపం జరిగింది.");
+      notify(isEn ? "Error loading PDF pages." : "PDF పేజీలను లోడ్ చేయడంలో లోపం జరిగింది.");
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -454,19 +456,19 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       .filter((p) => !p.deleted)
       .map((p) => ({ pageNumber: p.pageNumber, rotationDeg: p.rotationDeg }));
     if (kept.length === 0) {
-      notify("కనీసం ఒక పేజీని అయినా ఉంచండి.");
+      notify(isEn ? "Keep at least one page." : "కనీసం ఒక పేజీని అయినా ఉంచండి.");
       return;
     }
     setProcessing(true);
-    setProgressText("కొత్త PDF సిద్ధం చేస్తున్నాము...");
+    setProgressText(isEn ? "Preparing new PDF..." : "కొత్త PDF సిద్ధం చేస్తున్నాము...");
     try {
       const blob = await organizePdfLossless(orgFile, kept);
       const baseName = orgFile.name.replace(/\.pdf$/i, "");
       downloadBlob(blob, `${baseName}_organized.pdf`);
-      notify(`${kept.length} పేజీలతో కొత్త PDF డౌన్‌లోడ్ అయింది!`);
+      notify(isEn ? `New PDF with ${kept.length} page(s) downloaded!` : `${kept.length} పేజీలతో కొత్త PDF డౌన్‌లోడ్ అయింది!`);
     } catch (err: any) {
       console.error("Organize export error:", err);
-      notify(err?.message || "PDF సేవ్ చేయడంలో లోపం జరిగింది.");
+      notify(err?.message || (isEn ? "Error saving PDF." : "PDF సేవ్ చేయడంలో లోపం జరిగింది."));
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -479,18 +481,18 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
     setExtractedResult(null);
     if (!file) return;
     setProcessing(true);
-    setProgressText("PDF నుండి టెక్స్ట్ మరియు టేబుల్స్ వెలికితీస్తున్నాము...");
+    setProgressText(isEn ? "Extracting text & tables from PDF..." : "PDF నుండి టెక్స్ట్ మరియు టేబుల్స్ వెలికితీస్తున్నాము...");
     try {
       const res = await extractPdfTextAndTables(file, setProgressText);
       setExtractedResult(res);
       if (!res.fullText.trim()) {
-        notify("ఈ PDF స్కాన్ చేసిన ఇమేజ్ లా ఉంది (Selectable Text లేదు). 'PDF టు ఇమేజ్' ఉపయోగించండి.");
+        notify(isEn ? "This PDF appears to be a scanned image (no selectable text). Use 'PDF to Image'." : "ఈ PDF స్కాన్ చేసిన ఇమేజ్ లా ఉంది (Selectable Text లేదు). 'PDF టు ఇమేజ్' ఉపయోగించండి.");
       } else {
-        notify(`${res.pages.length} పేజీల నుండి డేటా విజయవంతంగా చదవబడింది!`);
+        notify(isEn ? `Data extracted from ${res.pages.length} page(s)!` : `${res.pages.length} పేజీల నుండి డేటా విజయవంతంగా చదవబడింది!`);
       }
     } catch (err: any) {
       console.error("PDF extract error:", err);
-      notify("PDF నుండి టెక్స్ట్ చదవడంలో లోపం జరిగింది.");
+      notify(isEn ? "Error extracting text from PDF." : "PDF నుండి టెక్స్ట్ చదవడంలో లోపం జరిగింది.");
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -501,15 +503,15 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
   const handleProtectPdf = async () => {
     if (!protectFile) return;
     if (!protectPassword) {
-      notify("దయచేసి పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+      notify(isEn ? "Please enter a password." : "దయచేసి పాస్‌వర్డ్ ఎంటర్ చేయండి.");
       return;
     }
     if (protectConfirm && protectPassword !== protectConfirm) {
-      notify("రెండు పాస్‌వర్డ్‌లు ఒకేలా ఉండాలి.");
+      notify(isEn ? "Passwords do not match." : "రెండు పాస్‌వర్డ్‌లు ఒకేలా ఉండాలి.");
       return;
     }
     setProcessing(true);
-    setProgressText("PDF పై పాస్‌వర్డ్ ఎన్క్రిప్షన్ జతచేస్తున్నాము...");
+    setProgressText(isEn ? "Adding password encryption to PDF..." : "PDF పై పాస్‌వర్డ్ ఎన్క్రిప్షన్ జతచేస్తున్నాము...");
     try {
       const blob = await protectPdfWithPassword(protectFile, {
         userPassword: protectPassword,
@@ -518,10 +520,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       });
       const baseName = protectFile.name.replace(/\.pdf$/i, "");
       downloadBlob(blob, `${baseName}_protected.pdf`);
-      notify("పాస్‌వర్డ్ రక్షణతో PDF డౌన్‌లోడ్ అయింది!");
+      notify(isEn ? "Password-protected PDF downloaded!" : "పాస్‌వర్డ్ రక్షణతో PDF డౌన్‌లోడ్ అయింది!");
     } catch (err: any) {
       console.error("Protect PDF error:", err);
-      notify(err?.message || "PDF లాక్ చేయడంలో లోపం జరిగింది.");
+      notify(err?.message || (isEn ? "Error locking PDF." : "PDF లాక్ చేయడంలో లోపం జరిగింది."));
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -532,19 +534,19 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
   const handleUnlockPdf = async () => {
     if (!unlockFile) return;
     if (!unlockPassword) {
-      notify("ప్రస్తుత PDF పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+      notify(isEn ? "Enter the current PDF password." : "ప్రస్తుత PDF పాస్‌వర్డ్ ఎంటర్ చేయండి.");
       return;
     }
     setProcessing(true);
-    setProgressText("పాస్‌వర్డ్ తొలగించి కొత్త PDF తయారు చేస్తున్నాము...");
+    setProgressText(isEn ? "Removing password and creating unlocked PDF..." : "పాస్‌వర్డ్ తొలగించి కొత్త PDF తయారు చేస్తున్నాము...");
     try {
       const blob = await unlockPdfWithPassword(unlockFile, unlockPassword, setProgressText);
       const baseName = unlockFile.name.replace(/\.pdf$/i, "");
       downloadBlob(blob, `${baseName}_unlocked.pdf`);
-      notify("పాస్‌వర్డ్ లేని PDF విజయవంతంగా డౌన్‌లోడ్ అయింది!");
+      notify(isEn ? "Unlocked PDF downloaded successfully!" : "పాస్‌వర్డ్ లేని PDF విజయవంతంగా డౌన్‌లోడ్ అయింది!");
     } catch (err: any) {
       console.error("Unlock PDF error:", err);
-      notify(err?.message || "పాస్‌వర్డ్ తప్పు లేదా ఫైల్ అన్‌లాక్ చేయడంలో లోపం.");
+      notify(err?.message || (isEn ? "Incorrect password or error unlocking file." : "పాస్‌వర్డ్ తప్పు లేదా ఫైల్ అన్‌లాక్ చేయడంలో లోపం."));
     } finally {
       setProcessing(false);
       setProgressText("");
@@ -570,16 +572,16 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
             </div>
             <div>
               <h3 className="text-lg sm:text-xl font-black tracking-tight">
-                10-in-1 ఆల్-ఇన్-వన్ PDF స్టూడియో (All-in-One PDF Studio)
+                {tx(isEn, "10-in-1 All-in-One PDF Studio", "10-in-1 ఆల్-ఇన్-వన్ PDF స్టూడియో (All-in-One PDF Studio)")}
               </h3>
               <p className="text-xs sm:text-sm text-blue-100 mt-0.5">
-                కంప్రెస్, మెర్జ్, స్ప్లిట్, పేజీల ఆర్గనైజ్, PDF → Word / Excel, పాస్‌వర్డ్ లాక్ &amp; అన్‌లాక్
+                {tx(isEn, "Compress, Merge, Split, Organize Pages, PDF → Word / Excel, Password Lock & Unlock", "కంప్రెస్, మెర్జ్, స్ప్లిట్, పేజీల ఆర్గనైజ్, PDF → Word / Excel, పాస్‌వర్డ్ లాక్ & అన్‌లాక్")}
               </p>
             </div>
           </div>
           <div className="inline-flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-xl text-xs font-bold">
             <ShieldCheck className="w-4 h-4 text-emerald-300" />
-            100% బ్రౌజర్-సేఫ్ (ఫైల్స్ సర్వర్‌కు వెళ్లవు)
+            {tx(isEn, "100% Browser-Safe (Files stay on your device)", "100% బ్రౌజర్-సేఫ్ (ఫైల్స్ సర్వర్‌కు వెళ్లవు)")}
           </div>
         </div>
       </div>
@@ -623,7 +625,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
       {processing && (
         <div className="flex items-center gap-3 p-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm font-bold">
           <Loader2 className="w-5 h-5 animate-spin shrink-0" />
-          <span>{progressText || "ప్రాసెస్ అవుతోంది..."}</span>
+          <span>{progressText || (isEn ? "Processing..." : "ప్రాసెస్ అవుతోంది...")}</span>
         </div>
       )}
 
@@ -642,9 +644,11 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <UploadCloud className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              కలపాలనుకుంటున్న PDF ఫైళ్లను ఎంచుకోండి (2 లేదా అంతకంటే ఎక్కువ)
+              {tx(isEn, "Select PDF files to merge (2 or more)", "కలపాలనుకుంటున్న PDF ఫైళ్లను ఎంచుకోండి (2 లేదా అంతకంటే ఎక్కువ)")}
             </p>
-            <p className="text-xs text-slate-500 mt-1">క్లిక్ చేసి బహుళ PDF ఫైళ్లను అప్‌లోడ్ చేయండి</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {tx(isEn, "Click to upload multiple PDF files", "క్లిక్ చేసి బహుళ PDF ఫైళ్లను అప్‌లోడ్ చేయండి")}
+            </p>
             <input
               ref={mergeInputRef}
               type="file"
@@ -679,7 +683,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                       onClick={() => setMergeFiles((prev) => moveItem(prev, idx, -1))}
                       disabled={idx === 0}
                       className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-40 cursor-pointer"
-                      title="పైకి జరపండి"
+                      title={isEn ? "Move up" : "పైకి జరపండి"}
                     >
                       <ArrowUp className="w-4 h-4" />
                     </button>
@@ -688,7 +692,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                       onClick={() => setMergeFiles((prev) => moveItem(prev, idx, 1))}
                       disabled={idx === mergeFiles.length - 1}
                       className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 disabled:opacity-40 cursor-pointer"
-                      title="కిందకు జరపండి"
+                      title={isEn ? "Move down" : "కిందకు జరపండి"}
                     >
                       <ArrowDown className="w-4 h-4" />
                     </button>
@@ -696,7 +700,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                       type="button"
                       onClick={() => setMergeFiles((prev) => prev.filter((_, i) => i !== idx))}
                       className="p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 cursor-pointer"
-                      title="తొలగించండి"
+                      title={isEn ? "Remove" : "తొలగించండి"}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -710,7 +714,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                 className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                {mergeFiles.length} PDF ఫైళ్లను మెర్జ్ చేసి డౌన్‌లోడ్ చేయండి
+                {isEn ? `Merge & Download ${mergeFiles.length} PDF Files` : `${mergeFiles.length} PDF ఫైళ్లను మెర్జ్ చేసి డౌన్‌లోడ్ చేయండి`}
               </button>
             </div>
           )}
@@ -725,11 +729,11 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <Scissors className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              {splitFile ? splitFile.name : "పేజీలు వేరు చేయాల్సిన PDF ఫైల్ ఎంచుకోండి"}
+              {splitFile ? splitFile.name : (isEn ? "Select PDF file to split pages" : "పేజీలు వేరు చేయాల్సిన PDF ఫైల్ ఎంచుకోండి")}
             </p>
             {splitTotalPages > 0 && (
               <p className="text-xs font-bold text-indigo-700 mt-1">
-                మొత్తం పేజీలు: {splitTotalPages}
+                {tx(isEn, "Total pages:", "మొత్తం పేజీలు:")} {splitTotalPages}
               </p>
             )}
             <input
@@ -745,7 +749,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
             <div className="space-y-3">
               <div>
                 <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                  కావాల్సిన పేజీ నంబర్లు (ఉదా: 1-3, 5, 8-10)
+                  {tx(isEn, "Desired Page Numbers (e.g., 1-3, 5, 8-10)", "కావాల్సిన పేజీ నంబర్లు (ఉదా: 1-3, 5, 8-10)")}
                 </label>
                 <input
                   type="text"
@@ -762,7 +766,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                 className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                ఎంచుకున్న పేజీలను కొత్త PDF గా డౌన్‌లోడ్ చేయండి
+                {tx(isEn, "Download Selected Pages as New PDF", "ఎంచుకున్న పేజీలను కొత్త PDF గా డౌన్‌లోడ్ చేయండి")}
               </button>
             </div>
           )}
@@ -777,9 +781,11 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <ImageIcon className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              JPG / PNG ఇమేజ్‌లను ఎంచుకోండి (బహుళ ఫోటోలు)
+              {tx(isEn, "Select JPG / PNG Images (Multiple Photos)", "JPG / PNG ఇమేజ్‌లను ఎంచుకోండి (బహుళ ఫోటోలు)")}
             </p>
-            <p className="text-xs text-slate-500 mt-1">ప్రతి ఇమేజ్ ఒక A4 పేజీగా PDF లోకి చేరుతుంది</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {tx(isEn, "Each image is placed as an A4 page inside the PDF", "ప్రతి ఇమేజ్ ఒక A4 పేజీగా PDF లోకి చేరుతుంది")}
+            </p>
             <input
               ref={imgInputRef}
               type="file"
@@ -796,7 +802,9 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-extrabold text-slate-700">పేజీ ఓరియంటేషన్:</span>
+            <span className="text-xs font-extrabold text-slate-700">
+              {tx(isEn, "Page Orientation:", "పేజీ ఓరియంటేషన్:")}
+            </span>
             {(["portrait", "landscape"] as const).map((mode) => (
               <button
                 key={mode}
@@ -808,7 +816,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                     : "bg-slate-50 text-slate-700 border-slate-200"
                 }`}
               >
-                {mode === "portrait" ? "Portrait (నిలువు)" : "Landscape (అడ్డం)"}
+                {mode === "portrait" ? tx(isEn, "Portrait", "Portrait (నిలువు)") : tx(isEn, "Landscape", "Landscape (అడ్డం)")}
               </button>
             ))}
           </div>
@@ -839,7 +847,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                 className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                {imageFiles.length} ఫోటోలను PDF గా డౌన్‌లోడ్ చేయండి
+                {isEn ? `Download ${imageFiles.length} Image(s) as PDF` : `${imageFiles.length} ఫోటోలను PDF గా డౌన్‌లోడ్ చేయండి`}
               </button>
             </div>
           )}
@@ -854,9 +862,11 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <FileImage className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              {pdfToImgFile ? pdfToImgFile.name : "ఇమేజ్‌లుగా మార్చాల్సిన PDF ఎంచుకోండి"}
+              {pdfToImgFile ? pdfToImgFile.name : (isEn ? "Select PDF to convert to images" : "ఇమేజ్‌లుగా మార్చాల్సిన PDF ఎంచుకోండి")}
             </p>
-            <p className="text-xs text-slate-500 mt-1">అన్ని పేజీలు అధిక నాణ్యత JPG ఫోటోలుగా ZIP లో డౌన్‌లోడ్ అవుతాయి</p>
+            <p className="text-xs text-slate-500 mt-1">
+              {tx(isEn, "All pages will be exported as high-quality JPG photos in a ZIP file", "అన్ని పేజీలు అధిక నాణ్యత JPG ఫోటోలుగా ZIP లో డౌన్‌లోడ్ అవుతాయి")}
+            </p>
             <input
               ref={pdfToImgInputRef}
               type="file"
@@ -874,7 +884,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              అన్ని పేజీలను ZIP ఇమేజ్‌లుగా డౌన్‌లోడ్ చేయండి
+              {tx(isEn, "Download All Pages as ZIP Images", "అన్ని పేజీలను ZIP ఇమేజ్‌లుగా డౌన్‌లోడ్ చేయండి")}
             </button>
           )}
         </div>
@@ -888,7 +898,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <RotateCw className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              {stampFile ? stampFile.name : "రొటేట్ / వాటర్‌మార్క్ / పేజ్ నంబర్ల కోసం PDF ఎంచుకోండి"}
+              {stampFile ? stampFile.name : (isEn ? "Select PDF to Rotate / Watermark / Number Pages" : "రొటేట్ / వాటర్‌మార్క్ / పేజ్ నంబర్ల కోసం PDF ఎంచుకోండి")}
             </p>
             <input
               ref={stampInputRef}
@@ -902,7 +912,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                పేజీ రొటేషన్ (Rotation)
+                {tx(isEn, "Page Rotation", "పేజీ రొటేషన్ (Rotation)")}
               </label>
               <div className="flex flex-wrap gap-2">
                 {[0, 90, 180, 270].map((deg) => (
@@ -924,13 +934,13 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
 
             <div>
               <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                వాటర్‌మార్క్ టెక్స్ట్ (ఐచ్ఛికం - English Text)
+                {tx(isEn, "Watermark Text (Optional - English Text)", "వాటర్‌మార్క్ టెక్స్ట్ (ఐచ్ఛికం - English Text)")}
               </label>
               <input
                 type="text"
                 value={watermarkText}
                 onChange={(e) => setWatermarkText(e.target.value)}
-                placeholder="ఉదా: GRAM PANCHAYAT COPY"
+                placeholder={isEn ? "e.g., GRAM PANCHAYAT COPY" : "ఉదా: GRAM PANCHAYAT COPY"}
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
@@ -943,7 +953,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
               onChange={(e) => setAddPageNumbers(e.target.checked)}
               className="w-4 h-4 rounded text-indigo-600"
             />
-            ప్రతి పేజీ కింద పేజ్ నంబర్ (Page 1 of N) జతచేయండి
+            {tx(isEn, "Add page numbers at the bottom of each page (Page 1 of N)", "ప్రతి పేజీ కింద పేజ్ నంబర్ (Page 1 of N) జతచేయండి")}
           </label>
 
           {stampFile && (
@@ -954,7 +964,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              మార్పులు చేసి PDF డౌన్‌లోడ్ చేయండి
+              {tx(isEn, "Apply Changes & Download PDF", "మార్పులు చేసి PDF డౌన్‌లోడ్ చేయండి")}
             </button>
           )}
         </div>
@@ -969,10 +979,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <LayoutGrid className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              {orgFile ? orgFile.name : "పేజీలు మార్చడం / తొలగించడం / రొటేట్ కోసం PDF ఎంచుకోండి"}
+              {orgFile ? orgFile.name : (isEn ? "Select PDF to Reorder / Delete / Rotate Pages" : "పేజీలు మార్చడం / తొలగించడం / రొటేట్ కోసం PDF ఎంచుకోండి")}
             </p>
             <p className="text-xs text-slate-500 mt-1">
-              పేజీ క్రమాన్ని మార్చండి, అనవసరమైన పేజీలను తీసివేయండి (Lossless Quality)
+              {tx(isEn, "Reorder pages or remove unwanted pages (Lossless Quality)", "పేజీ క్రమాన్ని మార్చండి, అనవసరమైన పేజీలను తీసివేయండి (Lossless Quality)")}
             </p>
             <input
               ref={orgInputRef}
@@ -990,7 +1000,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-600">
                 <span>
-                  మిగిలిన పేజీలు: <strong className="text-indigo-700">{orgPages.filter((p) => !p.deleted).length}</strong> / {orgPages.length}
+                  {tx(isEn, "Remaining pages:", "మిగిలిన పేజీలు:")} <strong className="text-indigo-700">{orgPages.filter((p) => !p.deleted).length}</strong> / {orgPages.length}
                 </span>
                 <button
                   type="button"
@@ -1039,7 +1049,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                         disabled={idx === 0}
                         onClick={() => setOrgPages((prev) => moveItem(prev, idx, -1))}
                         className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 disabled:opacity-40 flex justify-center cursor-pointer"
-                        title="ఎడమకు"
+                        title={isEn ? "Move left" : "ఎడమకు"}
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
                       </button>
@@ -1048,7 +1058,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                         disabled={idx === orgPages.length - 1}
                         onClick={() => setOrgPages((prev) => moveItem(prev, idx, 1))}
                         className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 disabled:opacity-40 flex justify-center cursor-pointer"
-                        title="కుడికి"
+                        title={isEn ? "Move right" : "కుడికి"}
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
@@ -1062,7 +1072,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                           )
                         }
                         className="p-1.5 rounded-lg bg-white border border-slate-200 text-indigo-700 flex justify-center cursor-pointer"
-                        title="90° రొటేట్"
+                        title={isEn ? "Rotate 90°" : "90° రొటేట్"}
                       >
                         <RotateCw className="w-3.5 h-3.5" />
                       </button>
@@ -1078,7 +1088,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                             ? "bg-emerald-50 border-emerald-200 text-emerald-700"
                             : "bg-rose-50 border-rose-200 text-rose-600"
                         }`}
-                        title={pg.deleted ? "తిరిగి ఉంచండి" : "తొలగించండి"}
+                        title={pg.deleted ? (isEn ? "Restore" : "తిరిగి ఉంచండి") : (isEn ? "Delete" : "తొలగించండి")}
                       >
                         {pg.deleted ? <RotateCcw className="w-3.5 h-3.5" /> : <Trash2 className="w-3.5 h-3.5" />}
                       </button>
@@ -1094,7 +1104,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                 className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                మార్పులతో కొత్త PDF డౌన్‌లోడ్ చేయండి ({orgPages.filter((p) => !p.deleted).length} పేజీలు)
+                {isEn ? `Download Updated PDF (${orgPages.filter((p) => !p.deleted).length} pages)` : `మార్పులతో కొత్త PDF డౌన్‌లోడ్ చేయండి (${orgPages.filter((p) => !p.deleted).length} పేజీలు)`}
               </button>
             </div>
           )}
@@ -1110,10 +1120,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <FileSpreadsheet className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              {convertFile ? convertFile.name : "Word (.doc) / Excel (.xlsx) గా మార్చాల్సిన PDF ఎంచుకోండి"}
+              {convertFile ? convertFile.name : (isEn ? "Select PDF to Convert to Word (.doc) / Excel (.xlsx)" : "Word (.doc) / Excel (.xlsx) గా మార్చాల్సిన PDF ఎంచుకోండి")}
             </p>
             <p className="text-xs text-slate-500 mt-1">
-              PDF లోని టెక్స్ట్ &amp; టేబుల్ డేటాను వెంటనే Word మరియు Excel లోకి ఎక్స్‌పోర్ట్ చేస్తుంది
+              {tx(isEn, "Instantly exports text and table data from PDF to Word and Excel", "PDF లోని టెక్స్ట్ & టేబుల్ డేటాను వెంటనే Word మరియు Excel లోకి ఎక్స్‌పోర్ట్ చేస్తుంది")}
             </p>
             <input
               ref={convertInputRef}
@@ -1136,41 +1146,41 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                     const base = convertFile.name.replace(/\.pdf$/i, "");
                     const wordBlob = buildWordDocBlob(extractedResult, base);
                     downloadBlob(wordBlob, `${base}.doc`);
-                    notify("Word డాక్యుమెంట్ (.doc) డౌన్‌లోడ్ అయింది!");
+                    notify(isEn ? "Word document (.doc) downloaded!" : "Word డాక్యుమెంట్ (.doc) డౌన్‌లోడ్ అయింది!");
                   }}
                   className="py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                 >
                   <FileText className="w-4 h-4" />
-                  Word గా డౌన్‌లోడ్ (.doc)
+                  {tx(isEn, "Download as Word (.doc)", "Word గా డౌన్‌లోడ్ (.doc)")}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     const base = convertFile.name.replace(/\.pdf$/i, "");
                     exportPdfToExcelFile(extractedResult, base);
-                    notify("Excel ఫైల్ (.xlsx) డౌన్‌లోడ్ అయింది!");
+                    notify(isEn ? "Excel file (.xlsx) downloaded!" : "Excel ఫైల్ (.xlsx) డౌన్‌లోడ్ అయింది!");
                   }}
                   className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
-                  Excel గా డౌన్‌లోడ్ (.xlsx)
+                  {tx(isEn, "Download as Excel (.xlsx)", "Excel గా డౌన్‌లోడ్ (.xlsx)")}
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(extractedResult.fullText);
-                    notify("PDF టెక్స్ట్ కాపీ చేయబడింది!");
+                    notify(isEn ? "PDF text copied!" : "PDF టెక్స్ట్ కాపీ చేయబడింది!");
                   }}
                   className="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                 >
                   <Copy className="w-4 h-4" />
-                  మొత్తం టెక్స్ట్ కాపీ చేయండి
+                  {tx(isEn, "Copy All Text", "మొత్తం టెక్స్ట్ కాపీ చేయండి")}
                 </button>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
                 <div className="flex items-center justify-between text-xs font-extrabold text-slate-700">
-                  <span>Extracted Preview ({extractedResult.pages.length} పేజీలు)</span>
+                  <span>{isEn ? `Extracted Preview (${extractedResult.pages.length} pages)` : `Extracted Preview (${extractedResult.pages.length} పేజీలు)`}</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1188,7 +1198,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                   value={
                     extractedResult.fullText.trim()
                       ? extractedResult.fullText
-                      : "ఈ PDF లో selectable text కనిపించలేదు (ఇది స్కాన్ చేసిన ఇమేజ్ PDF కావచ్చు)."
+                      : (isEn ? "No selectable text found in this PDF (it may be a scanned image PDF)." : "ఈ PDF లో selectable text కనిపించలేదు (ఇది స్కాన్ చేసిన ఇమేజ్ PDF కావచ్చు).")
                   }
                   className="w-full mb-0 p-3 rounded-lg border border-slate-200 bg-white text-xs font-mono text-slate-800 leading-relaxed"
                 />
@@ -1207,10 +1217,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <Lock className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              {protectFile ? protectFile.name : "పాస్‌వర్డ్ లాక్ వేయాల్సిన PDF ఎంచుకోండి"}
+              {protectFile ? protectFile.name : (isEn ? "Select PDF to Add Password Lock" : "పాస్‌వర్డ్ లాక్ వేయాల్సిన PDF ఎంచుకోండి")}
             </p>
             <p className="text-xs text-slate-500 mt-1">
-              128-bit ఎన్క్రిప్షన్ ద్వారా మీ ఫైల్‌కు సురక్షిత పాస్‌వర్డ్ సెట్ చేస్తుంది (100% బ్రౌజర్-సైడ్)
+              {tx(isEn, "Secures your file with 128-bit encryption (100% browser-side)", "128-bit ఎన్క్రిప్షన్ ద్వారా మీ ఫైల్‌కు సురక్షిత పాస్‌వర్డ్ సెట్ చేస్తుంది (100% బ్రౌజర్-సైడ్)")}
             </p>
             <input
               ref={protectInputRef}
@@ -1227,14 +1237,14 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                కొత్త పాస్‌వర్డ్ (Open Password)
+                {tx(isEn, "New Password (Open Password)", "కొత్త పాస్‌వర్డ్ (Open Password)")}
               </label>
               <div className="relative">
                 <input
                   type={showProtectPwd ? "text" : "password"}
                   value={protectPassword}
                   onChange={(e) => setProtectPassword(e.target.value)}
-                  placeholder="పాస్‌వర్డ్ ఎంటర్ చేయండి"
+                  placeholder={isEn ? "Enter password" : "పాస్‌వర్డ్ ఎంటర్ చేయండి"}
                   className="w-full mb-0 px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 <button
@@ -1249,13 +1259,13 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
 
             <div>
               <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                పాస్‌వర్డ్ నిర్ధారించండి (Confirm Password)
+                {tx(isEn, "Confirm Password", "పాస్‌వర్డ్ నిర్ధారించండి (Confirm Password)")}
               </label>
               <input
                 type={showProtectPwd ? "text" : "password"}
                 value={protectConfirm}
                 onChange={(e) => setProtectConfirm(e.target.value)}
-                placeholder="మళ్ళీ పాస్‌వర్డ్ ఎంటర్ చేయండి"
+                placeholder={isEn ? "Re-enter password" : "మళ్ళీ పాస్‌వర్డ్ ఎంటర్ చేయండి"}
                 className="w-full mb-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
@@ -1269,7 +1279,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                 onChange={(e) => setAllowPrinting(e.target.checked)}
                 className="w-4 h-4 mb-0 rounded text-indigo-600"
               />
-              ప్రింటింగ్ అనుమతించండి (Allow Printing)
+              {tx(isEn, "Allow Printing", "ప్రింటింగ్ అనుమతించండి (Allow Printing)")}
             </label>
             <label className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 cursor-pointer">
               <input
@@ -1278,7 +1288,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
                 onChange={(e) => setAllowCopying(e.target.checked)}
                 className="w-4 h-4 mb-0 rounded text-indigo-600"
               />
-              టెక్స్ట్ కాపీ అనుమతించండి (Allow Copying)
+              {tx(isEn, "Allow Copying Text", "టెక్స్ట్ కాపీ అనుమతించండి (Allow Copying)")}
             </label>
           </div>
 
@@ -1290,7 +1300,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Lock className="w-4 h-4" />
-              పాస్‌వర్డ్ లాక్ వేసి PDF డౌన్‌లోడ్ చేయండి
+              {tx(isEn, "Protect & Download PDF", "పాస్‌వర్డ్ లాక్ వేసి PDF డౌన్‌లోడ్ చేయండి")}
             </button>
           )}
         </div>
@@ -1305,10 +1315,10 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
           >
             <Unlock className="w-10 h-10 text-indigo-600 mx-auto mb-2" />
             <p className="font-extrabold text-slate-800">
-              {unlockFile ? unlockFile.name : "పాస్‌వర్డ్ తొలగించాల్సిన PDF ఎంచుకోండి"}
+              {unlockFile ? unlockFile.name : (isEn ? "Select Password-Protected PDF to Unlock" : "పాస్‌వర్డ్ తొలగించాల్సిన PDF ఎంచుకోండి")}
             </p>
             <p className="text-xs text-slate-500 mt-1">
-              మీ దగ్గర ఉన్న సరైన పాస్‌వర్డ్ ఇచ్చి శాశ్వతంగా పాస్‌వర్డ్ లేని PDF గా మార్చుకోండి
+              {tx(isEn, "Enter your current password to permanently save an unlocked PDF", "మీ దగ్గర ఉన్న సరైన పాస్‌వర్డ్ ఇచ్చి శాశ్వతంగా పాస్‌వర్డ్ లేని PDF గా మార్చుకోండి")}
             </p>
             <input
               ref={unlockInputRef}
@@ -1324,14 +1334,14 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
 
           <div>
             <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-              ప్రస్తుత PDF పాస్‌వర్డ్ (Current PDF Password)
+              {tx(isEn, "Current PDF Password", "ప్రస్తుత PDF పాస్‌వర్డ్ (Current PDF Password)")}
             </label>
             <div className="relative">
               <input
                 type={showUnlockPwd ? "text" : "password"}
                 value={unlockPassword}
                 onChange={(e) => setUnlockPassword(e.target.value)}
-                placeholder="PDF ఓపెన్ చేయడానికి పాస్‌వర్డ్ ఇవ్వండి"
+                placeholder={isEn ? "Enter password to open PDF" : "PDF ఓపెన్ చేయడానికి పాస్‌వర్డ్ ఇవ్వండి"}
                 className="w-full mb-0 px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <button
@@ -1352,7 +1362,7 @@ export const PdfStudioSuite: React.FC<PdfStudioSuiteProps> = ({ addToast }) => {
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Unlock className="w-4 h-4" />
-              లాక్ తొలగించి PDF డౌన్‌లోడ్ చేయండి
+              {tx(isEn, "Remove Lock & Download PDF", "లాక్ తొలగించి PDF డౌన్‌లోడ్ చేయండి")}
             </button>
           )}
         </div>

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { BackupSnapshot } from '../types';
 import { TelegramNotificationCard } from './TelegramNotificationCard';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface BackupsViewProps {
   snapshots: BackupSnapshot[];
@@ -23,6 +24,7 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
   onDeleteSnapshot,
   isRestoring,
 }) => {
+  const { isEn } = useSiteLang();
   const [newTitle, setNewTitle] = useState('');
   const [newNotes, setNewNotes] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -88,8 +90,8 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
           {snapshots.length === 0 ? (
             <div className="py-16 text-center text-slate-400 font-medium bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
               <History className="w-10 h-10 mx-auto mb-3 text-slate-300" />
-              <p className="text-sm font-bold text-slate-600">ఇప్పటివరకు ఎలాంటి రీస్టోర్ పాయింట్స్ సృష్టించలేదు.</p>
-              <p className="text-xs text-slate-400 mt-1">కొత్త రికార్డును సేవ్ చేయడానికి పైన ఉన్న బటన్ క్లిక్ చేయండి.</p>
+              <p className="text-sm font-bold text-slate-600">{tx(isEn, 'No restore points created yet.', 'ఇప్పటివరకు ఎలాంటి రీస్టోర్ పాయింట్స్ సృష్టించలేదు.')}</p>
+              <p className="text-xs text-slate-400 mt-1">{tx(isEn, 'Click the button above to save a new backup record.', 'కొత్త రికార్డును సేవ్ చేయడానికి పైన ఉన్న బటన్ క్లిక్ చేయండి.')}</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -97,7 +99,7 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
                 <div key={snap.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/50 px-2 rounded-xl transition-colors">
                   <div>
                     <h4 className="font-bold text-slate-900 text-sm">{snap.title}</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">{snap.notes || 'వివరాలు లేవు'}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">{snap.notes || tx(isEn, 'No description provided', 'వివరాలు లేవు')}</p>
                     <span className="text-[10px] font-mono text-slate-400 mt-1 block">ID: {snap.id}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -129,7 +131,7 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
             <h3 className="text-xl font-black text-slate-900">Create Restore Point</h3>
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1.5">Title / శీర్షిక</label>
+                <label className="text-xs font-bold text-slate-600 block mb-1.5">{tx(isEn, 'Title', 'Title / శీర్షిక')}</label>
                 <input 
                   type="text" 
                   value={newTitle} 
@@ -139,12 +141,12 @@ export const BackupsView: React.FC<BackupsViewProps> = ({
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-600 block mb-1.5">Notes / వివరణ</label>
+                <label className="text-xs font-bold text-slate-600 block mb-1.5">{tx(isEn, 'Notes / Description', 'Notes / వివరణ')}</label>
                 <textarea 
                   value={newNotes} 
                   onChange={(e) => setNewNotes(e.target.value)} 
                   className="w-full p-3 rounded-2xl border border-slate-200 outline-none text-xs focus:ring-2 focus:ring-indigo-500 h-24" 
-                  placeholder="వివరణ లేదా గమనికలు రాయండి..." 
+                  placeholder={tx(isEn, 'Enter snapshot description or notes...', 'వివరణ లేదా గమనికలు రాయండి...')} 
                 />
               </div>
             </div>

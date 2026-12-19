@@ -28,6 +28,7 @@ import {
   RobotMixRecipe,
   subscribePortalRoleConfig,
 } from '../utils/portalRoleConfig';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface OnlinePortalSuiteProps {
   onBackToHome: () => void;
@@ -71,6 +72,7 @@ export function OnlinePortalSuite({
   initialPreviewRole,
 }: OnlinePortalSuiteProps) {
   // Modal Steps: 1 ('creds') -> 2 ('otp') -> 3 ('success') -> 'console'
+  const { isEn } = useSiteLang();
   const isLocalHost =
     typeof window !== "undefined" &&
     (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
@@ -105,9 +107,9 @@ export function OnlinePortalSuite({
   const [selectedMandalForDrilldown, setSelectedMandalForDrilldown] = useState<string | null>(null);
 
   // Console Active Session Info
-  const [gpName, setGpName] = useState("చిన్నతుంపల్లి (Chinnathumpally GP)");
-  const [mandalName, setMandalName] = useState("భీమిని మండలం (Bheemini)");
-  const [districtName, setDistrictName] = useState("మంచిర్యాల జిల్లా (Mancherial)");
+  const [gpName, setGpName] = useState("Chinnathumpally GP");
+  const [mandalName, setMandalName] = useState("Bheemini Mandal");
+  const [districtName, setDistrictName] = useState("Mancherial District");
 
   // Active Report Tab
   const [activeReport, setActiveReport] = useState<PortalReportId>('full_portal');
@@ -155,10 +157,10 @@ export function OnlinePortalSuite({
         setCaptchaTempId(data.tempId || "");
         if (!preserveAlert) setLoginAlert("");
       } else {
-        setLoginAlert(data?.error || "e-Panchayat Captcha లోడ్ చేయడం సాధ్యం కాలేదు. Refresh నొక్కండి.");
+        setLoginAlert(data?.error || tx(isEn, "Unable to load e-Panchayat Captcha. Please click Refresh.", "e-Panchayat Captcha లోడ్ చేయడం సాధ్యం కాలేదు. Refresh నొక్కండి."));
       }
     } catch {
-      setLoginAlert("e-Panchayat Captcha లోడ్ చేయడంలో లోపం జరిగింది.");
+      setLoginAlert(tx(isEn, "Error loading e-Panchayat Captcha.", "e-Panchayat Captcha లోడ్ చేయడంలో లోపం జరిగింది."));
     } finally {
       setIsLoadingCaptcha(false);
     }
@@ -286,7 +288,7 @@ export function OnlinePortalSuite({
           rows: data.rows || [],
           abstractRows: data.abstractRows || [],
         });
-        if (addToast) addToast(`⚡ రోబో మిక్స్ ${data.elapsedMs || 0}ms లో పూర్తయింది!`, "success");
+        if (addToast) addToast(tx(isEn, `Robot Mix completed in ${data.elapsedMs || 0}ms!`, `⚡ రోబో మిక్స్ ${data.elapsedMs || 0}ms లో పూర్తయింది!`), "success");
       } else if (addToast) {
         addToast(data?.error || "Robot Mix error", "error");
       }
@@ -307,7 +309,7 @@ export function OnlinePortalSuite({
       XLSX.utils.book_append_sheet(wb, wsAbstract, "Group Abstract");
     }
     XLSX.writeFile(wb, `eVedhika_RobotMix_${userLevel}_${Date.now()}.xlsx`);
-    if (addToast) addToast("Merged Master Excel (.xlsx) డౌన్‌లోడ్ అయింది!", "success");
+    if (addToast) addToast(tx(isEn, "Merged Master Excel (.xlsx) downloaded!", "Merged Master Excel (.xlsx) డౌన్‌లోడ్ అయింది!"), "success");
   };
 
   const handleOpenCustomLink = (rawUrl: string) => {
@@ -321,7 +323,7 @@ export function OnlinePortalSuite({
   const handleCredsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userId.trim() || !password.trim() || !captchaCode.trim()) {
-      setLoginAlert("దయచేసి User ID, Password మరియు Captcha అన్నింటినీ నమోదు చేయండి.");
+      setLoginAlert(tx(isEn, "Please enter User ID, Password, and Captcha.", "దయచేసి User ID, Password మరియు Captcha అన్నింటినీ నమోదు చేయండి."));
       return;
     }
 
@@ -335,13 +337,13 @@ export function OnlinePortalSuite({
     const cleanUser = userId.trim().toLowerCase();
     if (cleanUser.startsWith("mpo") || cleanUser.includes("mandal")) {
       setUserLevel('mandal');
-      setMandalName("భీమిని మండలం (Bheemini)");
+      setMandalName("Bheemini Mandal");
     } else if (cleanUser.startsWith("dpo") || cleanUser.startsWith("dpoa") || cleanUser.startsWith("dlpo")) {
       setUserLevel('district');
-      setDistrictName("మంచిర్యాల జిల్లా (Mancherial)");
+      setDistrictName("Mancherial District");
     } else {
       setUserLevel('gp');
-      setGpName(cleanUser.length > 3 ? `గ్రామ పంచాయతీ (${userId.trim()})` : "చిన్నతుంపల్లి (Chinnathumpally GP)");
+      setGpName(cleanUser.length > 3 ? `Gram Panchayat (${userId.trim()})` : "Chinnathumpally GP");
     }
 
     let currentSec = 0;
@@ -391,9 +393,9 @@ export function OnlinePortalSuite({
         setModalStep(2);
         setOtpValue("");
         setOtpAlert("");
-        if (addToast) addToast("e-Panchayat అధికారిక SMS OTP మీ మొబైల్‌కు పంపబడింది!", "success");
+        if (addToast) addToast(tx(isEn, "Official e-Panchayat SMS OTP has been sent to your mobile!", "e-Panchayat అధికారిక SMS OTP మీ మొబైల్‌కు పంపబడింది!"), "success");
       } else {
-        setLoginAlert(data?.error || "లాగిన్ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.");
+        setLoginAlert(data?.error || tx(isEn, "Login failed. Please try again.", "లాగిన్ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి."));
         if (data?.retry) {
           fetchLiveCaptcha(true);
         }
@@ -401,7 +403,7 @@ export function OnlinePortalSuite({
     } catch (e: any) {
       if (timerRef.current) clearInterval(timerRef.current);
       setIsLoggingIn(false);
-      setLoginAlert("నెట్‌వర్క్ లోపం: e-Panchayat సర్వర్‌కు కనెక్ట్ కాలేకపోయింది.");
+      setLoginAlert(tx(isEn, "Network error: Could not connect to e-Panchayat server.", "నెట్‌వర్క్ లోపం: e-Panchayat సర్వర్‌కు కనెక్ట్ కాలేకపోయింది."));
     }
   };
 
@@ -437,11 +439,11 @@ export function OnlinePortalSuite({
         setModalStep(3); // Show Step 3 Success Card
         if (addToast) addToast("Departmental Session Active!", "success");
       } else {
-        setOtpAlert(data?.error || "చెల్లని OTP. దయచేసి సరైన కోడ్ నమోదు చేయండి.");
+        setOtpAlert(data?.error || tx(isEn, "Invalid OTP. Please enter the correct code.", "చెల్లని OTP. దయచేసి సరైన కోడ్ నమోదు చేయండి."));
       }
     } catch (err: any) {
       setIsValidatingOtp(false);
-      setOtpAlert("నెట్‌వర్క్ లోపం: OTP నిర్ధారణ విఫలమైంది.");
+      setOtpAlert(tx(isEn, "Network error: OTP verification failed.", "నెట్‌వర్క్ లోపం: OTP నిర్ధారణ విఫలమైంది."));
     }
   };
 
@@ -462,7 +464,7 @@ export function OnlinePortalSuite({
     setElapsedSeconds(0);
     setProgressLogs([]);
     setSelectedMandalForDrilldown(null);
-    if (addToast) addToast("e-Panchayat సెషన్ క్లోజ్ చేయబడింది.", "info");
+    if (addToast) addToast(tx(isEn, "e-Panchayat session closed.", "e-Panchayat సెషన్ క్లోజ్ చేయబడింది."), "info");
   };
 
   // =========================================================================
@@ -481,7 +483,7 @@ export function OnlinePortalSuite({
       closing: 201900,
       unspent: 75000,
       status: "Submitted",
-      updatedOn: "గత గురువారం 10:45 AM"
+      updatedOn: "Last Thursday 10:45 AM"
     },
     {
       id: "tgbpass",
@@ -495,7 +497,7 @@ export function OnlinePortalSuite({
       closing: 99000,
       unspent: 35000,
       status: "Submitted",
-      updatedOn: "గత గురువారం 11:15 AM"
+      updatedOn: "Last Thursday 11:15 AM"
     },
     {
       id: "fc15_tied",
@@ -509,7 +511,7 @@ export function OnlinePortalSuite({
       closing: 142100,
       unspent: 40000,
       status: "Submitted",
-      updatedOn: "గత గురువారం 09:30 AM"
+      updatedOn: "Last Thursday 09:30 AM"
     },
     {
       id: "fc15_untied",
@@ -523,7 +525,7 @@ export function OnlinePortalSuite({
       closing: 92000,
       unspent: 25000,
       status: "Submitted",
-      updatedOn: "గత గురువారం 12:05 PM"
+      updatedOn: "Last Thursday 12:05 PM"
     },
     {
       id: "vwsc",
@@ -537,7 +539,7 @@ export function OnlinePortalSuite({
       closing: 51000,
       unspent: 18000,
       status: "Submitted",
-      updatedOn: "గత గురువారం 10:10 AM"
+      updatedOn: "Last Thursday 10:10 AM"
     },
     {
       id: "mgnregs",
@@ -551,7 +553,7 @@ export function OnlinePortalSuite({
       closing: 66000,
       unspent: 22000,
       status: "Submitted",
-      updatedOn: "గత గురువారం 11:40 AM"
+      updatedOn: "Last Thursday 11:40 AM"
     }
   ]);
 
@@ -654,10 +656,10 @@ export function OnlinePortalSuite({
       closing: r.calculatedClosing,
       unspent: r.unspent,
       status: "Submitted",
-      updatedOn: "ఈ గురువారం (ఇప్పుడే)"
+      updatedOn: tx(isEn, "This Thursday (Just now)", "ఈ గురువారం (ఇప్పుడే)")
     })));
 
-    if (addToast) addToast("ఈ గురువారం GP బ్యాలెన్స్ ఎంట్రీ e-Panchayat లోకి సమర్పించబడింది!", "success");
+    if (addToast) addToast(tx(isEn, "This Thursday's GP Balance Entry has been submitted to e-Panchayat!", "ఈ గురువారం GP బ్యాలెన్స్ ఎంట్రీ e-Panchayat లోకి సమర్పించబడింది!"), "success");
     setActiveReport('balance_14_1');
   };
 
@@ -665,54 +667,54 @@ export function OnlinePortalSuite({
   // MANDAL (MPO) LEVEL AGGREGATE DATA: ALL GPS UNDER THIS MANDAL
   // =========================================================================
   const mandalGpsBalanceData = useMemo(() => [
-    { gp: "భీమిని (Bheemini)", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 10:45 AM" },
-    { gp: "చిన్నతుంపల్లి (Chinnathumpally)", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 11:15 AM" },
-    { gp: "దాంపూర్ (Dampur)", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 09:30 AM" },
-    { gp: "పెద్దపేట (Peddapet)", entered: false, gpPd: "No", tgbpass: "No", fcTied: "No", fcUntied: "No", vwsc: "No", mgnregs: "No", missing: ["GP PD Account", "TG-bPASS", "15th FC Tied", "15th FC Untied"], updatedOn: "Pending / Overdue" },
-    { gp: "రాజారాం (Rajaram)", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 12:05 PM" },
-    { gp: "తంగళ్లపల్లి (Tangallapally)", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 10:10 AM" },
-    { gp: "వెంకటాపూర్ (Venkatapur)", entered: false, gpPd: "Yes", tgbpass: "No", fcTied: "No", fcUntied: "Yes", vwsc: "No", mgnregs: "Yes", missing: ["TG-bPASS", "15th FC Tied", "VWSC (SBM)"], updatedOn: "Partial / Overdue" },
-    { gp: "లక్ష్మీపూర్ (Laxmipur)", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 11:30 AM" }
+    { gp: "Bheemini", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 10:45 AM" },
+    { gp: "Chinnathumpally", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 11:15 AM" },
+    { gp: "Dampur", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 09:30 AM" },
+    { gp: "Peddapet", entered: false, gpPd: "No", tgbpass: "No", fcTied: "No", fcUntied: "No", vwsc: "No", mgnregs: "No", missing: ["GP PD Account", "TG-bPASS", "15th FC Tied", "15th FC Untied"], updatedOn: "Pending / Overdue" },
+    { gp: "Rajaram", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 12:05 PM" },
+    { gp: "Tangallapally", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 10:10 AM" },
+    { gp: "Venkatapur", entered: false, gpPd: "Yes", tgbpass: "No", fcTied: "No", fcUntied: "Yes", vwsc: "No", mgnregs: "Yes", missing: ["TG-bPASS", "15th FC Tied", "VWSC (SBM)"], updatedOn: "Partial / Overdue" },
+    { gp: "Laxmipur", entered: true, gpPd: "Yes", tgbpass: "Yes", fcTied: "Yes", fcUntied: "Yes", vwsc: "Yes", mgnregs: "Yes", missing: [], updatedOn: "Thursday 11:30 AM" }
   ], []);
 
   // =========================================================================
   // DISTRICT (DPO) LEVEL MANDAL ABSTRACT DATA (ALL MANDALS ACROSS DISTRICT)
   // =========================================================================
   const districtMandalAbstractData = useMemo(() => [
-    { mandal: "Bheemini (భీమిని)", totalGps: 18, enteredGps: 16, pendingGps: 2, pct: 88.9, gpPd: 17, tgbpass: 16, fcTied: 16, fcUntied: 16, vwsc: 16, mgnregs: 17 },
-    { mandal: "Bellampalli (బెల్లంపల్లి)", totalGps: 24, enteredGps: 23, pendingGps: 1, pct: 95.8, gpPd: 24, tgbpass: 23, fcTied: 23, fcUntied: 24, vwsc: 23, mgnregs: 24 },
-    { mandal: "Chennur (చెన్నూర్)", totalGps: 32, enteredGps: 30, pendingGps: 2, pct: 93.8, gpPd: 31, tgbpass: 30, fcTied: 30, fcUntied: 31, vwsc: 30, mgnregs: 31 },
-    { mandal: "Dandepally (దండేపల్లి)", totalGps: 29, enteredGps: 26, pendingGps: 3, pct: 89.7, gpPd: 28, tgbpass: 26, fcTied: 27, fcUntied: 26, vwsc: 26, mgnregs: 28 },
-    { mandal: "Jannaram (జన్నారం)", totalGps: 26, enteredGps: 24, pendingGps: 2, pct: 92.3, gpPd: 25, tgbpass: 24, fcTied: 25, fcUntied: 24, vwsc: 24, mgnregs: 25 },
-    { mandal: "Kotapally (కోటపల్లి)", totalGps: 21, enteredGps: 19, pendingGps: 2, pct: 90.5, gpPd: 20, tgbpass: 19, fcTied: 19, fcUntied: 20, vwsc: 19, mgnregs: 20 },
-    { mandal: "Mandamarri (మందమర్రి)", totalGps: 16, enteredGps: 15, pendingGps: 1, pct: 93.8, gpPd: 16, tgbpass: 15, fcTied: 15, fcUntied: 16, vwsc: 15, mgnregs: 16 },
-    { mandal: "Mancherial Rural (మంచిర్యాల రూరల్)", totalGps: 19, enteredGps: 18, pendingGps: 1, pct: 94.7, gpPd: 19, tgbpass: 18, fcTied: 18, fcUntied: 18, vwsc: 18, mgnregs: 19 },
-    { mandal: "Nennel (నెన్నెల)", totalGps: 22, enteredGps: 21, pendingGps: 1, pct: 95.5, gpPd: 22, tgbpass: 21, fcTied: 21, fcUntied: 22, vwsc: 21, mgnregs: 22 },
-    { mandal: "Vemanpally (వేమనపల్లి)", totalGps: 15, enteredGps: 14, pendingGps: 1, pct: 93.3, gpPd: 15, tgbpass: 14, fcTied: 14, fcUntied: 14, vwsc: 14, mgnregs: 15 }
+    { mandal: "Bheemini", totalGps: 18, enteredGps: 16, pendingGps: 2, pct: 88.9, gpPd: 17, tgbpass: 16, fcTied: 16, fcUntied: 16, vwsc: 16, mgnregs: 17 },
+    { mandal: "Bellampalli", totalGps: 24, enteredGps: 23, pendingGps: 1, pct: 95.8, gpPd: 24, tgbpass: 23, fcTied: 23, fcUntied: 24, vwsc: 23, mgnregs: 24 },
+    { mandal: "Chennur", totalGps: 32, enteredGps: 30, pendingGps: 2, pct: 93.8, gpPd: 31, tgbpass: 30, fcTied: 30, fcUntied: 31, vwsc: 30, mgnregs: 31 },
+    { mandal: "Dandepally", totalGps: 29, enteredGps: 26, pendingGps: 3, pct: 89.7, gpPd: 28, tgbpass: 26, fcTied: 27, fcUntied: 26, vwsc: 26, mgnregs: 28 },
+    { mandal: "Jannaram", totalGps: 26, enteredGps: 24, pendingGps: 2, pct: 92.3, gpPd: 25, tgbpass: 24, fcTied: 25, fcUntied: 24, vwsc: 24, mgnregs: 25 },
+    { mandal: "Kotapally", totalGps: 21, enteredGps: 19, pendingGps: 2, pct: 90.5, gpPd: 20, tgbpass: 19, fcTied: 19, fcUntied: 20, vwsc: 19, mgnregs: 20 },
+    { mandal: "Mandamarri", totalGps: 16, enteredGps: 15, pendingGps: 1, pct: 93.8, gpPd: 16, tgbpass: 15, fcTied: 15, fcUntied: 16, vwsc: 15, mgnregs: 16 },
+    { mandal: "Mancherial Rural", totalGps: 19, enteredGps: 18, pendingGps: 1, pct: 94.7, gpPd: 19, tgbpass: 18, fcTied: 18, fcUntied: 18, vwsc: 18, mgnregs: 19 },
+    { mandal: "Nennel", totalGps: 22, enteredGps: 21, pendingGps: 1, pct: 95.5, gpPd: 22, tgbpass: 21, fcTied: 21, fcUntied: 22, vwsc: 21, mgnregs: 22 },
+    { mandal: "Vemanpally", totalGps: 15, enteredGps: 14, pendingGps: 1, pct: 93.3, gpPd: 15, tgbpass: 14, fcTied: 14, fcUntied: 14, vwsc: 14, mgnregs: 15 }
   ], []);
 
   // =========================================================================
   // 18 CANONICAL MAS INDICATORS (GM-R 5.24 + GM-R 5.23 FROM REPO)
   // =========================================================================
   const all18MasIndicators = useMemo(() => [
-    { id: 1, key: "Nursery", tel: "జీపీ నర్సరీల నిర్వహణ (85%+ సంరక్షణ)", status: "Completed", pct: 92 },
-    { id: 2, key: "Plantation", tel: "హరితహారం అవెన్యూ ప్లాంటేషన్", status: "Completed", pct: 94 },
-    { id: 3, key: "Vaikunta Dhamam", tel: "వైకుంఠ ధామం విద్యుత్, నీరు & నిర్వహణ", status: "Completed", pct: 100 },
-    { id: 4, key: "Dump Yard", tel: "డంపింగ్ యార్డ్ & వర్మీ కంపోస్ట్ ఎరువులు", status: "Completed", pct: 95 },
-    { id: 5, key: "Water Supply", tel: "తాగునీటి సరఫరా & రోజువారీ క్లోరినేషన్", status: "Completed", pct: 100 },
-    { id: 6, key: "GP Meetings", tel: "గ్రామ పంచాయతీ అధికారిక సమావేశాలు", status: "Completed", pct: 100 },
-    { id: 7, key: "Gram Sabha", tel: "గ్రామ సభల నిర్వహణ రికార్డు", status: "Completed", pct: 100 },
-    { id: 8, key: "Record Maintenance", tel: "పంచాయతీ రిజిస్టర్ల నిర్వహణ", status: "Completed", pct: 95 },
-    { id: 9, key: "Approvals and Certificates", tel: "అనుమతులు, నిరభ్యంతర పత్రాలు (NOC)", status: "Completed", pct: 90 },
-    { id: 10, key: "Deaths", tel: "మరణాల సకాల నమోదు & సర్టిఫికేట్లు", status: "Completed", pct: 100 },
-    { id: 11, key: "Receipts", tel: "ఇంటి పన్నులు & ఇతర ఆదాయం (DCB)", status: "Needs Attention", pct: 88.5 },
-    { id: 12, key: "Expenditure", tel: "పంచాయతీ ఖర్చుల వోచర్లు", status: "Completed", pct: 94 },
-    { id: 13, key: "Cheque Details", tel: "చెక్కుల జారీ వివరాలు", status: "Completed", pct: 100 },
-    { id: 14, key: "Salary Details", tel: "సిబ్బంది జీతాల చెల్లింపుల రికార్డు", status: "Completed", pct: 100 },
-    { id: 15, key: "VWSC Bank Balance", tel: "VWSC వాటర్ కమిటీ బ్యాంక్ బ్యాలెన్స్", status: "Completed", pct: 96 },
-    { id: 16, key: "MGNRE Bank Balance", tel: "ఉపాధి హామీ నిధుల బ్యాంక్ నిల్వ", status: "Completed", pct: 92 },
-    { id: 17, key: "Payment of Electricity", tel: "వీధి దీపాలు & మోటార్ల కరెంట్ బిల్లులు", status: "Completed", pct: 100 },
-    { id: 18, key: "Birth Details", tel: "జననాల నమోదు వివరాలు (GM-R 5.23)", status: "Completed", pct: 100 },
+    { id: 1, key: "Nursery", en: "GP Nursery Maintenance (85%+ Survival)", tel: "జీపీ నర్సరీల నిర్వహణ (85%+ సంరక్షణ)", status: "Completed", pct: 92 },
+    { id: 2, key: "Plantation", en: "Haritha Haram Avenue Plantation", tel: "హరితహారం అవెన్యూ ప్లాంటేషన్", status: "Completed", pct: 94 },
+    { id: 3, key: "Vaikunta Dhamam", en: "Vaikunta Dhamam Power, Water & Upkeep", tel: "వైకుంఠ ధామం విద్యుత్, నీరు & నిర్వహణ", status: "Completed", pct: 100 },
+    { id: 4, key: "Dump Yard", en: "Dumping Yard & Vermi Compost Manure", tel: "డంపింగ్ యార్డ్ & వర్మీ కంపోస్ట్ ఎరువులు", status: "Completed", pct: 95 },
+    { id: 5, key: "Water Supply", en: "Drinking Water Supply & Daily Chlorination", tel: "తాగునీటి సరఫరా & రోజువారీ క్లోరినేషన్", status: "Completed", pct: 100 },
+    { id: 6, key: "GP Meetings", en: "Official Gram Panchayat Meetings", tel: "గ్రామ పంచాయతీ అధికారిక సమావేశాలు", status: "Completed", pct: 100 },
+    { id: 7, key: "Gram Sabha", en: "Gram Sabha Conduct & Minutes Record", tel: "గ్రామ సభల నిర్వహణ రికార్డు", status: "Completed", pct: 100 },
+    { id: 8, key: "Record Maintenance", en: "Panchayat Registers Maintenance", tel: "పంచాయతీ రిజిస్టర్ల నిర్వహణ", status: "Completed", pct: 95 },
+    { id: 9, key: "Approvals and Certificates", en: "Permissions & No Objection Certificates (NOC)", tel: "అనుమతులు, నిరభ్యంతర పత్రాలు (NOC)", status: "Completed", pct: 90 },
+    { id: 10, key: "Deaths", en: "Timely Death Registration & Certificates", tel: "మరణాల సకాల నమోదు & సర్టిఫికేట్లు", status: "Completed", pct: 100 },
+    { id: 11, key: "Receipts", en: "House Tax & Other Receipts (DCB)", tel: "ఇంటి పన్నులు & ఇతర ఆదాయం (DCB)", status: "Needs Attention", pct: 88.5 },
+    { id: 12, key: "Expenditure", en: "Panchayat Expenditure Vouchers", tel: "పంచాయతీ ఖర్చుల వోచర్లు", status: "Completed", pct: 94 },
+    { id: 13, key: "Cheque Details", en: "Cheque Issue Register Details", tel: "చెక్కుల జారీ వివరాలు", status: "Completed", pct: 100 },
+    { id: 14, key: "Salary Details", en: "Staff Salary Payment Records", tel: "సిబ్బంది జీతాల చెల్లింపుల రికార్డు", status: "Completed", pct: 100 },
+    { id: 15, key: "VWSC Bank Balance", en: "VWSC Water Committee Bank Balance", tel: "VWSC వాటర్ కమిటీ బ్యాంక్ బ్యాలెన్స్", status: "Completed", pct: 96 },
+    { id: 16, key: "MGNRE Bank Balance", en: "MGNREGS Material Fund Bank Balance", tel: "ఉపాధి హామీ నిధుల బ్యాంక్ నిల్వ", status: "Completed", pct: 92 },
+    { id: 17, key: "Payment of Electricity", en: "Streetlights & Motor Electricity Bills", tel: "వీధి దీపాలు & మోటార్ల కరెంట్ బిల్లులు", status: "Completed", pct: 100 },
+    { id: 18, key: "Birth Details", en: "Birth Registration Details (GM-R 5.23)", tel: "జననాల నమోదు వివరాలు (GM-R 5.23)", status: "Completed", pct: 100 },
   ], []);
 
   // =========================================================================
@@ -725,13 +727,13 @@ export function OnlinePortalSuite({
         {
           id: 1,
           gp: gpName,
-          officer: "MPO గారు (మండల పంచాయతీ అధికారి - భీమిని)",
+          officer: isEn ? "MPO (Mandal Panchayat Officer - Bheemini)" : "MPO గారు (మండల పంచాయతీ అధికారి - భీమిని)",
           date: "2026-11-18",
-          type: "సాధారణ తనిఖీ & రికార్డుల పరిశీలన",
+          type: isEn ? "General Inspection & Register Audit" : "సాధారణ తనిఖీ & రికార్డుల పరిశీలన",
           status: "Resolved",
           statusTel: "పరిష్కరించబడింది (Resolved)",
           statusClass: "bg-emerald-100 text-emerald-800",
-          remarks: "పారిశుధ్య నిర్వహణ, గురువారం బ్యాలెన్స్ ఎంట్రీ రికార్డులు మరియు రిజిస్టర్లు సక్రమంగా ఉన్నాయి."
+          remarks: isEn ? "Sanitation management, Thursday balance entry records, and registers are up to date." : "పారిశుధ్య నిర్వహణ, గురువారం బ్యాలెన్స్ ఎంట్రీ రికార్డులు మరియు రిజిస్టర్లు సక్రమంగా ఉన్నాయి."
         }
       ];
     }
@@ -740,47 +742,47 @@ export function OnlinePortalSuite({
       return [
         {
           id: 1,
-          gp: "భీమిని (Bheemini)",
+          gp: "Bheemini",
           officer: "MPO Bheemini",
           date: "2026-11-18",
-          type: "సాధారణ తనిఖీ & రిజిస్టర్లు",
+          type: isEn ? "General Inspection & Registers" : "సాధారణ తనిఖీ & రిజిస్టర్లు",
           status: "Resolved",
           statusTel: "పరిష్కరించబడింది",
           statusClass: "bg-emerald-100 text-emerald-800",
-          remarks: "పారిశుధ్య నిర్వహణ, గురువారం బ్యాలెన్స్ రికార్డులు సక్రమంగా ఉన్నాయి."
+          remarks: isEn ? "Sanitation management and Thursday balance records are accurate." : "పారిశుధ్య నిర్వహణ, గురువారం బ్యాలెన్స్ రికార్డులు సక్రమంగా ఉన్నాయి."
         },
         {
           id: 2,
-          gp: "చిన్నతుంపల్లి (Chinnathumpally)",
+          gp: "Chinnathumpally",
           officer: "DLPO Mancherial",
           date: "2026-11-12",
-          type: "నర్సరీ & హరితహారం తనిఖీ",
+          type: isEn ? "Nursery & Haritha Haram Inspection" : "నర్సరీ & హరితహారం తనిఖీ",
           status: "Resolved",
           statusTel: "పరిష్కరించబడింది",
           statusClass: "bg-emerald-100 text-emerald-800",
-          remarks: "జీపీ నర్సరీలో 85% పైగా మొక్కలు ఆరోగ్యంగా ఉన్నాయి."
+          remarks: isEn ? "Over 85% of plants in the GP nursery are healthy." : "జీపీ నర్సరీలో 85% పైగా మొక్కలు ఆరోగ్యంగా ఉన్నాయి."
         },
         {
           id: 3,
-          gp: "పెద్దపేట (Peddapet)",
+          gp: "Peddapet",
           officer: "MPO Bheemini",
           date: "2026-11-20",
-          type: "ఖాతాల తనిఖీ",
+          type: isEn ? "Accounts Inspection" : "ఖాతాల తనిఖీ",
           status: "Notice Issued",
           statusTel: "నోటీసు జారీ",
           statusClass: "bg-rose-100 text-rose-800",
-          remarks: "గురువారం బ్యాలెన్స్ ఎంట్రీ వెంటనే పూర్తి చేయాలని ఆదేశించారు."
+          remarks: isEn ? "Directed to complete Thursday balance entry immediately." : "గురువారం బ్యాలెన్స్ ఎంట్రీ వెంటనే పూర్తి చేయాలని ఆదేశించారు."
         },
         {
           id: 4,
-          gp: "రాజారాం (Rajaram)",
+          gp: "Rajaram",
           officer: "DPO Mancherial",
           date: "2026-11-08",
-          type: "వైకుంఠధామం తనిఖీ",
+          type: isEn ? "Vaikunta Dhamam Inspection" : "వైకుంఠధామం తనిఖీ",
           status: "Resolved",
           statusTel: "పరిష్కరించబడింది",
           statusClass: "bg-emerald-100 text-emerald-800",
-          remarks: "వైకుంఠధామం విద్యుత్ & నీటి సరఫరా పూర్తయింది."
+          remarks: isEn ? "Vaikunta Dhamam power and water supply setup completed." : "వైకుంఠధామం విద్యుత్ & నీటి సరఫరా పూర్తయింది."
         }
       ];
     }
@@ -788,60 +790,60 @@ export function OnlinePortalSuite({
     return [
       {
         id: 1,
-        gp: "Bheemini Mandal (భీమిని)",
+        gp: "Bheemini Mandal",
         officer: "DPO / DLPO Mancherial",
         date: "2026-11-18",
-        type: "డివిజనల్ తనిఖీ",
+        type: isEn ? "Divisional Inspection" : "డివిజనల్ తనిఖీ",
         status: "95% Complied",
         statusTel: "సంతృప్తికరం",
         statusClass: "bg-emerald-100 text-emerald-800",
-        remarks: "మండల పరిధిలో 18 జీపీలలో 16 జీపీల నివేదికలు సకాలంలో సమర్పించారు."
+        remarks: isEn ? "16 of 18 GPs in the mandal submitted reports on time." : "మండల పరిధిలో 18 జీపీలలో 16 జీపీల నివేదికలు సకాలంలో సమర్పించారు."
       },
       {
         id: 2,
-        gp: "Bellampalli Mandal (బెల్లంపల్లి)",
+        gp: "Bellampalli Mandal",
         officer: "DPO Mancherial",
         date: "2026-11-14",
-        type: "వార్షిక తనిఖీ",
+        type: isEn ? "Annual Inspection" : "వార్షిక తనిఖీ",
         status: "98% Complied",
         statusTel: "ఉత్తమం",
         statusClass: "bg-emerald-100 text-emerald-800",
-        remarks: "అన్ని జీపీల బ్యాలెన్స్ ఎంట్రీలు నూటికి నూరు శాతం పూర్తయ్యాయి."
+        remarks: isEn ? "Balance entries for all GPs reached 100% completion." : "అన్ని జీపీల బ్యాలెన్స్ ఎంట్రీలు నూటికి నూరు శాతం పూర్తయ్యాయి."
       },
       {
         id: 3,
-        gp: "Chennur Mandal (చెన్నూర్)",
+        gp: "Chennur Mandal",
         officer: "DLPO Mancherial",
         date: "2026-11-10",
-        type: "క్షేత్రస్థాయి పరిశీలన",
+        type: isEn ? "Field Level Inspection" : "క్షేత్రస్థాయి పరిశీలన",
         status: "Follow-up",
         statusTel: "ఫాలో-అప్",
         statusClass: "bg-amber-100 text-amber-800",
-        remarks: "2 జీపీలలో డీసీబీ రికార్డులను వెంటనే అప్‌డేట్ చేయాలని ఆదేశించారు."
+        remarks: isEn ? "Instructed 2 GPs to update DCB records immediately." : "2 జీపీలలో డీసీబీ రికార్డులను వెంటనే అప్‌డేట్ చేయాలని ఆదేశించారు."
       }
     ];
-  }, [userLevel, gpName]);
+  }, [userLevel, gpName, isEn]);
 
   // House Tax DCB Live Scraped Data (Module 1 - Demand Collection Balance)
   const dcbGpsData = useMemo(() => [
-    { id: '1', gp: 'చిన్నతుంపల్లి (Chinnathumpally)', assessments: 1248, arrearDemand: 184500, currentDemand: 642800, arrearColl: 162000, currentColl: 588400 },
-    { id: '2', gp: 'పెద్దతుంపల్లి (Peddathumpally)', assessments: 1532, arrearDemand: 210000, currentDemand: 785000, arrearColl: 195000, currentColl: 712000 },
-    { id: '3', gp: 'భీమిని (Bheemini)', assessments: 2450, arrearDemand: 380000, currentDemand: 1420000, arrearColl: 345000, currentColl: 1290000 },
-    { id: '4', gp: 'బిట్టూరుపల్లి (Bitturpalli)', assessments: 890, arrearDemand: 120000, currentDemand: 450000, arrearColl: 110000, currentColl: 415000 },
-    { id: '5', gp: 'రామారావుపేట (Ramaraopet)', assessments: 760, arrearDemand: 95000, currentDemand: 385000, arrearColl: 88000, currentColl: 350000 },
-    { id: '6', gp: 'తంగళ్ళపల్లి (Tangallapalli)', assessments: 1120, arrearDemand: 155000, currentDemand: 560000, arrearColl: 142000, currentColl: 510000 },
-    { id: '7', gp: 'దమరవాయి (Damaravai)', assessments: 640, arrearDemand: 78000, currentDemand: 310000, arrearColl: 69000, currentColl: 275000 },
-    { id: '8', gp: 'లక్ష్మీపూర్ (Laxmipur)', assessments: 950, arrearDemand: 130000, currentDemand: 480000, arrearColl: 118000, currentColl: 435000 },
-    { id: '9', gp: 'కేశవపట్నం (Keshavapatnam)', assessments: 820, arrearDemand: 105000, currentDemand: 415000, arrearColl: 96000, currentColl: 370000 },
-    { id: '10', gp: 'వెంకటాపూర్ (Venkatapur)', assessments: 710, arrearDemand: 89000, currentDemand: 355000, arrearColl: 80000, currentColl: 315000 },
-    { id: '11', gp: 'రాంపూర్ (Rampur)', assessments: 680, arrearDemand: 84000, currentDemand: 340000, arrearColl: 75000, currentColl: 302000 },
-    { id: '12', gp: 'అంతర్గాం (Anthargam)', assessments: 880, arrearDemand: 115000, currentDemand: 440000, arrearColl: 102000, currentColl: 395000 },
-    { id: '13', gp: 'పోచంపల్లి (Pochampally)', assessments: 990, arrearDemand: 135000, currentDemand: 495000, arrearColl: 121000, currentColl: 448000 },
-    { id: '14', gp: 'మల్లంపేట (Mallampet)', assessments: 620, arrearDemand: 76000, currentDemand: 305000, arrearColl: 68000, currentColl: 270000 },
-    { id: '15', gp: 'చింతలపల్లి (Chintalapalli)', assessments: 740, arrearDemand: 92000, currentDemand: 368000, arrearColl: 82000, currentColl: 328000 },
-    { id: '16', gp: 'వీరన్నపేట (Veerannapet)', assessments: 830, arrearDemand: 108000, currentDemand: 420000, arrearColl: 98000, currentColl: 375000 },
-    { id: '17', gp: 'గోపాల్‌పూర్ (Gopalpur)', assessments: 670, arrearDemand: 82000, currentDemand: 335000, arrearColl: 74000, currentColl: 298000 },
-    { id: '18', gp: 'నారాయణపూర్ (Narayanapur)', assessments: 790, arrearDemand: 98000, currentDemand: 395000, arrearColl: 89000, currentColl: 352000 },
+    { id: '1', gp: 'Chinnathumpally', assessments: 1248, arrearDemand: 184500, currentDemand: 642800, arrearColl: 162000, currentColl: 588400 },
+    { id: '2', gp: 'Peddathumpally', assessments: 1532, arrearDemand: 210000, currentDemand: 785000, arrearColl: 195000, currentColl: 712000 },
+    { id: '3', gp: 'Bheemini', assessments: 2450, arrearDemand: 380000, currentDemand: 1420000, arrearColl: 345000, currentColl: 1290000 },
+    { id: '4', gp: 'Bitturpalli', assessments: 890, arrearDemand: 120000, currentDemand: 450000, arrearColl: 110000, currentColl: 415000 },
+    { id: '5', gp: 'Ramaraopet', assessments: 760, arrearDemand: 95000, currentDemand: 385000, arrearColl: 88000, currentColl: 350000 },
+    { id: '6', gp: 'Tangallapalli', assessments: 1120, arrearDemand: 155000, currentDemand: 560000, arrearColl: 142000, currentColl: 510000 },
+    { id: '7', gp: 'Damaravai', assessments: 640, arrearDemand: 78000, currentDemand: 310000, arrearColl: 69000, currentColl: 275000 },
+    { id: '8', gp: 'Laxmipur', assessments: 950, arrearDemand: 130000, currentDemand: 480000, arrearColl: 118000, currentColl: 435000 },
+    { id: '9', gp: 'Keshavapatnam', assessments: 820, arrearDemand: 105000, currentDemand: 415000, arrearColl: 96000, currentColl: 370000 },
+    { id: '10', gp: 'Venkatapur', assessments: 710, arrearDemand: 89000, currentDemand: 355000, arrearColl: 80000, currentColl: 315000 },
+    { id: '11', gp: 'Rampur', assessments: 680, arrearDemand: 84000, currentDemand: 340000, arrearColl: 75000, currentColl: 302000 },
+    { id: '12', gp: 'Anthargam', assessments: 880, arrearDemand: 115000, currentDemand: 440000, arrearColl: 102000, currentColl: 395000 },
+    { id: '13', gp: 'Pochampally', assessments: 990, arrearDemand: 135000, currentDemand: 495000, arrearColl: 121000, currentColl: 448000 },
+    { id: '14', gp: 'Mallampet', assessments: 620, arrearDemand: 76000, currentDemand: 305000, arrearColl: 68000, currentColl: 270000 },
+    { id: '15', gp: 'Chintalapalli', assessments: 740, arrearDemand: 92000, currentDemand: 368000, arrearColl: 82000, currentColl: 328000 },
+    { id: '16', gp: 'Veerannapet', assessments: 830, arrearDemand: 108000, currentDemand: 420000, arrearColl: 98000, currentColl: 375000 },
+    { id: '17', gp: 'Gopalpur', assessments: 670, arrearDemand: 82000, currentDemand: 335000, arrearColl: 74000, currentColl: 298000 },
+    { id: '18', gp: 'Narayanapur', assessments: 790, arrearDemand: 98000, currentDemand: 395000, arrearColl: 89000, currentColl: 352000 },
   ], []);
 
   // Filtered DCB rows honoring Secretary Single-GP isolation
@@ -874,7 +876,7 @@ export function OnlinePortalSuite({
           setTimeout(() => {
             setIsScrapingLive(false);
             setScrapeProgress(0);
-            if (addToast) addToast("e-Panchayat నుండి తాజా రికార్డులు అప్‌డేట్ అయ్యాయి!", "success");
+            if (addToast) addToast(tx(isEn, "Latest records updated from e-Panchayat!", "e-Panchayat నుండి తాజా రికార్డులు అప్‌డేట్ అయ్యాయి!"), "success");
           }, 350);
           return 100;
         }
@@ -892,7 +894,7 @@ export function OnlinePortalSuite({
       wsData = gpAccounts14_1.map((r, i) => ({
         "Sl. No": i + 1,
         "Account / Scheme Head": r.scheme,
-        "తెలుగు వివరణ": r.schemeTel,
+        "Local Description": r.schemeTel,
         "Bank & A/C No": `${r.bankName} (${r.acNo})`,
         "Opening Balance (Rs)": r.opening,
         "Receipts (Rs)": r.receipts,
@@ -909,18 +911,18 @@ export function OnlinePortalSuite({
         const bal = totDemand - totColl;
         const pct = totDemand > 0 ? ((totColl / totDemand) * 100).toFixed(1) : "0.0";
         return {
-          "క్రమ సంఖ్య (Sl. No)": i + 1,
-          "గ్రామ పంచాయతీ": r.gp,
-          "అసెస్‌మెంట్లు": r.assessments,
-          "బాకీ డిమాండ్ (రూ.)": r.arrearDemand,
-          "ప్రస్తుత డిమాండ్ (రూ.)": r.currentDemand,
-          "మొత్తం డిమాండ్ (రూ.)": totDemand,
-          "బాకీ వసూలు (రూ.)": r.arrearColl,
-          "ప్రస్తుత వసూలు (రూ.)": r.currentColl,
-          "మొత్తం వసూలు (రూ.)": totColl,
-          "మిగిలిన బ్యాలెన్స్ (రూ.)": bal,
-          "వసూలు శాతం (%)": `${pct}%`,
-          "లక్ష్య సాధన": parseFloat(pct) >= 90 ? "లక్ష్యం చేరింది (Target Achieved)" : "పెండింగ్ (Pending)"
+          "Sl. No": i + 1,
+          "Gram Panchayat": r.gp,
+          "Assessments": r.assessments,
+          "Arrear Demand (Rs)": r.arrearDemand,
+          "Current Demand (Rs)": r.currentDemand,
+          "Total Demand (Rs)": totDemand,
+          "Arrear Collection (Rs)": r.arrearColl,
+          "Current Collection (Rs)": r.currentColl,
+          "Total Collection (Rs)": totColl,
+          "Balance Remaining (Rs)": bal,
+          "Collection (%)": `${pct}%`,
+          "Target Status": parseFloat(pct) >= 90 ? "Target Achieved" : "Pending"
         };
       });
     } else if (userLevel === 'mandal') {
@@ -955,9 +957,9 @@ export function OnlinePortalSuite({
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Report");
       XLSX.writeFile(wb, filename);
-      if (addToast) addToast(`${filename} డౌన్‌లోడ్ అయ్యింది!`, "success");
+      if (addToast) addToast(tx(isEn, `${filename} downloaded!`, `${filename} డౌన్‌లోడ్ అయ్యింది!`), "success");
     } catch (e: any) {
-      if (addToast) addToast("ఎక్సెల్ డౌన్‌లోడ్ సమస్య వచ్చింది", "error");
+      if (addToast) addToast(tx(isEn, "Excel download failed", "ఎక్సెల్ డౌన్‌లోడ్ సమస్య వచ్చింది"), "error");
     }
   };
 
@@ -971,7 +973,7 @@ export function OnlinePortalSuite({
             className="inline-flex items-center gap-2 text-xs font-bold text-slate-600 hover:text-blue-600 transition-colors cursor-pointer group"
           >
             <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-            <span>హోమ్ పేజీకి తిరిగి వెళ్లండి (Back to Home)</span>
+            <span>{tx(isEn, 'Back to Home', 'హోమ్ పేజీకి తిరిగి వెళ్లండి (Back to Home)')}</span>
           </button>
 
           <div className="flex items-center gap-2 text-xs font-bold text-slate-500 flex-wrap">
@@ -981,7 +983,7 @@ export function OnlinePortalSuite({
                 : '🎛️ Admin Selected Reports Mode'}
             </span>
             <Globe size={14} className="text-emerald-600" />
-            <span>అధికారిక తెలంగాణ పంచాయతీరాజ్ e-Panchayat ఆటోమేషన్ పోర్టల్</span>
+            <span>{tx(isEn, 'Official Telangana Panchayat Raj e-Panchayat Automation Portal', 'అధికారిక తెలంగాణ పంచాయతీరాజ్ e-Panchayat ఆటోమేషన్ పోర్టల్')}</span>
           </div>
         </div>
       )}
@@ -998,16 +1000,16 @@ export function OnlinePortalSuite({
               Online Reporting Module
               <span className="text-xs sm:text-sm font-bold text-emerald-300 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-400/30">
                 {userLevel === 'gp'
-                  ? 'గ్రామ పంచాయతీ కార్యదర్శి కన్సోల్'
+                  ? tx(isEn, 'Gram Panchayat Secretary Console', 'గ్రామ పంచాయతీ కార్యదర్శి కన్సోల్')
                   : userLevel === 'mandal'
-                    ? 'మండల్ పంచాయతీ ఆఫీసర్ (MPO) కన్సోల్'
+                    ? tx(isEn, 'Mandal Panchayat Officer (MPO) Console', 'మండల్ పంచాయతీ ఆఫీసర్ (MPO) కన్సోల్')
                     : userLevel === 'dlpo'
-                      ? 'డివిజనల్ పంచాయతీ ఆఫీసర్ (DLPO) కన్సోల్'
-                      : 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO) కన్సోల్'}
+                      ? tx(isEn, 'Divisional Panchayat Officer (DLPO) Console', 'డివిజనల్ పంచాయతీ ఆఫీసర్ (DLPO) కన్సోల్')
+                      : tx(isEn, 'District Panchayat Officer (DPO) Console', 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO) కన్సోల్')}
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 font-medium mt-1.5 max-w-2xl leading-relaxed">
-              తెలంగాణ e-Panchayat లైవ్ డిపార్ట్‌మెంటల్ సెషన్: జీరో-వెయిట్ రోబోట్ ఇంజిన్ ద్వారా ఆటోమేటిక్ క్యాప్చా సొల్యూషన్, రియల్ SMS OTP మరియు GM-R 14.1 బ్యాలెన్స్ ఎంట్రీ కన్సోల్.
+              {tx(isEn, 'Telangana e-Panchayat Live Departmental Session: Zero-wait Robot Engine for automatic Captcha resolution, real SMS OTP, and GM-R 14.1 balance entry console.', 'తెలంగాణ e-Panchayat లైవ్ డిపార్ట్‌మెంటల్ సెషన్: జీరో-వెయిట్ రోబోట్ ఇంజిన్ ద్వారా ఆటోమేటిక్ క్యాప్చా సొల్యూషన్, రియల్ SMS OTP మరియు GM-R 14.1 బ్యాలెన్స్ ఎంట్రీ కన్సోల్.')}
             </p>
           </div>
           {(isSuperAdmin || checkAdminAccess()) && !embeddedInAdmin && (
@@ -1347,12 +1349,12 @@ export function OnlinePortalSuite({
                   <span className="text-slate-500">•</span>
                   <span className="text-amber-300 font-bold">
                     {userLevel === 'gp'
-                      ? 'పంచాయతీ కార్యదర్శి (Panchayat Secretary)'
+                      ? tx(isEn, 'Panchayat Secretary', 'పంచాయతీ కార్యదర్శి (Panchayat Secretary)')
                       : userLevel === 'mandal'
-                        ? 'మండల్ పంచాయతీ ఆఫీసర్ (MPO)'
+                        ? tx(isEn, 'Mandal Panchayat Officer (MPO)', 'మండల్ పంచాయతీ ఆఫీసర్ (MPO)')
                         : userLevel === 'dlpo'
-                          ? 'డివిజనల్ పంచాయతీ ఆఫీసర్ (DLPO)'
-                          : 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO)'}
+                          ? tx(isEn, 'Divisional Panchayat Officer (DLPO)', 'డివిజనల్ పంచాయతీ ఆఫీసర్ (DLPO)')
+                          : tx(isEn, 'District Panchayat Officer (DPO)', 'జిల్లా పంచాయతీ ఆఫీసర్ (DPO)')}
                   </span>
                   <span className="text-slate-500">•</span>
                   <span className="text-emerald-300 font-bold">
@@ -1361,7 +1363,7 @@ export function OnlinePortalSuite({
                       : userLevel === 'mandal'
                         ? mandalName
                         : userLevel === 'dlpo'
-                          ? 'డివిజన్ పరిధి (Division Level)'
+                          ? tx(isEn, 'Division Level', 'డివిజన్ పరిధి (Division Level)')
                           : districtName}
                   </span>
                   <span className="text-slate-500">•</span>
@@ -1369,9 +1371,9 @@ export function OnlinePortalSuite({
                 </div>
                 <div className="text-[11px] font-medium text-slate-300 mt-1 flex items-center gap-2 flex-wrap">
                   <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                  <span>పోర్టల్: <strong>epanchayat.telangana.gov.in</strong> (లైవ్ రోబోట్ సెషన్)</span>
+                  <span>{tx(isEn, 'Portal:', 'పోర్టల్:')} <strong>epanchayat.telangana.gov.in</strong> ({tx(isEn, 'Live Robot Session', 'లైవ్ రోబోట్ సెషన్')})</span>
                   <span className="text-slate-500">|</span>
-                  <span className="text-slate-300">తేదీ: {new Date().toLocaleDateString('te-IN', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+                  <span className="text-slate-300">{tx(isEn, 'Date:', 'తేదీ:')} {new Date().toLocaleDateString(isEn ? 'en-IN' : 'te-IN', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
                 </div>
               </div>
             </div>
@@ -1411,25 +1413,25 @@ export function OnlinePortalSuite({
                 {userLevel === 'gp' && (
                   <span className="flex items-center gap-1.5 text-emerald-400">
                     <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                    <span>లాగిన్ స్థాయి: <strong>గ్రామ పంచాయతీ (PS / GP)</strong></span>
+                    <span>{tx(isEn, 'Login Level:', 'లాగిన్ స్థాయి:')} <strong>{tx(isEn, 'Gram Panchayat (PS / GP)', 'గ్రామ పంచాయతీ (PS / GP)')}</strong></span>
                   </span>
                 )}
                 {userLevel === 'mandal' && (
                   <span className="flex items-center gap-1.5 text-blue-400">
                     <span className="w-2 h-2 rounded-full bg-blue-400"></span>
-                    <span>లాగిన్ స్థాయి: <strong>మండల స్థాయి (MPO Console)</strong></span>
+                    <span>{tx(isEn, 'Login Level:', 'లాగిన్ స్థాయి:')} <strong>{tx(isEn, 'Mandal Level (MPO Console)', 'మండల స్థాయి (MPO Console)')}</strong></span>
                   </span>
                 )}
                 {userLevel === 'dlpo' && (
                   <span className="flex items-center gap-1.5 text-amber-400">
                     <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                    <span>లాగిన్ స్థాయి: <strong>డివిజనల్ స్థాయి (DLPO Console)</strong></span>
+                    <span>{tx(isEn, 'Login Level:', 'లాగిన్ స్థాయి:')} <strong>{tx(isEn, 'Divisional Level (DLPO Console)', 'డివిజనల్ స్థాయి (DLPO Console)')}</strong></span>
                   </span>
                 )}
                 {userLevel === 'district' && (
                   <span className="flex items-center gap-1.5 text-purple-400">
                     <span className="w-2 h-2 rounded-full bg-purple-400"></span>
-                    <span>లాగిన్ స్థాయి: <strong>జిల్లా స్థాయి (DPO Console)</strong></span>
+                    <span>{tx(isEn, 'Login Level:', 'లాగిన్ స్థాయి:')} <strong>{tx(isEn, 'District Level (DPO Console)', 'జిల్లా స్థాయి (DPO Console)')}</strong></span>
                   </span>
                 )}
               </div>
@@ -1474,7 +1476,7 @@ export function OnlinePortalSuite({
                     className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
                   >
                     <LogOut size={13} />
-                    <span>లాగౌట్</span>
+                    <span>{tx(isEn, 'Logout', 'లాగౌట్')}</span>
                   </button>
                 )}
               </div>
@@ -1486,56 +1488,56 @@ export function OnlinePortalSuite({
             {[
               { 
                 id: 'full_portal', 
-                label: '🌐 పూర్తి e-Panchayat పోర్టల్', 
+                label: tx(isEn, '🌐 Full e-Panchayat Portal', '🌐 పూర్తి e-Panchayat పోర్టల్'), 
                 sub: 'Full Live Official Access', 
                 icon: Globe, 
                 color: 'border-emerald-600 bg-emerald-50/80 text-emerald-950' 
               },
               { 
                 id: 'balance_14_1', 
-                label: userLevel === 'gp' ? 'GM-R 14.1 బ్యాలెన్స్ నివేదిక' : 'GM-R 14.2 GP బ్యాలెన్స్ ఎంట్రీ', 
-                sub: userLevel === 'gp' ? 'Reports on Balances (6 ఖాతాలు)' : 'Data Entered GPs Monitor', 
+                label: userLevel === 'gp' ? tx(isEn, 'GM-R 14.1 Balance Report', 'GM-R 14.1 బ్యాలెన్స్ నివేదిక') : tx(isEn, 'GM-R 14.2 GP Balance Entry', 'GM-R 14.2 GP బ్యాలెన్స్ ఎంట్రీ'), 
+                sub: userLevel === 'gp' ? tx(isEn, 'Reports on Balances (6 Accounts)', 'Reports on Balances (6 ఖాతాలు)') : 'Data Entered GPs Monitor', 
                 icon: FileSpreadsheet, 
                 color: 'border-emerald-500 bg-emerald-50/70 text-emerald-900' 
               },
               { 
                 id: 'thursday_entry', 
-                label: 'గురువారం కొత్త ఎంట్రీ', 
+                label: tx(isEn, 'Thursday Balance Entry', 'గురువారం కొత్త ఎంట్రీ'), 
                 sub: 'Fresh Weekly Balance Form', 
                 icon: PlusCircle, 
                 color: 'border-amber-500 bg-amber-50/70 text-amber-900' 
               },
               { 
                 id: 'tax_dcb', 
-                label: 'హౌస్ టాక్స్ DCB నివేదిక', 
+                label: tx(isEn, 'House Tax DCB Report', 'హౌస్ టాక్స్ DCB నివేదిక'), 
                 sub: '100% Live Scraped (No Excel)', 
                 icon: Building, 
                 color: 'border-cyan-500 bg-cyan-50/70 text-cyan-900' 
               },
               { 
                 id: 'dsr', 
-                label: userLevel === 'gp' ? 'GP DSR హాజరు స్టేటస్' : '14-కాలమ్ DSR స్టేట్ మ్యాట్రిక్స్', 
+                label: userLevel === 'gp' ? tx(isEn, 'GP DSR Attendance Status', 'GP DSR హాజరు స్టేటస్') : tx(isEn, '14-Column DSR State Matrix', '14-కాలమ్ DSR స్టేట్ మ్యాట్రిక్స్'), 
                 sub: userLevel === 'gp' ? 'GM-R 1.2.7 Secretary Log' : 'Mandal/District Attendance', 
                 icon: BarChart3, 
                 color: 'border-blue-500 bg-blue-50/70 text-blue-900' 
               },
               { 
                 id: 'inspections', 
-                label: 'GP తనిఖీలు & ఆదేశాలు', 
+                label: tx(isEn, 'GP Inspections & Orders', 'GP తనిఖీలు & ఆదేశాలు'), 
                 sub: 'GM-R 39.1 Compliance Monitor', 
                 icon: Building2, 
                 color: 'border-purple-500 bg-purple-50/70 text-purple-900' 
               },
               { 
                 id: 'mas', 
-                label: 'MAS 18-ప్రగతి సూచికలు', 
+                label: tx(isEn, 'MAS 18-Progress Indicators', 'MAS 18-ప్రగతి సూచికలు'), 
                 sub: 'GM-R 5.24/5.23 Scorecard', 
                 icon: Layers, 
                 color: 'border-indigo-500 bg-indigo-50/70 text-indigo-900' 
               },
               { 
                 id: 'robot_mix', 
-                label: '⚡ రోబో మాస్టర్ మిక్స్', 
+                label: tx(isEn, '⚡ Robot Master Mix', '⚡ రోబో మాస్టర్ మిక్స్'), 
                 sub: `Auto Merge (${visibleRobotMixRecipes.length} Recipes)`, 
                 icon: Sparkles, 
                 color: 'border-amber-500 bg-amber-50/80 text-amber-950' 
@@ -1615,7 +1617,7 @@ export function OnlinePortalSuite({
                 </div>
                 <div>
                   <div className="text-xs sm:text-sm font-black leading-tight">
-                    ➕ కొత్త Module యాడ్ చేయి
+                    {tx(isEn, '+ Add New Module', '➕ కొత్త Module యాడ్ చేయి')}
                   </div>
                   <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
                     Add Module / Link / Report
@@ -1633,14 +1635,14 @@ export function OnlinePortalSuite({
                   <Link2 size={14} className="text-emerald-600" />
                   <span>
                     {userLevel === 'gp'
-                      ? 'PS (GP) స్థాయి రిపోర్ట్స్ & ఎంట్రీలు'
+                      ? tx(isEn, 'PS (GP) Level Reports & Entries', 'PS (GP) స్థాయి రిపోర్ట్స్ & ఎంట్రీలు')
                       : userLevel === 'mandal'
-                      ? 'MPO స్థాయి రిపోర్ట్స్ & ఎంట్రీలు'
-                      : 'DPO స్థాయి రిపోర్ట్స్ & ఎంట్రీలు'}
+                      ? tx(isEn, 'MPO Level Reports & Entries', 'MPO స్థాయి రిపోర్ట్స్ & ఎంట్రీలు')
+                      : tx(isEn, 'DPO Level Reports & Entries', 'DPO స్థాయి రిపోర్ట్స్ & ఎంట్రీలు')}
                   </span>
                 </div>
                 <span className="text-[11px] font-bold text-slate-500">
-                  {visibleCustomLinks.length} లింక్‌లు అందుబాటులో ఉన్నాయి
+                  {tx(isEn, `${visibleCustomLinks.length} links available`, `${visibleCustomLinks.length} లింక్‌లు అందుబాటులో ఉన్నాయి`)}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -1684,7 +1686,7 @@ export function OnlinePortalSuite({
                 type="text"
                 value={reportSearch}
                 onChange={(e) => setReportSearch(e.target.value)}
-                placeholder="ఖాతా, గ్రామం లేదా మండలం పేరుతో ఫిల్టర్..."
+                placeholder={tx(isEn, "Filter by account, village, or mandal...", "ఖాతా, గ్రామం లేదా మండలం పేరుతో ఫిల్టర్...")}
                 className="w-full px-3.5 py-2 pl-9 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all"
               />
               <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
@@ -1698,7 +1700,7 @@ export function OnlinePortalSuite({
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all border border-slate-300 cursor-pointer flex items-center gap-1.5"
               >
                 <RefreshCw size={13} className={isScrapingLive ? "animate-spin text-blue-600" : ""} />
-                <span>{isScrapingLive ? "లైవ్ డేటా వస్తోంది..." : "రిఫ్రెష్ డేటా"}</span>
+                <span>{isScrapingLive ? tx(isEn, "Fetching Live Data...", "లైవ్ డేటా వస్తోంది...") : tx(isEn, "Refresh Data", "రిఫ్రెష్ డేటా")}</span>
               </button>
               <button
                 type="button"
@@ -1706,7 +1708,7 @@ export function OnlinePortalSuite({
                 className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-md shadow-emerald-600/20 cursor-pointer flex items-center gap-1.5"
               >
                 <Download size={13} />
-                <span>Excel డౌన్‌లోడ్ (.xlsx)</span>
+                <span>{tx(isEn, "Download Excel (.xlsx)", "Excel డౌన్‌లోడ్ (.xlsx)")}</span>
               </button>
             </div>
           </div>
@@ -1715,7 +1717,7 @@ export function OnlinePortalSuite({
           {isScrapingLive && (
             <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl space-y-2 animate-pulse">
               <div className="flex justify-between text-xs font-bold text-blue-900">
-                <span>🤖 రోబోట్ e-Panchayat సర్వర్ నుండి తాజా రికార్డులను సేకరిస్తోంది...</span>
+                <span>{tx(isEn, "🤖 Robot is fetching latest records from e-Panchayat server...", "🤖 రోబోట్ e-Panchayat సర్వర్ నుండి తాజా రికార్డులను సేకరిస్తోంది...")}</span>
                 <span>{scrapeProgress}%</span>
               </div>
               <div className="w-full h-2 bg-blue-200 rounded-full overflow-hidden">
@@ -1770,7 +1772,7 @@ export function OnlinePortalSuite({
                     className="px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-2 cursor-pointer shadow-sm"
                   >
                     <Globe size={15} />
-                    <span>⚡ Live Portal Proxy లో రిపోర్ట్ ఓపెన్ చేయండి</span>
+                    <span>{tx(isEn, "⚡ Open Report in Live Portal Proxy", "⚡ Live Portal Proxy లో రిపోర్ట్ ఓపెన్ చేయండి")}</span>
                   </button>
                   <a
                     href={normalizeEpanchayatTarget(activeCustomModule.targetUrl)}
@@ -1784,7 +1786,7 @@ export function OnlinePortalSuite({
                 </div>
               ) : (
                 <div className="text-xs text-slate-500 font-semibold">
-                  ఈ కస్టమ్ మాడ్యూల్ కోసం అడ్మిన్ ప్యానెల్ నుండి టార్గెట్ URL లేదా లింక్స్ జతచేయవచ్చు.
+                  {tx(isEn, "You can attach a target URL or report links for this custom module from the Admin Panel.", "ఈ కస్టమ్ మాడ్యూల్ కోసం అడ్మిన్ ప్యానెల్ నుండి టార్గెట్ URL లేదా లింక్స్ జతచేయవచ్చు.")}
                 </div>
               )}
             </div>
@@ -1836,7 +1838,7 @@ export function OnlinePortalSuite({
                 )
               ) : (
                 <div className="p-8 text-center text-sm text-slate-600">
-                  దయచేసి ముందుగా OTP తో లాగిన్ అవ్వండి.
+                  {tx(isEn, "Please login with OTP first.", "దయచేసి ముందుగా OTP తో లాగిన్ అవ్వండి.")}
                 </div>
               )}
             </div>
@@ -1850,20 +1852,20 @@ export function OnlinePortalSuite({
                   <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
                     <span>{userLevel === 'gp' ? 'GM-R 14.1 : Reports on Balances of GP Account' : 'GM-R 14.2 : Report on Data Entered GPs (6 Accounts Monitor)'}</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
-                      {userLevel === 'gp' ? 'అధికారిక నిధుల నివేదిక' : userLevel === 'mandal' ? 'మండల స్థాయి పర్యవేక్షణ' : 'జిల్లా స్థాయి సమ్మరీ'}
+                      {userLevel === 'gp' ? tx(isEn, 'Official Funds Report', 'అధికారిక నిధుల నివేదిక') : userLevel === 'mandal' ? tx(isEn, 'Mandal Level Monitoring', 'మండల స్థాయి పర్యవేక్షణ') : tx(isEn, 'District Level Summary', 'జిల్లా స్థాయి సమ్మరీ')}
                     </span>
                   </h3>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
                     {userLevel === 'gp' 
-                      ? `${gpName} — గత గురువారం సమర్పించిన 6 ప్రధాన ప్రభుత్వ ఖాతాల బ్యాలెన్స్ నిల్వలు.` 
+                      ? tx(isEn, `${gpName} — Balance reserves of 6 major government accounts submitted last Thursday.`, `${gpName} — గత గురువారం సమర్పించిన 6 ప్రధాన ప్రభుత్వ ఖాతాల బ్యాలెన్స్ నిల్వలు.`)
                       : userLevel === 'mandal'
-                      ? `${mandalName} — మండల పరిధిలోని అన్ని గ్రామ పంచాయతీల 6 ఖాతాల ఎంట్రీ స్థితి.`
-                      : `${districtName} — జిల్లా వ్యాప్తంగా అన్ని మండలాల బ్యాలెన్స్ ఎంట్రీ అబ్‌స్ట్రాక్ట్.`}
+                      ? tx(isEn, `${mandalName} — 6-account entry status of all Gram Panchayats across the mandal.`, `${mandalName} — మండల పరిధిలోని అన్ని గ్రామ పంచాయతీల 6 ఖాతాల ఎంట్రీ స్థితి.`)
+                      : tx(isEn, `${districtName} — District-wide Mandal balance entry abstract.`, `${districtName} — జిల్లా వ్యాప్తంగా అన్ని మండలాల బ్యాలెన్స్ ఎంట్రీ అబ్‌స్ట్రాక్ట్.`)}
                   </p>
                 </div>
                 {userLevel === 'gp' && (
                   <div className="text-right">
-                    <div className="text-xs font-bold text-slate-500">మొత్తం ముగింపు నిల్వ (Closing Balance)</div>
+                    <div className="text-xs font-bold text-slate-500">{tx(isEn, 'Total Closing Balance', 'మొత్తం ముగింపు నిల్వ (Closing Balance)')}</div>
                     <div className="text-lg font-black text-emerald-700 font-mono">
                       ₹{balance14_1Totals.closing.toLocaleString('en-IN')}
                     </div>
@@ -1878,14 +1880,14 @@ export function OnlinePortalSuite({
                     <thead>
                       <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                         <th className="p-3 text-center w-12 border-r border-slate-700">Sl. No</th>
-                        <th className="p-3 border-r border-slate-700">పథకం / ఖాతా పేరు (6 Official Accounts)</th>
-                        <th className="p-3 text-center border-r border-slate-700">బ్యాంక్ ఖాతా (Bank A/C)</th>
-                        <th className="p-3 text-right border-r border-slate-700 bg-slate-800">ప్రారంభ నిల్వ (Opening)</th>
-                        <th className="p-3 text-right border-r border-slate-700 bg-blue-950 text-blue-200">జమలు (Receipts)</th>
-                        <th className="p-3 text-right border-r border-slate-700 bg-rose-950 text-rose-200">ఖర్చులు (Expenditure)</th>
-                        <th className="p-3 text-right border-r border-slate-700 bg-emerald-950 text-emerald-300">ముగింపు నిల్వ (Closing)</th>
-                        <th className="p-3 text-right border-r border-slate-700">మిగులు నిధులు (Unspent)</th>
-                        <th className="p-3 text-center">ఎంట్రీ స్థితి</th>
+                        <th className="p-3 border-r border-slate-700">{tx(isEn, 'Scheme / Account Name (6 Official Accounts)', 'పథకం / ఖాతా పేరు (6 Official Accounts)')}</th>
+                        <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Bank Account', 'బ్యాంక్ ఖాతా (Bank A/C)')}</th>
+                        <th className="p-3 text-right border-r border-slate-700 bg-slate-800">{tx(isEn, 'Opening Balance', 'ప్రారంభ నిల్వ (Opening)')}</th>
+                        <th className="p-3 text-right border-r border-slate-700 bg-blue-950 text-blue-200">{tx(isEn, 'Receipts', 'జమలు (Receipts)')}</th>
+                        <th className="p-3 text-right border-r border-slate-700 bg-rose-950 text-rose-200">{tx(isEn, 'Expenditure', 'ఖర్చులు (Expenditure)')}</th>
+                        <th className="p-3 text-right border-r border-slate-700 bg-emerald-950 text-emerald-300">{tx(isEn, 'Closing Balance', 'ముగింపు నిల్వ (Closing)')}</th>
+                        <th className="p-3 text-right border-r border-slate-700">{tx(isEn, 'Unspent Grants', 'మిగులు నిధులు (Unspent)')}</th>
+                        <th className="p-3 text-center">{tx(isEn, 'Entry Status', 'ఎంట్రీ స్థితి')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 font-medium">
@@ -1893,8 +1895,8 @@ export function OnlinePortalSuite({
                         <tr key={r.id} className="hover:bg-slate-50 transition-colors">
                           <td className="p-2.5 text-center text-slate-500 border-r border-slate-200">{i + 1}</td>
                           <td className="p-2.5 border-r border-slate-200">
-                            <div className="font-black text-slate-900">{r.schemeTel}</div>
-                            <div className="text-[10px] text-slate-500 font-medium">{r.scheme}</div>
+                            <div className="font-black text-slate-900">{isEn ? r.scheme : r.schemeTel}</div>
+                            {!isEn && <div className="text-[10px] text-slate-500 font-medium">{r.scheme}</div>}
                           </td>
                           <td className="p-2.5 text-center font-mono text-slate-700 border-r border-slate-200">
                             <span className="px-2 py-0.5 rounded bg-slate-100 font-bold">{r.bankName} {r.acNo}</span>
@@ -1917,7 +1919,7 @@ export function OnlinePortalSuite({
                           <td className="p-2.5 text-center">
                             <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center justify-center gap-1">
                               <Check size={11} />
-                              <span>సమర్పించబడింది</span>
+                              <span>{tx(isEn, 'Submitted', 'సమర్పించబడింది')}</span>
                             </span>
                           </td>
                         </tr>
@@ -1926,7 +1928,7 @@ export function OnlinePortalSuite({
                     <tfoot>
                       <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-800">
                         <td colSpan={3} className="p-3 text-center border-r border-slate-700 tracking-wider">
-                          మొత్తం జీపీ నిధుల నిల్వ (Total GP Balances)
+                          {tx(isEn, 'Total GP Balances', 'మొత్తం జీపీ నిధుల నిల్వ (Total GP Balances)')}
                         </td>
                         <td className="p-3 text-right font-mono border-r border-slate-700">
                           ₹{balance14_1Totals.opening.toLocaleString('en-IN')}
@@ -1959,15 +1961,15 @@ export function OnlinePortalSuite({
                     <thead>
                       <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                         <th className="p-3 text-center w-12 border-r border-slate-700">Sl. No</th>
-                        <th className="p-3 border-r border-slate-700">గ్రామ పంచాయతీ (Gram Panchayat)</th>
-                        <th className="p-3 text-center border-r border-slate-700">ఎంట్రీ స్థితి</th>
-                        <th className="p-3 text-center border-r border-slate-700">GP PD ఖాతా</th>
+                        <th className="p-3 border-r border-slate-700">{tx(isEn, 'Gram Panchayat', 'గ్రామ పంచాయతీ (Gram Panchayat)')}</th>
+                        <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Entry Status', 'ఎంట్రీ స్థితి')}</th>
+                        <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'GP PD Account', 'GP PD ఖాతా')}</th>
                         <th className="p-3 text-center border-r border-slate-700">TG-bPASS</th>
                         <th className="p-3 text-center border-r border-slate-700">15th FC Tied</th>
                         <th className="p-3 text-center border-r border-slate-700">15th FC Untied</th>
                         <th className="p-3 text-center border-r border-slate-700">VWSC (SBM)</th>
                         <th className="p-3 text-center border-r border-slate-700">MGNREGS</th>
-                        <th className="p-3">పెండింగ్ ఖాతాలు / రిమార్కులు</th>
+                        <th className="p-3">{tx(isEn, 'Pending Accounts / Remarks', 'పెండింగ్ ఖాతాలు / రిమార్కులు')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 font-medium">
@@ -1979,7 +1981,7 @@ export function OnlinePortalSuite({
                             <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${
                               r.entered ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
                             }`}>
-                              {r.entered ? 'సమర్పించారు' : 'పెండింగ్'}
+                              {r.entered ? tx(isEn, 'Submitted', 'సమర్పించారు') : tx(isEn, 'Pending', 'పెండింగ్')}
                             </span>
                           </td>
                           <td className="p-2.5 text-center font-bold border-r border-slate-200">{r.gpPd === 'Yes' ? '✅' : '❌'}</td>
@@ -1990,7 +1992,7 @@ export function OnlinePortalSuite({
                           <td className="p-2.5 text-center font-bold border-r border-slate-200">{r.mgnregs === 'Yes' ? '✅' : '❌'}</td>
                           <td className="p-2.5 text-xs">
                             {r.missing.length > 0 ? (
-                              <span className="text-rose-700 font-bold">మిస్సింగ్: {r.missing.join(", ")}</span>
+                              <span className="text-rose-700 font-bold">{tx(isEn, 'Missing:', 'మిస్సింగ్:')} {r.missing.join(", ")}</span>
                             ) : (
                               <span className="text-slate-500 font-mono text-[11px]">{r.updatedOn}</span>
                             )}
@@ -2009,14 +2011,14 @@ export function OnlinePortalSuite({
                     <div className="space-y-3">
                       <div className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-xl">
                         <div className="text-xs font-black text-blue-950">
-                          📍 {selectedMandalForDrilldown} మండల పరిధిలోని గ్రామ పంచాయతీల బ్యాలెన్స్ రిపోర్ట్
+                          {tx(isEn, `📍 Gram Panchayats Balance Report under ${selectedMandalForDrilldown}`, `📍 ${selectedMandalForDrilldown} మండల పరిధిలోని గ్రామ పంచాయతీల బ్యాలెన్స్ రిపోర్ట్`)}
                         </div>
                         <button
                           type="button"
                           onClick={() => setSelectedMandalForDrilldown(null)}
                           className="px-3 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-xs font-bold text-slate-800 cursor-pointer"
                         >
-                          ← తిరిగి జిల్లా అబ్‌స్ట్రాక్ట్‌కి వెళ్లండి
+                          {tx(isEn, '← Back to District Abstract', '← తిరిగి జిల్లా అబ్‌స్ట్రాక్ట్‌కి వెళ్లండి')}
                         </button>
                       </div>
 
@@ -2026,15 +2028,15 @@ export function OnlinePortalSuite({
                           <thead>
                             <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                               <th className="p-3 text-center w-12 border-r border-slate-700">#</th>
-                              <th className="p-3 border-r border-slate-700">గ్రామ పంచాయతీ</th>
-                              <th className="p-3 text-center border-r border-slate-700">ఎంట్రీ స్థితి</th>
+                              <th className="p-3 border-r border-slate-700">{tx(isEn, 'Gram Panchayat', 'గ్రామ పంచాయతీ')}</th>
+                              <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Entry Status', 'ఎంట్రీ స్థితి')}</th>
                               <th className="p-3 text-center border-r border-slate-700">GP PD</th>
                               <th className="p-3 text-center border-r border-slate-700">TG-bPASS</th>
                               <th className="p-3 text-center border-r border-slate-700">15th FC Tied</th>
                               <th className="p-3 text-center border-r border-slate-700">15th FC Untied</th>
                               <th className="p-3 text-center border-r border-slate-700">VWSC</th>
                               <th className="p-3 text-center border-r border-slate-700">MGNREGS</th>
-                              <th className="p-3">రిమార్కులు</th>
+                              <th className="p-3">{tx(isEn, 'Remarks', 'రిమార్కులు')}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-200 font-medium">
@@ -2068,15 +2070,15 @@ export function OnlinePortalSuite({
                         <thead>
                           <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                             <th className="p-3 text-center w-12 border-r border-slate-700">Sl. No</th>
-                            <th className="p-3 border-r border-slate-700">మండలం పేరు (క్లిక్ చేసి GP లిస్ట్ చూడండి)</th>
-                            <th className="p-3 text-center border-r border-slate-700">మొత్తం జీపీలు</th>
-                            <th className="p-3 text-center border-r border-slate-700 bg-emerald-950 text-emerald-200">నమోదైనవి</th>
-                            <th className="p-3 text-center border-r border-slate-700 bg-rose-950 text-rose-200">పెండింగ్</th>
-                            <th className="p-3 text-center border-r border-slate-700 bg-blue-950 text-blue-200">శాతం (%)</th>
+                            <th className="p-3 border-r border-slate-700">{tx(isEn, 'Mandal Name (Click to view GPs)', 'మండలం పేరు (క్లిక్ చేసి GP లిస్ట్ చూడండి)')}</th>
+                            <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Total GPs', 'మొత్తం జీపీలు')}</th>
+                            <th className="p-3 text-center border-r border-slate-700 bg-emerald-950 text-emerald-200">{tx(isEn, 'Entered', 'నమోదైనవి')}</th>
+                            <th className="p-3 text-center border-r border-slate-700 bg-rose-950 text-rose-200">{tx(isEn, 'Pending', 'పెండింగ్')}</th>
+                            <th className="p-3 text-center border-r border-slate-700 bg-blue-950 text-blue-200">{tx(isEn, 'Percentage (%)', 'శాతం (%)')}</th>
                             <th className="p-3 text-center border-r border-slate-700">GP PD</th>
                             <th className="p-3 text-center border-r border-slate-700">TG-bPASS</th>
                             <th className="p-3 text-center border-r border-slate-700">15th FC</th>
-                            <th className="p-3 text-center">చర్య</th>
+                            <th className="p-3 text-center">{tx(isEn, 'Action', 'చర్య')}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-200 font-medium">
@@ -2112,7 +2114,7 @@ export function OnlinePortalSuite({
                                   onClick={() => setSelectedMandalForDrilldown(r.mandal)}
                                   className="px-2.5 py-1 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[11px] font-bold cursor-pointer"
                                 >
-                                  వివరాలు చూడండి
+                                  {tx(isEn, 'View Details', 'వివరాలు చూడండి')}
                                 </button>
                               </td>
                             </tr>
@@ -2134,13 +2136,13 @@ export function OnlinePortalSuite({
               <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
-                    <span>గురువారం కొత్త బ్యాలెన్స్ ఎంట్రీ ఫారమ్ (6 Accounts Fresh Form)</span>
+                    <span>{tx(isEn, 'Thursday New Balance Entry Form (6 Accounts Fresh Form)', 'గురువారం కొత్త బ్యాలెన్స్ ఎంట్రీ ఫారమ్ (6 Accounts Fresh Form)')}</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-black">
-                      ఈ వారం ఫ్రెష్ ఎంట్రీ
+                      {tx(isEn, "This Week's Fresh Entry", 'ఈ వారం ఫ్రెష్ ఎంట్రీ')}
                     </span>
                   </h3>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    {gpName} — గత వారం క్లోజింగ్ బ్యాలెన్స్ ఆధారంగా ఈ వారం వచ్చిన ఆదాయం మరియు ఖర్చులను నమోదు చేయండి.
+                    {tx(isEn, `${gpName} — Enter this week's receipts and expenditure based on last week's closing balance.`, `${gpName} — గత వారం క్లోజింగ్ బ్యాలెన్స్ ఆధారంగా ఈ వారం వచ్చిన ఆదాయం మరియు ఖర్చులను నమోదు చేయండి.`)}
                   </p>
                 </div>
 
@@ -2154,12 +2156,12 @@ export function OnlinePortalSuite({
                     {isSubmittingFreshEntry ? (
                       <>
                         <RotateCw size={14} className="animate-spin" />
-                        <span>e-Panchayat లోకి సేవ్ అవుతోంది...</span>
+                        <span>{tx(isEn, 'Saving to e-Panchayat...', 'e-Panchayat లోకి సేవ్ అవుతోంది...')}</span>
                       </>
                     ) : (
                       <>
                         <Save size={14} />
-                        <span>e-Panchayat లోకి సమర్పించండి</span>
+                        <span>{tx(isEn, 'Submit to e-Panchayat', 'e-Panchayat లోకి సమర్పించండి')}</span>
                       </>
                     )}
                   </button>
@@ -2172,19 +2174,19 @@ export function OnlinePortalSuite({
                   <thead>
                     <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                       <th className="p-3 text-center w-12 border-r border-slate-700">Sl. No</th>
-                      <th className="p-3 border-r border-slate-700">పథకం / ఖాతా పేరు (6 Official Accounts)</th>
-                      <th className="p-3 text-center border-r border-slate-700">ఖాతా నంబర్</th>
+                      <th className="p-3 border-r border-slate-700">{tx(isEn, 'Scheme / Account Name (6 Official Accounts)', 'పథకం / ఖాతా పేరు (6 Official Accounts)')}</th>
+                      <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Account Number', 'ఖాతా నంబర్')}</th>
                       <th className="p-3 text-right border-r border-slate-700 bg-slate-800">
-                        ప్రారంభ నిల్వ (Last Wk Closing)
+                        {tx(isEn, 'Opening Balance (Last Wk Closing)', 'ప్రారంభ నిల్వ (Last Wk Closing)')}
                       </th>
                       <th className="p-3 text-center border-r border-slate-700 bg-blue-950 text-blue-200 w-36">
-                        ఈ వారం జమలు (Receipts ₹)
+                        {tx(isEn, "This Week's Receipts (₹)", 'ఈ వారం జమలు (Receipts ₹)')}
                       </th>
                       <th className="p-3 text-center border-r border-slate-700 bg-rose-950 text-rose-200 w-36">
-                        ఈ వారం ఖర్చులు (Expenditure ₹)
+                        {tx(isEn, "This Week's Expenditure (₹)", 'ఈ వారం ఖర్చులు (Expenditure ₹)')}
                       </th>
                       <th className="p-3 text-right bg-emerald-950 text-emerald-300 w-40">
-                        కొత్త ముగింపు నిల్వ (New Closing)
+                        {tx(isEn, 'New Closing Balance', 'కొత్త ముగింపు నిల్వ (New Closing)')}
                       </th>
                     </tr>
                   </thead>
@@ -2229,7 +2231,7 @@ export function OnlinePortalSuite({
                   <tfoot>
                     <tr className="bg-slate-900 text-white font-black text-xs border-t-2 border-slate-800">
                       <td colSpan={3} className="p-3 text-center border-r border-slate-700 tracking-wider">
-                        ఈ వారం మొత్తం నిధుల స్థితి (Weekly Grand Totals)
+                        {tx(isEn, "This Week's Weekly Grand Totals", 'ఈ వారం మొత్తం నిధుల స్థితి (Weekly Grand Totals)')}
                       </td>
                       <td className="p-3 text-right font-mono border-r border-slate-700">
                         ₹{freshEntryCalculations.totOpening.toLocaleString('en-IN')}
@@ -2251,7 +2253,11 @@ export function OnlinePortalSuite({
               <div className="p-4 bg-amber-50/80 border border-amber-200/80 rounded-2xl flex items-start gap-3 text-xs text-amber-900">
                 <HelpCircle size={18} className="text-amber-700 shrink-0 mt-0.5" />
                 <div className="leading-relaxed">
-                  <strong>గమనిక:</strong> ఈ ఫారమ్‌లో మీరు నమోదు చేసిన జమలు మరియు ఖర్చులను బట్టి కొత్త ముగింపు నిల్వ ఆటోమేటిక్‌గా లెక్కించబడుతుంది. వివరాలు సరిచూసుకున్న తర్వాత <strong>"e-Panchayat లోకి సమర్పించండి"</strong> బటన్ పై క్లిక్ చేయండి.
+                  {tx(isEn, (
+                    <><strong>Note:</strong> Based on the receipts and expenditure you enter in this form, the new closing balance is calculated automatically. After verifying the details, click the <strong>"Submit to e-Panchayat"</strong> button.</>
+                  ), (
+                    <><strong>గమనిక:</strong> ఈ ఫారమ్‌లో మీరు నమోదు చేసిన జమలు మరియు ఖర్చులను బట్టి కొత్త ముగింపు నిల్వ ఆటోమేటిక్‌గా లెక్కించబడుతుంది. వివరాలు సరిచూసుకున్న తర్వాత <strong>"e-Panchayat లోకి సమర్పించండి"</strong> బటన్ పై క్లిక్ చేయండి.</>
+                  ))}
                 </div>
               </div>
             </div>
@@ -2265,13 +2271,13 @@ export function OnlinePortalSuite({
               <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
-                    <span>హౌస్ టాక్స్ డిమాండ్ కలెక్షన్ బ్యాలెన్స్ (DCB నివేదిక)</span>
+                    <span>{tx(isEn, 'House Tax Demand Collection Balance (DCB Report)', 'హౌస్ టాక్స్ డిమాండ్ కలెక్షన్ బ్యాలెన్స్ (DCB నివేదిక)')}</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800 text-[10px] font-black">
                       100% Live Portal Scrape
                     </span>
                   </h3>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    తెలంగాణ e-Panchayat పోర్టల్ (allgpdata.jsp) రియల్-టైమ్ ఆస్తి పన్ను వసూళ్ల డేటా (No Offline Excel).
+                    {tx(isEn, 'Telangana e-Panchayat portal (allgpdata.jsp) real-time property tax collection data (No Offline Excel).', 'తెలంగాణ e-Panchayat పోర్టల్ (allgpdata.jsp) రియల్-టైమ్ ఆస్తి పన్ను వసూళ్ల డేటా (No Offline Excel).')}
                   </p>
                 </div>
 
@@ -2283,7 +2289,7 @@ export function OnlinePortalSuite({
                     className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${isScrapingLive ? 'animate-spin' : ''}`} />
-                    <span>లైవ్ రీఫ్రెష్ (Sync)</span>
+                    <span>{tx(isEn, 'Live Refresh (Sync)', 'లైవ్ రీఫ్రెష్ (Sync)')}</span>
                   </button>
 
                   <button
@@ -2292,7 +2298,7 @@ export function OnlinePortalSuite({
                     className="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Excel ఎగుమతి</span>
+                    <span>{tx(isEn, 'Export Excel', 'Excel ఎగుమతి')}</span>
                   </button>
                 </div>
               </div>
@@ -2308,23 +2314,23 @@ export function OnlinePortalSuite({
                   return (
                     <>
                       <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">మొత్తం అసెస్‌మెంట్లు</div>
+                        <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">{tx(isEn, 'Total Assessments', 'మొత్తం అసెస్‌మెంట్లు')}</div>
                         <div className="text-lg font-black text-slate-900 mt-1">{totAssessments.toLocaleString('en-IN')}</div>
                       </div>
                       <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-amber-700">మొత్తం డిమాండ్</div>
+                        <div className="text-[10px] font-black uppercase tracking-wider text-amber-700">{tx(isEn, 'Total Demand', 'మొత్తం డిమాండ్')}</div>
                         <div className="text-lg font-black text-amber-900 mt-1">₹{totDemand.toLocaleString('en-IN')}</div>
                       </div>
                       <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-emerald-700">మొత్తం వసూలు</div>
+                        <div className="text-[10px] font-black uppercase tracking-wider text-emerald-700">{tx(isEn, 'Total Collection', 'మొత్తం వసూలు')}</div>
                         <div className="text-lg font-black text-emerald-900 mt-1">₹{totColl.toLocaleString('en-IN')}</div>
                       </div>
                       <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-red-700">మిగిలిన బ్యాలెన్స్</div>
+                        <div className="text-[10px] font-black uppercase tracking-wider text-red-700">{tx(isEn, 'Balance Remaining', 'మిగిలిన బ్యాలెన్స్')}</div>
                         <div className="text-lg font-black text-red-900 mt-1">₹{totBal.toLocaleString('en-IN')}</div>
                       </div>
                       <div className="p-3.5 rounded-2xl bg-cyan-50 border border-cyan-200 col-span-2 sm:col-span-1">
-                        <div className="text-[10px] font-black uppercase tracking-wider text-cyan-700">వసూలు ప్రగతి శాతం</div>
+                        <div className="text-[10px] font-black uppercase tracking-wider text-cyan-700">{tx(isEn, 'Collection Progress %', 'వసూలు ప్రగతి శాతం')}</div>
                         <div className="text-lg font-black text-cyan-900 mt-1">{collPct}%</div>
                       </div>
                     </>
@@ -2337,7 +2343,11 @@ export function OnlinePortalSuite({
                 <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-2">
                   <UserCheck className="w-4 h-4 shrink-0 text-blue-600" />
                   <span>
-                    <strong>సెక్రటరీ లాగిన్ రక్షణ:</strong> కేవలం మీ గ్రామ పంచాయతీ ({gpName}) ఆస్తి పన్ను డిమాండ్ మరియు వసూళ్ల వివరాలు మాత్రమే ఇక్కడ సురక్షితంగా ప్రదర్శించబడుతున్నాయి.
+                    {tx(isEn, (
+                      <><strong>Secretary Login Protection:</strong> Only your Gram Panchayat ({gpName}) property tax demand and collection details are securely displayed here.</>
+                    ), (
+                      <><strong>సెక్రటరీ లాగిన్ రక్షణ:</strong> కేవలం మీ గ్రామ పంచాయతీ ({gpName}) ఆస్తి పన్ను డిమాండ్ మరియు వసూళ్ల వివరాలు మాత్రమే ఇక్కడ సురక్షితంగా ప్రదర్శించబడుతున్నాయి.</>
+                    ))}
                   </span>
                 </div>
               )}
@@ -2348,17 +2358,17 @@ export function OnlinePortalSuite({
                   <thead>
                     <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                       <th className="p-3 text-center w-12 border-r border-slate-700">#</th>
-                      <th className="p-3 border-r border-slate-700">గ్రామ పంచాయతీ</th>
-                      <th className="p-3 text-right border-r border-slate-700">అసెస్‌మెంట్లు</th>
-                      <th className="p-3 text-right border-r border-slate-700">బాకీ డిమాండ్ (రూ.)</th>
-                      <th className="p-3 text-right border-r border-slate-700">ప్రస్తుత డిమాండ్ (రూ.)</th>
-                      <th className="p-3 text-right border-r border-slate-700 text-amber-300">మొత్తం డిమాండ్ (రూ.)</th>
-                      <th className="p-3 text-right border-r border-slate-700">బాకీ వసూలు (రూ.)</th>
-                      <th className="p-3 text-right border-r border-slate-700">ప్రస్తుత వసూలు (రూ.)</th>
-                      <th className="p-3 text-right border-r border-slate-700 text-emerald-300">మొత్తం వసూలు (రూ.)</th>
-                      <th className="p-3 text-right border-r border-slate-700 text-red-300">బ్యాలెన్స్ (రూ.)</th>
-                      <th className="p-3 text-center border-r border-slate-700">సాధన %</th>
-                      <th className="p-3 text-center">స్థితి</th>
+                      <th className="p-3 border-r border-slate-700">{tx(isEn, 'Gram Panchayat', 'గ్రామ పంచాయతీ')}</th>
+                      <th className="p-3 text-right border-r border-slate-700">{tx(isEn, 'Assessments', 'అసెస్‌మెంట్లు')}</th>
+                      <th className="p-3 text-right border-r border-slate-700">{tx(isEn, 'Arrear Demand (₹)', 'బాకీ డిమాండ్ (రూ.)')}</th>
+                      <th className="p-3 text-right border-r border-slate-700">{tx(isEn, 'Current Demand (₹)', 'ప్రస్తుత డిమాండ్ (రూ.)')}</th>
+                      <th className="p-3 text-right border-r border-slate-700 text-amber-300">{tx(isEn, 'Total Demand (₹)', 'మొత్తం డిమాండ్ (రూ.)')}</th>
+                      <th className="p-3 text-right border-r border-slate-700">{tx(isEn, 'Arrear Coll. (₹)', 'బాకీ వసూలు (రూ.)')}</th>
+                      <th className="p-3 text-right border-r border-slate-700">{tx(isEn, 'Current Coll. (₹)', 'ప్రస్తుత వసూలు (రూ.)')}</th>
+                      <th className="p-3 text-right border-r border-slate-700 text-emerald-300">{tx(isEn, 'Total Coll. (₹)', 'మొత్తం వసూలు (రూ.)')}</th>
+                      <th className="p-3 text-right border-r border-slate-700 text-red-300">{tx(isEn, 'Balance (₹)', 'బ్యాలెన్స్ (రూ.)')}</th>
+                      <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Achv. %', 'సాధన %')}</th>
+                      <th className="p-3 text-center">{tx(isEn, 'Status', 'స్థితి')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-medium">
@@ -2387,7 +2397,7 @@ export function OnlinePortalSuite({
                           </td>
                           <td className="p-2.5 text-center font-bold">
                             <span className={`px-2.5 py-0.5 rounded-full text-[10px] ${isHigh ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
-                              {isHigh ? 'లక్ష్యం సాధించబడింది' : 'పెండింగ్'}
+                              {isHigh ? tx(isEn, 'Target Achieved', 'లక్ష్యం సాధించబడింది') : tx(isEn, 'Pending', 'పెండింగ్')}
                             </span>
                           </td>
                         </tr>
@@ -2408,31 +2418,31 @@ export function OnlinePortalSuite({
                 <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
                   <span>GM-R 1.2.7 Daily Status Report (DSR 14-Column State Matrix)</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-black">
-                    హాజరు విశ్లేషణ
+                    {tx(isEn, 'Attendance Analysis', 'హాజరు విశ్లేషణ')}
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  ఉదయం 9 గంటల లోపు, 9-10 AM, 10-11 AM, 11-12 PM, మరియు 12 గంటల తర్వాత బయోమెట్రిక్ హాజరు రికార్డులు.
+                  {tx(isEn, 'Biometric attendance records for Before 9:00 AM, 9–10 AM, 10–11 AM, 11–12 PM, and After 12 PM.', 'ఉదయం 9 గంటల లోపు, 9-10 AM, 10-11 AM, 11-12 PM, మరియు 12 గంటల తర్వాత బయోమెట్రిక్ హాజరు రికార్డులు.')}
                 </p>
               </div>
 
               {userLevel === 'gp' ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="p-4 bg-blue-50/60 border border-blue-200/80 rounded-2xl">
-                    <div className="text-[11px] font-bold text-slate-500">తేదీ &amp; వారం</div>
+                    <div className="text-[11px] font-bold text-slate-500">{tx(isEn, 'Date & Day', 'తేదీ & వారం')}</div>
                     <div className="text-sm font-black text-slate-900 mt-1">Today</div>
                   </div>
                   <div className="p-4 bg-emerald-50/60 border border-emerald-200/80 rounded-2xl">
-                    <div className="text-[11px] font-bold text-slate-500">లాగిన్ సమయం</div>
+                    <div className="text-[11px] font-bold text-slate-500">{tx(isEn, 'Login Time', 'లాగిన్ సమయం')}</div>
                     <div className="text-sm font-black text-emerald-800 font-mono mt-1">08:48 AM</div>
                   </div>
                   <div className="p-4 bg-purple-50/60 border border-purple-200/80 rounded-2xl">
-                    <div className="text-[11px] font-bold text-slate-500">హాజరు స్థితి</div>
-                    <div className="text-sm font-black text-purple-900 mt-1">సకాలంలో హాజరయ్యారు (Before 9:00 AM)</div>
+                    <div className="text-[11px] font-bold text-slate-500">{tx(isEn, 'Attendance Status', 'హాజరు స్థితి')}</div>
+                    <div className="text-sm font-black text-purple-900 mt-1">{tx(isEn, 'Attended On Time (Before 9:00 AM)', 'సకాలంలో హాజరయ్యారు (Before 9:00 AM)')}</div>
                   </div>
                   <div className="p-4 bg-amber-50/60 border border-amber-200/80 rounded-2xl">
-                    <div className="text-[11px] font-bold text-slate-500">బయోమెట్రిక్ క్యాప్చర్</div>
-                    <div className="text-sm font-black text-amber-900 mt-1">రికార్డ్ అయింది (Verified)</div>
+                    <div className="text-[11px] font-bold text-slate-500">{tx(isEn, 'Biometric Capture', 'బయోమెట్రిక్ క్యాప్చర్')}</div>
+                    <div className="text-sm font-black text-amber-900 mt-1">{tx(isEn, 'Recorded (Verified)', 'రికార్డ్ అయింది (Verified)')}</div>
                   </div>
                 </div>
               ) : (
@@ -2492,20 +2502,20 @@ export function OnlinePortalSuite({
                   <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
                     <span>GM-R 39.1 GP Inspection &amp; Compliance Monitor</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black">
-                      {userLevel === 'gp' ? 'గ్రామ పంచాయతీ తనిఖీ రికార్డు (GP View Only)' : userLevel === 'mandal' ? 'మండల స్థాయి తనిఖీలు' : 'జిల్లా స్థాయి తనిఖీలు'}
+                      {userLevel === 'gp' ? tx(isEn, 'Gram Panchayat Inspection Record (GP View Only)', 'గ్రామ పంచాయతీ తనిఖీ రికార్డు (GP View Only)') : userLevel === 'mandal' ? tx(isEn, 'Mandal Level Inspections', 'మండల స్థాయి తనిఖీలు') : tx(isEn, 'District Level Inspections', 'జిల్లా స్థాయి తనిఖీలు')}
                     </span>
                   </h3>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
                     {userLevel === 'gp' 
-                      ? `${gpName} — DLPO, DPO మరియు MPO అధికారుల తనిఖీ తేదీలు, సూచనలు మరియు పరిష్కారాల స్టేటస్.` 
+                      ? tx(isEn, `${gpName} — DLPO, DPO & MPO inspection dates, instructions, and resolution status.`, `${gpName} — DLPO, DPO మరియు MPO అధికారుల తనిఖీ తేదీలు, సూచనలు మరియు పరిష్కారాల స్టేటస్.`)
                       : userLevel === 'mandal'
-                      ? `${mandalName} — మండల పరిధిలోని గ్రామ పంచాయతీల తనిఖీ రికార్డులు.`
-                      : `${districtName} — జిల్లా వ్యాప్తంగా అన్ని మండలాల తనిఖీల పర్యవేక్షణ.`}
+                      ? tx(isEn, `${mandalName} — Inspection records of Gram Panchayats within the mandal.`, `${mandalName} — మండల పరిధిలోని గ్రామ పంచాయతీల తనిఖీ రికార్డులు.`)
+                      : tx(isEn, `${districtName} — District-wide inspection monitoring across all mandals.`, `${districtName} — జిల్లా వ్యాప్తంగా అన్ని మండలాల తనిఖీల పర్యవేక్షణ.`)}
                   </p>
                 </div>
                 {userLevel === 'gp' && (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-[11px] font-bold">
-                    <span>🛡️ సింగిల్ GP ఐసోలేషన్: మీ జీపీ రికార్డు మాత్రమే చూపబడుతుంది</span>
+                    <span>{tx(isEn, '🛡️ Single GP Isolation: Only your GP record is shown', '🛡️ సింగిల్ GP ఐసోలేషన్: మీ జీపీ రికార్డు మాత్రమే చూపబడుతుంది')}</span>
                   </div>
                 )}
               </div>
@@ -2515,12 +2525,12 @@ export function OnlinePortalSuite({
                   <thead>
                     <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                       <th className="p-3 text-center w-12 border-r border-slate-700">Sl. No</th>
-                      <th className="p-3 border-r border-slate-700">గ్రామ పంచాయతీ / పరిధి</th>
-                      <th className="p-3 border-r border-slate-700">తనిఖీ చేసిన అధికారి</th>
-                      <th className="p-3 text-center border-r border-slate-700">తేదీ</th>
-                      <th className="p-3 border-r border-slate-700">తనిఖీ రకం</th>
-                      <th className="p-3 text-center border-r border-slate-700">స్టేటస్</th>
-                      <th className="p-3">రిమార్కులు &amp; ఆదేశాలు</th>
+                      <th className="p-3 border-r border-slate-700">{tx(isEn, 'Gram Panchayat / Jurisdiction', 'గ్రామ పంచాయతీ / పరిధి')}</th>
+                      <th className="p-3 border-r border-slate-700">{tx(isEn, 'Inspecting Officer', 'తనిఖీ చేసిన అధికారి')}</th>
+                      <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Date', 'తేదీ')}</th>
+                      <th className="p-3 border-r border-slate-700">{tx(isEn, 'Inspection Type', 'తనిఖీ రకం')}</th>
+                      <th className="p-3 text-center border-r border-slate-700">{tx(isEn, 'Status', 'స్టేటస్')}</th>
+                      <th className="p-3">{tx(isEn, 'Remarks & Instructions', 'రిమార్కులు & ఆదేశాలు')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-medium">
@@ -2533,7 +2543,7 @@ export function OnlinePortalSuite({
                         <td className="p-3 font-medium text-slate-700 border-r border-slate-200">{r.type}</td>
                         <td className="p-3 text-center border-r border-slate-200">
                           <span className={`px-2.5 py-0.5 rounded-full font-black text-[10px] ${r.statusClass}`}>
-                            {r.statusTel}
+                            {isEn ? r.status : r.statusTel}
                           </span>
                         </td>
                         <td className="p-3 text-slate-700 font-medium">{r.remarks}</td>
@@ -2554,11 +2564,11 @@ export function OnlinePortalSuite({
                 <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
                   <span>GM-R 5.24 &amp; 5.23 MAS 18-Indicator Monthly Scorecard</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black">
-                    18 అధికారిక ప్రగతి సూచికలు
+                    {tx(isEn, '18 Official Progress Indicators', '18 అధికారిక ప్రగతి సూచికలు')}
                   </span>
                 </h3>
                 <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  GM-R 5.24 (17 ఇండికేటర్లు) + GM-R 5.23 (జననాల నమోదు) సంయుక్త ప్రగతి సమీక్ష.
+                  {tx(isEn, 'GM-R 5.24 (17 Indicators) + GM-R 5.23 (Birth Registration) combined progress review.', 'GM-R 5.24 (17 ఇండికేటర్లు) + GM-R 5.23 (జననాల నమోదు) సంయుక్త ప్రగతి సమీక్ష.')}
                 </p>
               </div>
 
@@ -2567,10 +2577,10 @@ export function OnlinePortalSuite({
                   <thead>
                     <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
                       <th className="p-3 text-center w-12 border-r border-slate-700">#</th>
-                      <th className="p-3 border-r border-slate-700">అంశం (Official MAS Module Name)</th>
-                      <th className="p-3 border-r border-slate-700">వివరణ</th>
-                      <th className="p-3 text-center border-r border-slate-700 text-emerald-300">ప్రగతి శాతం (%)</th>
-                      <th className="p-3 text-center">స్టేటస్</th>
+                      <th className="p-3 border-r border-slate-700">{tx(isEn, 'Official MAS Module Name', 'అంశం (Official MAS Module Name)')}</th>
+                      <th className="p-3 border-r border-slate-700">{tx(isEn, 'Description', 'వివరణ')}</th>
+                      <th className="p-3 text-center border-r border-slate-700 text-emerald-300">{tx(isEn, 'Progress (%)', 'ప్రగతి శాతం (%)')}</th>
+                      <th className="p-3 text-center">{tx(isEn, 'Status', 'స్టేటస్')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 font-medium">
@@ -2578,7 +2588,7 @@ export function OnlinePortalSuite({
                       <tr key={r.id} className="hover:bg-slate-50 transition-colors">
                         <td className="p-2.5 text-center text-slate-500 border-r border-slate-200">{i + 1}</td>
                         <td className="p-2.5 font-bold text-slate-900 border-r border-slate-200 font-mono">{r.key}</td>
-                        <td className="p-2.5 font-medium text-slate-700 border-r border-slate-200">{r.tel}</td>
+                        <td className="p-2.5 font-medium text-slate-700 border-r border-slate-200">{isEn ? r.en : r.tel}</td>
                         <td className="p-2.5 text-center font-black border-r border-slate-200">
                           <span className={`px-2 py-0.5 rounded text-[11px] ${
                             r.pct >= 90 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
@@ -2610,10 +2620,10 @@ export function OnlinePortalSuite({
             <div>
               <h3 className="font-black text-base text-slate-900 flex items-center gap-2">
                 <Sparkles size={18} className="text-amber-500" />
-                <span>రోబో మాస్టర్ మిక్స్ రిపోర్ట్ ఇంజిన్ ({PORTAL_ROLE_LABELS[userLevel].short})</span>
+                <span>{tx(isEn, `Robot Master Mix Report Engine (${PORTAL_ROLE_LABELS[userLevel].short})`, `రోబో మాస్టర్ మిక్స్ రిపోర్ట్ ఇంజిన్ (${PORTAL_ROLE_LABELS[userLevel].short})`)}</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                ఆఫ్‌లైన్ ఫైల్స్ అప్‌లోడ్ అవసరం లేకుండానే లైవ్ పోర్టల్ షీట్లను రోబో సెకన్లలో కలిపి తక్షణ Output & Excel ఇస్తుంది.
+                {tx(isEn, 'Without uploading offline files, the Robot automatically merges live portal sheets in seconds to produce instant output and Excel.', 'ఆఫ్‌లైన్ ఫైల్స్ అప్‌లోడ్ అవసరం లేకుండానే లైవ్ పోర్టల్ షీట్లను రోబో సెకన్లలో కలిపి తక్షణ Output & Excel ఇస్తుంది.')}
               </p>
             </div>
             {robotMixOutput && (
@@ -2640,7 +2650,7 @@ export function OnlinePortalSuite({
 
           {visibleRobotMixRecipes.length === 0 ? (
             <div className="p-8 text-center rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">
-              ఈ రోల్ ({PORTAL_ROLE_LABELS[userLevel].te}) కోసం ఇంకా Robot Mix Recipe లు లేవు. Admin Panel -&gt; Robot Mix Recipes లో యాడ్ చేయండి.
+              {tx(isEn, `No Robot Mix Recipes configured yet for ${PORTAL_ROLE_LABELS[userLevel].en}. Add recipes in Admin Panel -> Robot Mix Recipes.`, `ఈ రోల్ (${PORTAL_ROLE_LABELS[userLevel].te}) కోసం ఇంకా Robot Mix Recipe లు లేవు. Admin Panel -> Robot Mix Recipes లో యాడ్ చేయండి.`)}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2695,7 +2705,7 @@ export function OnlinePortalSuite({
               <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
                 <div className="text-xs font-bold text-emerald-950">
                   ✅ <strong>{robotMixOutput.recipeTitle}</strong> •{" "}
-                  <span className="text-emerald-700">{robotMixOutput.elapsedMs}ms లో రోబో పూర్తి చేసింది</span> • Join Key:{" "}
+                  <span className="text-emerald-700">{tx(isEn, `Robot completed in ${robotMixOutput.elapsedMs}ms`, `${robotMixOutput.elapsedMs}ms లో రోబో పూర్తి చేసింది`)}</span> • Join Key:{" "}
                   <span className="font-mono">{robotMixOutput.joinKeyUsed}</span>
                   {robotMixOutput.isSimulatedPreview ? " (Preview Sample Mode — Live Session Connected Ready)" : ""}
                 </div>
@@ -2703,7 +2713,7 @@ export function OnlinePortalSuite({
                   type="text"
                   value={robotMixSearch}
                   onChange={(e) => setRobotMixSearch(e.target.value)}
-                  placeholder="GP / Mandal పేరు వెతకండి..."
+                  placeholder={tx(isEn, "Search GP / Mandal name...", "GP / Mandal పేరు వెతకండి...")}
                   className="px-3 py-1.5 rounded-xl border border-emerald-300 bg-white text-xs outline-none w-56"
                 />
               </div>
@@ -2784,7 +2794,7 @@ export function OnlinePortalSuite({
                   <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
                     <span className="font-bold text-slate-600">
                       Showing {Math.min(robotMixVisibleCount, totalMatched).toLocaleString()} of{" "}
-                      <strong>{totalMatched.toLocaleString()}</strong> rows (మొత్తం డేటా Excel లో డౌన్‌లోడ్ అవుతుంది)
+                      <strong>{totalMatched.toLocaleString()}</strong> {tx(isEn, 'rows (Full dataset downloads in Excel)', 'rows (మొత్తం డేటా Excel లో డౌన్‌లోడ్ అవుతుంది)')}
                     </span>
                     <div className="flex items-center gap-2">
                       <button

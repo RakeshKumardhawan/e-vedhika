@@ -7,8 +7,40 @@
 import React, { useState, useEffect } from "react";
 import { Construction, Lock, ArrowRight, ShieldCheck, Eye, EyeOff } from "lucide-react";
 import { DEFAULT_PORTAL_ROLE_CONFIG, subscribePortalRoleConfig } from "../utils/portalRoleConfig";
+import { useSiteLang, tx } from "../utils/i18n";
 
 const PORTAL_UNLOCK_STORAGE_KEY = "ev_portal_unlock_token";
+const VERCEL_PASSCODE_API = "https://e-vedhika.vercel.app/api/online-portal/verify-passcode";
+
+async function callVerifyPasscodeApi(payload: Record<string, unknown>): Promise<{ ok: boolean; data: any }> {
+  const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+  const isLocal = host === "localhost" || host === "127.0.0.1";
+  const endpoints = isLocal
+    ? ["/api/online-portal/verify-passcode"]
+    : [VERCEL_PASSCODE_API, "/api/online-portal/verify-passcode"];
+
+  let lastData: any = {};
+  for (const url of endpoints) {
+    try {
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!(resp.headers.get("content-type") || "").includes("application/json")) {
+        continue;
+      }
+      const data = await resp.json().catch(() => ({}));
+      lastData = data;
+      if (resp.ok || data?.error) {
+        return { ok: resp.ok, data };
+      }
+    } catch {
+      // Try next endpoint
+    }
+  }
+  return { ok: false, data: lastData };
+}
 
 export function checkAdminAccess(): boolean {
   return false;
@@ -45,13 +77,8 @@ export function OnlinePortalGuard({
     const keyParam = (params.get("admin") || params.get("key") || "").trim();
     if (keyParam) {
       window.history.replaceState({}, "", window.location.pathname);
-      fetch("/api/online-portal/verify-passcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode: keyParam }),
-      })
-        .then((r) => r.json())
-        .then((data) => {
+      callVerifyPasscodeApi({ passcode: keyParam })
+        .then(({ data }) => {
           if (data?.valid && data?.unlockToken) {
             sessionStorage.setItem(PORTAL_UNLOCK_STORAGE_KEY, data.unlockToken);
             setUnlockedByPasscode(true);
@@ -63,13 +90,8 @@ export function OnlinePortalGuard({
 
     const savedToken = sessionStorage.getItem(PORTAL_UNLOCK_STORAGE_KEY);
     if (!savedToken) return;
-    fetch("/api/online-portal/verify-passcode", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ unlockToken: savedToken }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
+    callVerifyPasscodeApi({ unlockToken: savedToken })
+      .then(({ data }) => {
         if (data?.valid) {
           setUnlockedByPasscode(true);
         } else {
@@ -91,6 +113,7 @@ interface UnderConstructionProps {
 }
 
 export function UnderConstruction({ onUnlockSuccess }: UnderConstructionProps) {
+  const { isEn } = useSiteLang();
   const [inputKey, setInputKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -115,30 +138,25 @@ export function UnderConstruction({ onUnlockSuccess }: UnderConstructionProps) {
     e.preventDefault();
     const clean = inputKey.trim();
     if (!clean) {
-      setErrorMsg("దయచేసి యాక్సెస్ పాస్‌వర్డ్ ఎంటర్ చేయండి.");
+      setErrorMsg(tx(isEn, "Please enter the access passcode.", "దయచేసి యాక్సెస్ పాస్‌వర్డ్ ఎంటర్ చేయండి."));
       return;
     }
 
     setChecking(true);
     setErrorMsg("");
     try {
-      const resp = await fetch("/api/online-portal/verify-passcode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passcode: clean }),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && data?.valid && data?.unlockToken) {
+      const { ok, data } = await callVerifyPasscodeApi({ passcode: clean });
+      if (ok && data?.valid && data?.unlockToken) {
         sessionStorage.setItem(PORTAL_UNLOCK_STORAGE_KEY, data.unlockToken);
         setInputKey("");
         if (onUnlockSuccess) onUnlockSuccess();
       } else {
-        setErrorMsg(data?.error || "తప్పు పాస్‌వర్డ్ — సరైన Test Password ఎంటర్ చేయండి.");
+        setErrorMsg(data?.error || tx(isEn, "Incorrect passcode — please enter a valid test password.", "తప్పు పాస్‌వర్డ్ — సరైన Test Password ఎంటర్ చేయండి."));
         setShake(true);
         setTimeout(() => setShake(false), 600);
       }
     } catch {
-      setErrorMsg("సర్వర్ కనెక్షన్ లోపం. దయచేసి మళ్ళీ ప్రయత్నించండి.");
+      setErrorMsg(tx(isEn, "Server connection error. Please try again.", "సర్వర్ కనెక్షన్ లోపం. దయచేసి మళ్ళీ ప్రయత్నించండి."));
     } finally {
       setChecking(false);
     }
@@ -169,9 +187,11 @@ export function UnderConstruction({ onUnlockSuccess }: UnderConstructionProps) {
             Under Construction
           </h1>
           <p className="text-slate-400 text-sm leading-relaxed">
-            ఆన్‌లైన్ రిపోర్టింగ్ మాడ్యూల్ త్వరలో అందుబాటులోకి వస్తుంది.
-            <br />
-            <span className="text-slate-500">Online Reporting Module — Testing &amp; Admin Preview</span>
+            {tx(
+              isEn,
+              "The Online Reporting Module is launching soon — currently open for Admin & Test User preview.",
+              "ఆన్‌లైన్ రిపోర్టింగ్ మాడ్యూల్ త్వరలో అందుబాటులోకి వస్తుంది.",
+            )}
           </p>
         </div>
 

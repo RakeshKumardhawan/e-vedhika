@@ -37,6 +37,7 @@ import Swal from "sweetalert2";
 import { doc, getDoc, setDoc, onSnapshot } from "firebase/firestore";
 import { db } from "../../../firebase";
 import { checkPortalsBatch } from "../../utils/portalHealth";
+import { useSiteLang, tx } from "../../utils/i18n";
 
 // ==========================================
 // 1. Live Websites Types & Defaults
@@ -61,38 +62,38 @@ export interface LiveWebsiteItem {
 export const DEFAULT_LIVE_WEBSITES: LiveWebsiteItem[] = [
   {
     id: "dharani",
-    name: "ధరణి (Dharani)",
+    name: "Dharani Portal",
     url: "https://dharani.telangana.gov.in",
     category: "Revenue & Land",
     badge: "Live",
     colorTheme: "emerald",
     active: true,
     order: 1,
-    notes: "తెలంగాణ సమగ్ర భూ రికార్డుల నిర్వహణ పోర్టల్",
+    notes: "Telangana Integrated Land Records Management Portal",
     healthStatus: "online"
   },
   {
     id: "tg_prrd",
-    name: "TG-PRRD (ఈ-పంచాయతీ)",
+    name: "TG-PRRD (e-Panchayat)",
     url: "https://epanchayat.telangana.gov.in",
     category: "Panchayat Raj",
     badge: "Live",
     colorTheme: "blue",
     active: true,
     order: 2,
-    notes: "తెలంగాణ పంచాయతీరాజ్ మరియు గ్రామీణాభివృద్ధి అధికారిక పోర్టల్",
+    notes: "Telangana Panchayat Raj & Rural Development Portal",
     healthStatus: "online"
   },
   {
     id: "ubd_mis",
-    name: "UBD MIS (జనన/మరణ)",
+    name: "UBD MIS (Birth & Death)",
     url: "https://ubd.telangana.gov.in",
     category: "Civil Registration",
     badge: "Live",
     colorTheme: "cyan",
     active: true,
     order: 3,
-    notes: "తెలంగాణ అర్బన్ & రూరల్ బర్త్ & డెత్ రిజిస్ట్రేషన్ పోర్టల్",
+    notes: "Telangana Urban & Rural Birth & Death Registration Portal",
     healthStatus: "online"
   },
   {
@@ -104,7 +105,7 @@ export const DEFAULT_LIVE_WEBSITES: LiveWebsiteItem[] = [
     colorTheme: "purple",
     active: true,
     order: 4,
-    notes: "తెలంగాణ పౌర సేవల పోర్టల్",
+    notes: "Telangana Citizen Services Portal",
     healthStatus: "online"
   },
   {
@@ -116,14 +117,14 @@ export const DEFAULT_LIVE_WEBSITES: LiveWebsiteItem[] = [
     colorTheme: "amber",
     active: true,
     order: 5,
-    notes: "ట్రెజరీ మరియు ఉద్యోగుల పే స్లిప్స్ / బిల్స్ పోర్టల్",
+    notes: "Treasury, Pay Slips & Bills Portal",
     healthStatus: "online"
   }
 ];
 
 export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active">[] = [
   {
-    name: "ధరణి (Dharani)",
+    name: "Dharani Portal",
     url: "https://dharani.telangana.gov.in",
     category: "Revenue",
     badge: "Govt",
@@ -131,7 +132,7 @@ export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active
     notes: "Land & Mutation Services"
   },
   {
-    name: "TG-PRRD (ఈ-పంచాయతీ)",
+    name: "TG-PRRD (e-Panchayat)",
     url: "https://epanchayat.telangana.gov.in",
     category: "Panchayat",
     badge: "PRRD",
@@ -139,7 +140,7 @@ export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active
     notes: "Panchayat Raj Portal"
   },
   {
-    name: "UBD MIS (జనన/మరణ)",
+    name: "UBD MIS (Birth & Death)",
     url: "https://ubd.telangana.gov.in",
     category: "Birth & Death",
     badge: "Live",
@@ -147,7 +148,7 @@ export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active
     notes: "UBD MIS Registration"
   },
   {
-    name: "మీసేవ (MeeSeva 2.0)",
+    name: "MeeSeva 2.0",
     url: "https://ts.meeseva.telangana.gov.in",
     category: "Citizen",
     badge: "Portal",
@@ -155,7 +156,7 @@ export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active
     notes: "All Citizen Services"
   },
   {
-    name: "IFMIS తెలంగాణ",
+    name: "IFMIS Telangana",
     url: "https://ifmis.telangana.gov.in",
     category: "Finance",
     badge: "Govt",
@@ -163,7 +164,7 @@ export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active
     notes: "Salary & Treasury Slips"
   },
   {
-    name: "ఈ-గ్రామస్వరాజ్ (eGramSwaraj)",
+    name: "eGramSwaraj Portal",
     url: "https://egramswaraj.gov.in",
     category: "Panchayat",
     badge: "National",
@@ -171,7 +172,7 @@ export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active
     notes: "GPDP & Work Accounts"
   },
   {
-    name: "CFMS ఆంధ్రప్రదేశ్",
+    name: "CFMS Andhra Pradesh",
     url: "https://cfms.ap.gov.in",
     category: "Finance",
     badge: "AP Govt",
@@ -179,7 +180,7 @@ export const PRESET_GOVT_PORTALS: Omit<LiveWebsiteItem, "id" | "order" | "active
     notes: "AP Comprehensive Financial Management"
   },
   {
-    name: "PFMS పోర్టల్",
+    name: "PFMS Portal",
     url: "https://pfms.nic.in",
     category: "Finance",
     badge: "NIC",
@@ -207,7 +208,7 @@ export const DEFAULT_HERO_FEATURES: HeroFeatureButton[] = [
   {
     id: "ubd_settings",
     title: "UBD Settings & DSK",
-    subtitle: "లైవ్ రికార్డ్స్ & ట్రాకర్",
+    subtitle: "Live Records & Tracker",
     target: "/ubd_tracker",
     tabId: "ubd_tracker",
     iconName: "Settings",
@@ -218,7 +219,7 @@ export const DEFAULT_HERO_FEATURES: HeroFeatureButton[] = [
   {
     id: "mana_panchayath",
     title: "Mana Panchayath",
-    subtitle: "డిజిటల్ వర్క్‌స్పేస్",
+    subtitle: "Digital Workspace",
     target: "/workspace",
     tabId: "workspace",
     iconName: "Building",
@@ -229,7 +230,7 @@ export const DEFAULT_HERO_FEATURES: HeroFeatureButton[] = [
   {
     id: "public_feedback",
     title: "Public Feedback",
-    subtitle: "సలహాలు & సూచనలు",
+    subtitle: "Ideas & Suggestions",
     target: "/suggestions",
     tabId: "suggestions",
     iconName: "MessageSquare",
@@ -240,7 +241,7 @@ export const DEFAULT_HERO_FEATURES: HeroFeatureButton[] = [
   {
     id: "gos_formats",
     title: "GOs & Formats",
-    subtitle: "అధికారిక జీవోలు",
+    subtitle: "Circulars & Templates",
     target: "/gos_formats",
     tabId: "gos_formats",
     iconName: "FileText",
@@ -251,7 +252,7 @@ export const DEFAULT_HERO_FEATURES: HeroFeatureButton[] = [
   {
     id: "software_hub",
     title: "Software Hub",
-    subtitle: "టోకెన్ డ్రైవర్లు & టూల్స్",
+    subtitle: "Token Drivers & Tools",
     target: "/software_hub",
     tabId: "software_hub",
     iconName: "Download",
@@ -262,7 +263,7 @@ export const DEFAULT_HERO_FEATURES: HeroFeatureButton[] = [
   {
     id: "online_portal",
     title: "Online portal at your line",
-    subtitle: "త్వరలో ప్రారంభం (Soon)",
+    subtitle: "Launching Soon",
     target: "/online_portal",
     tabId: "online_portal",
     iconName: "Globe",
@@ -273,25 +274,25 @@ export const DEFAULT_HERO_FEATURES: HeroFeatureButton[] = [
 ];
 
 export const AVAILABLE_ICONS = [
-  { name: "Globe", label: "Globe (గ్లోబ్)" },
-  { name: "Settings", label: "Settings (సెట్టింగ్స్)" },
-  { name: "Building", label: "Building (పంచాయతీ)" },
-  { name: "MessageSquare", label: "Message (ఫీడ్‌బ్యాక్)" },
-  { name: "FileText", label: "FileText (ఫార్మాట్స్)" },
-  { name: "Download", label: "Download (డౌన్‌లోడ్స్)" },
-  { name: "Target", label: "Target (ప్రాధాన్యత)" },
-  { name: "Wheat", label: "Wheat (రైతు రిజిస్ట్రీ)" },
-  { name: "HardDrive", label: "HardDrive (సాఫ్ట్‌వేర్)" },
-  { name: "Sparkles", label: "Sparkles (స్పెషల్)" }
+  { name: "Globe", label: "Globe" },
+  { name: "Settings", label: "Settings" },
+  { name: "Building", label: "Building" },
+  { name: "MessageSquare", label: "Message" },
+  { name: "FileText", label: "FileText" },
+  { name: "Download", label: "Download" },
+  { name: "Target", label: "Target" },
+  { name: "Wheat", label: "Wheat" },
+  { name: "HardDrive", label: "HardDrive" },
+  { name: "Sparkles", label: "Sparkles" }
 ];
 
 export const AVAILABLE_THEMES = [
-  { id: "emerald", label: "Emerald Green (ఆకుపచ్చ)", border: "border-emerald-500/30", text: "text-emerald-300" },
-  { id: "cyan", label: "Cyan Blue (నీలం)", border: "border-cyan-500/30", text: "text-cyan-300" },
-  { id: "indigo", label: "Royal Indigo (ఇండిగో)", border: "border-indigo-500/30", text: "text-indigo-300" },
-  { id: "amber", label: "Gold Amber (బంగారు/ఎల్లో)", border: "border-amber-500/30", text: "text-amber-300" },
-  { id: "purple", label: "Royal Purple (పర్పుల్)", border: "border-purple-500/30", text: "text-purple-300" },
-  { id: "pink", label: "Rose Pink (గులాబీ)", border: "border-pink-500/30", text: "text-pink-300" }
+  { id: "emerald", label: "Emerald Green", border: "border-emerald-500/30", text: "text-emerald-300" },
+  { id: "cyan", label: "Cyan Blue", border: "border-cyan-500/30", text: "text-cyan-300" },
+  { id: "indigo", label: "Royal Indigo", border: "border-indigo-500/30", text: "text-indigo-300" },
+  { id: "amber", label: "Gold Amber", border: "border-amber-500/30", text: "text-amber-300" },
+  { id: "purple", label: "Royal Purple", border: "border-purple-500/30", text: "text-purple-300" },
+  { id: "pink", label: "Rose Pink", border: "border-pink-500/30", text: "text-pink-300" }
 ];
 
 interface LiveWebsitesManagerProps {
@@ -307,6 +308,7 @@ export function LiveWebsitesManager({
   onClose,
   isModal = false
 }: LiveWebsitesManagerProps) {
+  const { isEn } = useSiteLang();
   // Navigation Tabs: 0 = Live Websites & Down Monitor, 1 = Hero 6 Feature Buttons
   const [activeAdminTab, setActiveAdminTab] = useState<"websites" | "features">("websites");
 
@@ -426,9 +428,9 @@ export function LiveWebsitesManager({
         );
       }
       setWebsites(newWebsites);
-      if (addToast) addToast("లైవ్ వెబ్‌సైట్లు విజయవంతంగా సేవ్ అయ్యాయి!", "success");
+      if (addToast) addToast(tx(isEn, "Live websites saved successfully!", "లైవ్ వెబ్‌సైట్లు విజయవంతంగా సేవ్ అయ్యాయి!"), "success");
     } catch (err: any) {
-      if (addToast) addToast("సేవ్ చేయడంలో లోపం: " + err.message, "error");
+      if (addToast) addToast(tx(isEn, "Save error: ", "సేవ్ చేయడంలో లోపం: ") + err.message, "error");
     } finally {
       setSaving(false);
     }
@@ -450,9 +452,9 @@ export function LiveWebsitesManager({
         );
       }
       setHeroFeatures(newFeatures);
-      if (addToast) addToast("హోమ్‌పేజ్ ఫీచర్లు విజయవంతంగా సేవ్ అయ్యాయి!", "success");
+      if (addToast) addToast(tx(isEn, "Home hero features saved successfully!", "హోమ్‌పేజ్ ఫీచర్లు విజయవంతంగా సేవ్ అయ్యాయి!"), "success");
     } catch (err: any) {
-      if (addToast) addToast("సేవ్ చేయడంలో లోపం: " + err.message, "error");
+      if (addToast) addToast(tx(isEn, "Save error: ", "సేవ్ చేయడంలో లోపం: ") + err.message, "error");
     } finally {
       setSaving(false);
     }
@@ -484,13 +486,13 @@ export function LiveWebsitesManager({
           return site;
         });
         await saveWebsitesToFirestore(updated);
-        if (addToast) addToast("లైవ్ హెల్త్ చెక్ విజయవంతంగా పూర్తయింది!", "success");
+        if (addToast) addToast(tx(isEn, "Live health check complete!", "లైవ్ హెల్త్ చెక్ విజయవంతంగా పూర్తయింది!"), "success");
       } else {
-        if (addToast) addToast("లైవ్ రిలే సర్వర్ అందుబాటులో లేదు.", "info");
+        if (addToast) addToast(tx(isEn, "Live relay server unavailable.", "లైవ్ రిలే సర్వర్ అందుబాటులో లేదు."), "info");
       }
     } catch (err) {
       console.warn("Batch health check failed:", err);
-      if (addToast) addToast("ఆటో హెల్త్ చెక్ పూర్తి చేయలేకపోయాము.", "error");
+      if (addToast) addToast(tx(isEn, "Unable to complete auto health check.", "ఆటో హెల్త్ చెక్ పూర్తి చేయలేకపోయాము."), "error");
     } finally {
       setCheckingHealth(false);
     }
@@ -539,8 +541,8 @@ export function LiveWebsitesManager({
     if (!websiteFormData.name?.trim() || !websiteFormData.url?.trim()) {
       Swal.fire({
         icon: "warning",
-        title: "వివరాలు తప్పనిసరి",
-        text: "దయచేసి పేరు మరియు URL నమోదు చేయండి."
+        title: tx(isEn, "Details Required", "వివరాలు తప్పనిసరి"),
+        text: tx(isEn, "Please enter a Website Name and URL.", "దయచేసి పేరు మరియు URL నమోదు చేయండి.")
       });
       return;
     }
@@ -591,7 +593,7 @@ export function LiveWebsitesManager({
   const handleAddPreset = async (preset: typeof PRESET_GOVT_PORTALS[0]) => {
     const exists = websites.some((w) => w.url.toLowerCase() === preset.url.toLowerCase());
     if (exists) {
-      if (addToast) addToast("ఈ వెబ్‌సైట్ ఇప్పటికే లిస్టులో ఉంది!", "info");
+      if (addToast) addToast(tx(isEn, "This website is already in the list!", "ఈ వెబ్‌సైట్ ఇప్పటికే లిస్టులో ఉంది!"), "info");
       return;
     }
 
@@ -638,8 +640,8 @@ export function LiveWebsitesManager({
     if (!featureFormData.title?.trim() || !featureFormData.target?.trim()) {
       Swal.fire({
         icon: "warning",
-        title: "వివరాలు తప్పనిసరి",
-        text: "దయచేసి ఫీచర్ టైటిల్ మరియు టార్గెట్ లింక్ నమోదు చేయండి."
+        title: tx(isEn, "Details Required", "వివరాలు తప్పనిసరి"),
+        text: tx(isEn, "Please enter a Feature Title and Target URL.", "దయచేసి ఫీచర్ టైటిల్ మరియు టార్గెట్ లింక్ నమోదు చేయండి.")
       });
       return;
     }
@@ -704,10 +706,10 @@ export function LiveWebsitesManager({
             </div>
             <h2 className="text-lg sm:text-2xl font-black text-white flex items-center gap-2">
               <Sliders className="text-amber-400" size={24} />
-              పబ్లిక్ ఫీచర్లు &amp; లైవ్ వెబ్‌సైట్ల నిర్వహణ (Public Features &amp; Live Portals Manager)
+              {tx(isEn, "Public Features & Live Portals Manager", "పబ్లిక్ ఫీచర్లు & లైవ్ వెబ్‌సైట్ల నిర్వహణ (Public Features & Live Portals Manager)")}
             </h2>
             <p className="text-xs sm:text-sm text-cyan-200/90 font-medium mt-1">
-              హోమ్‌పేజీలోని లైవ్ వెబ్‌సైట్లు, ఆటోమేటిక్ డౌన్ స్టేటస్ మరియు 6 క్విక్ ఫీచర్ బటన్లను ఇక్కడి నుంచే నియంత్రించవచ్చు.
+              {tx(isEn, "Control Home live websites, auto-down status monitoring, and the 6 Hero Quick Feature buttons.", "హోమ్‌పేజీలోని లైవ్ వెబ్‌సైట్లు, ఆటోమేటిక్ డౌన్ స్టేటస్ మరియు 6 క్విక్ ఫీచర్ బటన్లను ఇక్కడి నుంచే నియంత్రించవచ్చు.")}
             </p>
           </div>
 
@@ -720,7 +722,7 @@ export function LiveWebsitesManager({
                 className="px-3.5 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl text-xs font-black shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-60"
               >
                 <RefreshCw size={13} className={checkingHealth ? "animate-spin" : ""} />
-                {checkingHealth ? "హెల్త్ చెక్ అవుతోంది..." : "⚡ రన్ లైవ్ హెల్త్ చెక్"}
+                {checkingHealth ? tx(isEn, "Checking Health...", "హెల్త్ చెక్ అవుతోంది...") : tx(isEn, "Run Live Health Check", "⚡ రన్ లైవ్ హెల్త్ చెక్")}
               </button>
             )}
 
@@ -748,7 +750,7 @@ export function LiveWebsitesManager({
             }`}
           >
             <Globe size={15} />
-            <span>1. లైవ్ వెబ్‌సైట్లు &amp; ఆటో డౌన్ మానిటర్ (Live Websites &amp; Health)</span>
+            <span>{tx(isEn, "1. Live Websites & Health Monitor", "1. లైవ్ వెబ్‌సైట్లు & ఆటో డౌన్ మానిటర్ (Live Websites & Health)")}</span>
             <span className="px-1.5 py-0.2 rounded-full bg-slate-950/20 text-[10px]">
               {websites.filter((w) => w.active).length} Active
             </span>
@@ -764,7 +766,7 @@ export function LiveWebsitesManager({
             }`}
           >
             <Zap size={15} />
-            <span>2. హోమ్‌పేజీ క్విక్ ఫీచర్లు (Hero 6 Feature Buttons)</span>
+            <span>{tx(isEn, "2. Hero Quick Feature Buttons (6)", "2. హోమ్‌పేజీ క్విక్ ఫీచర్లు (Hero 6 Feature Buttons)")}</span>
             <span className="px-1.5 py-0.2 rounded-full bg-slate-950/20 text-[10px]">
               {heroFeatures.filter((f) => f.active).length} Buttons
             </span>
@@ -782,10 +784,10 @@ export function LiveWebsitesManager({
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                 <Sparkles size={13} className="text-amber-400" />
-                యూజర్‌కు హోమ్‌పేజీలో కనిపించే లైవ్ ప్రివ్యూ (Real-Time Status Indicator):
+                {tx(isEn, "Real-Time Home Hero Preview:", "యూజర్‌కు హోమ్‌పేజీలో కనిపించే లైవ్ ప్రివ్యూ (Real-Time Status Indicator):")}
               </span>
               <span className="text-[10px] text-slate-400 font-medium">
-                🟢 Live = ఆన్‌లైన్ | 🔴 డౌన్ = సర్వర్ పనిచేయడం లేదు
+                {tx(isEn, "🟢 Live = Online | 🔴 Down = Unreachable", "🟢 Live = ఆన్‌లైన్ | 🔴 డౌన్ = సర్వర్ పనిచేయడం లేదు")}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
@@ -838,7 +840,7 @@ export function LiveWebsitesManager({
                           : "bg-emerald-500/30 text-emerald-200"
                       }`}
                     >
-                      {isDown ? "🔴 డౌన్ (Down)" : isSlow ? "🟡 Slow" : "🟢 Live"}
+                      {isDown ? tx(isEn, "🔴 Down", "🔴 డౌన్ (Down)") : isSlow ? "🟡 Slow" : "🟢 Live"}
                     </span>
                   </span>
                 );
@@ -850,9 +852,9 @@ export function LiveWebsitesManager({
           <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                🏛️ తెలంగాణ &amp; ఏపీ ప్రభుత్వ పోర్టల్స్ (1-క్లిక్ క్విక్ యాడ్):
+                {tx(isEn, "🏛️ Telangana & AP Govt Portals (1-Click Quick Add):", "🏛️ తెలంగాణ & ఏపీ ప్రభుత్వ పోర్టల్స్ (1-క్లిక్ క్విక్ యాడ్):")}
               </span>
-              <span className="text-[10px] text-slate-500">ఒక్క క్లిక్‌తో హోమ్‌పేజీలో యాడ్ చేయండి</span>
+              <span className="text-[10px] text-slate-500">{tx(isEn, "Add to Home Hero in one click", "ఒక్క క్లిక్‌తో హోమ్‌పేజీలో యాడ్ చేయండి")}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {PRESET_GOVT_PORTALS.map((preset, idx) => {
@@ -877,7 +879,7 @@ export function LiveWebsitesManager({
                       <Plus size={13} className="text-emerald-600" />
                     )}
                     <span>{preset.name}</span>
-                    {alreadyAdded && <span className="text-[9px] text-slate-400">(యాడ్ అయింది)</span>}
+                    {alreadyAdded && <span className="text-[9px] text-slate-400">({tx(isEn, "Added", "యాడ్ అయింది")})</span>}
                   </button>
                 );
               })}
@@ -890,7 +892,7 @@ export function LiveWebsitesManager({
               <div className="flex items-center justify-between border-b border-indigo-100 pb-3">
                 <h3 className="text-sm font-black text-indigo-950 flex items-center gap-2">
                   {editingWebsiteId ? <Edit3 size={16} className="text-indigo-600" /> : <Plus size={16} className="text-emerald-600" />}
-                  {editingWebsiteId ? "వెబ్‌సైట్ వివరాలను సవరించండి" : "కొత్త లైవ్ వెబ్‌సైట్‌ను జోడించండి"}
+                  {editingWebsiteId ? tx(isEn, "Edit Website Details", "వెబ్‌సైట్ వివరాలను సవరించండి") : tx(isEn, "Add New Live Website", "కొత్త లైవ్ వెబ్‌సైట్‌ను జోడించండి")}
                 </h3>
                 <button
                   type="button"
@@ -908,12 +910,12 @@ export function LiveWebsitesManager({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-slate-700 font-bold mb-1">
-                      వెబ్‌సైట్ పేరు (Display Name) *
+                      {tx(isEn, "Display Name *", "వెబ్‌సైట్ పేరు (Display Name) *")}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="ఉదా: ధరణి (Dharani)"
+                      placeholder={tx(isEn, "e.g., Dharani Portal", "ఉదా: ధరణి (Dharani)")}
                       value={websiteFormData.name || ""}
                       onChange={(e) => setWebsiteFormData({ ...websiteFormData, name: e.target.value })}
                       className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-500 font-semibold text-xs"
@@ -922,7 +924,7 @@ export function LiveWebsitesManager({
 
                   <div>
                     <label className="block text-slate-700 font-bold mb-1">
-                      వెబ్‌సైట్ URL లింక్ *
+                      {tx(isEn, "Website URL *", "వెబ్‌సైట్ URL లింక్ *")}
                     </label>
                     <input
                       type="text"
@@ -935,7 +937,7 @@ export function LiveWebsitesManager({
                   </div>
 
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">విభాగం / కేటగిరీ</label>
+                    <label className="block text-slate-700 font-bold mb-1">{tx(isEn, "Category", "విభాగం / కేటగిరీ")}</label>
                     <input
                       type="text"
                       placeholder="Revenue, Panchayat, Citizen..."
@@ -946,7 +948,7 @@ export function LiveWebsitesManager({
                   </div>
 
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">బ్యాడ్జ్ లేబుల్</label>
+                    <label className="block text-slate-700 font-bold mb-1">{tx(isEn, "Badge Label", "బ్యాడ్జ్ లేబుల్")}</label>
                     <input
                       type="text"
                       placeholder="Live, Official, Portal..."
@@ -965,7 +967,7 @@ export function LiveWebsitesManager({
                       onChange={(e) => setWebsiteFormData({ ...websiteFormData, active: e.target.checked })}
                       className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4"
                     />
-                    <span>హోమ్‌పేజీలో ప్రదర్శించు (Active on Hero)</span>
+                    <span>{tx(isEn, "Show on Home Hero (Active on Hero)", "హోమ్‌పేజీలో ప్రదర్శించు (Active on Hero)")}</span>
                   </label>
 
                   <div className="flex items-center gap-2">
@@ -977,7 +979,7 @@ export function LiveWebsitesManager({
                       }}
                       className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold cursor-pointer transition-all"
                     >
-                      రద్దు
+                      {tx(isEn, "Cancel", "రద్దు")}
                     </button>
                     <button
                       type="submit"
@@ -985,7 +987,7 @@ export function LiveWebsitesManager({
                       className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black shadow-md flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-60"
                     >
                       <Save size={14} />
-                      {saving ? "సేవ్ అవుతోంది..." : "సేవ్ చేయి"}
+                      {saving ? tx(isEn, "Saving...", "సేవ్ అవుతోంది...") : tx(isEn, "Save", "సేవ్ చేయి")}
                     </button>
                   </div>
                 </div>
@@ -999,7 +1001,7 @@ export function LiveWebsitesManager({
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="వెబ్‌సైట్ పేరు లేదా URL వెతకండి..."
+                placeholder={tx(isEn, "Search website name or URL...", "వెబ్‌సైట్ పేరు లేదా URL వెతకండి...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-indigo-500"
@@ -1023,7 +1025,7 @@ export function LiveWebsitesManager({
                 }}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
               >
-                <Plus size={14} /> కొత్త వెబ్‌సైట్ జోడించు
+                <Plus size={14} /> {tx(isEn, "Add New Website", "కొత్త వెబ్‌సైట్ జోడించు")}
               </button>
             </div>
           </div>
@@ -1031,22 +1033,22 @@ export function LiveWebsitesManager({
           {/* Websites Table with Health Status & Down Overrides */}
           <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
             <div className="bg-slate-100/80 px-4 py-3 border-b border-slate-200 grid grid-cols-12 gap-2 text-[11px] font-black uppercase tracking-wider text-slate-600">
-              <div className="col-span-1 text-center">ఆర్డర్</div>
-              <div className="col-span-3">వెబ్‌సైట్ పేరు</div>
-              <div className="col-span-3">URL లింక్</div>
-              <div className="col-span-2 text-center">ఆటో సర్వర్ స్టేటస్</div>
-              <div className="col-span-1 text-center">ప్రదర్శించు</div>
-              <div className="col-span-2 text-right pr-2">చర్యలు</div>
+              <div className="col-span-1 text-center">{tx(isEn, "Order", "ఆర్డర్")}</div>
+              <div className="col-span-3">{tx(isEn, "Website Name", "వెబ్‌సైట్ పేరు")}</div>
+              <div className="col-span-3">{tx(isEn, "URL Link", "URL లింక్")}</div>
+              <div className="col-span-2 text-center">{tx(isEn, "Auto Server Status", "ఆటో సర్వర్ స్టేటస్")}</div>
+              <div className="col-span-1 text-center">{tx(isEn, "Visible", "ప్రదర్శించు")}</div>
+              <div className="col-span-2 text-right pr-2">{tx(isEn, "Actions", "చర్యలు")}</div>
             </div>
 
             {loading ? (
               <div className="p-8 text-center text-slate-400 font-bold text-xs">
-                వెబ్‌సైట్లు లోడ్ అవుతున్నాయి...
+                {tx(isEn, "Loading websites...", "వెబ్‌సైట్లు లోడ్ అవుతున్నాయి...")}
               </div>
             ) : filteredWebsites.length === 0 ? (
               <div className="p-8 text-center text-slate-400 space-y-2">
                 <AlertCircle size={28} className="mx-auto text-slate-300" />
-                <p className="text-xs font-bold">ఎటువంటి వెబ్‌సైట్లు కనుగొనబడలేదు.</p>
+                <p className="text-xs font-bold">{tx(isEn, "No matching websites found.", "ఎటువంటి వెబ్‌సైట్లు కనుగొనబడలేదు.")}</p>
               </div>
             ) : (
               <div className="divide-y divide-slate-100 bg-white">
@@ -1068,7 +1070,7 @@ export function LiveWebsitesManager({
                           disabled={index === 0}
                           onClick={() => handleMoveWebsite(index, "up")}
                           className="p-1 text-slate-400 hover:text-indigo-600 disabled:opacity-30 cursor-pointer rounded"
-                          title="పైకి జరుపు"
+                          title={tx(isEn, "Move up", "పైకి జరుపు")}
                         >
                           <ArrowUp size={13} />
                         </button>
@@ -1077,7 +1079,7 @@ export function LiveWebsitesManager({
                           disabled={index === filteredWebsites.length - 1}
                           onClick={() => handleMoveWebsite(index, "down")}
                           className="p-1 text-slate-400 hover:text-indigo-600 disabled:opacity-30 cursor-pointer rounded"
-                          title="క్రిందికి జరుపు"
+                          title={tx(isEn, "Move down", "క్రిందికి జరుపు")}
                         >
                           <ArrowDown size={13} />
                         </button>
@@ -1126,7 +1128,7 @@ export function LiveWebsitesManager({
                                 ? "bg-amber-100 text-amber-800 border border-amber-300"
                                 : "bg-emerald-100 text-emerald-800 border border-emerald-300"
                             }`}
-                            title="క్లిక్ చేసి మ్యాన్యువల్ గా డౌన్ / ఆన్‌లైన్ మార్చవచ్చు"
+                            title={tx(isEn, "Click to manually toggle Down / Online", "క్లిక్ చేసి మ్యాన్యువల్ గా డౌన్ / ఆన్‌లైన్ మార్చవచ్చు")}
                           >
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
@@ -1154,7 +1156,7 @@ export function LiveWebsitesManager({
                               : "bg-slate-200 text-slate-600"
                           }`}
                         >
-                          {item.active ? "ఆన్" : "ఆఫ్"}
+                          {item.active ? tx(isEn, "ON", "ఆన్") : tx(isEn, "OFF", "ఆఫ్")}
                         </button>
                       </div>
 
@@ -1176,7 +1178,7 @@ export function LiveWebsitesManager({
                             setIsWebsiteFormOpen(true);
                           }}
                           className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-                          title="సవరించు"
+                          title={tx(isEn, "Edit", "సవరించు")}
                         >
                           <Edit3 size={15} />
                         </button>
@@ -1184,13 +1186,13 @@ export function LiveWebsitesManager({
                           type="button"
                           onClick={async () => {
                             const res = await Swal.fire({
-                              title: "డిలీట్ చేయాలా?",
-                              text: `'${item.name}' ను తొలగించాలనుకుంటున్నారా?`,
+                              title: tx(isEn, "Delete website?", "డిలీట్ చేయాలా?"),
+                              text: tx(isEn, `Remove '${item.name}' from Live Websites?`, `'${item.name}' ను తొలగించాలనుకుంటున్నారా?`),
                               icon: "warning",
                               showCancelButton: true,
                               confirmButtonColor: "#ef4444",
-                              confirmButtonText: "అవును, తొలగించు",
-                              cancelButtonText: "రద్దు"
+                              confirmButtonText: tx(isEn, "Yes, Delete", "అవును, తొలగించు"),
+                              cancelButtonText: tx(isEn, "Cancel", "రద్దు")
                             });
                             if (res.isConfirmed) {
                               const updated = websites.filter((w) => w.id !== item.id);
@@ -1198,7 +1200,7 @@ export function LiveWebsitesManager({
                             }
                           }}
                           className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                          title="తొలగించు"
+                          title={tx(isEn, "Delete", "తొలగించు")}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -1225,10 +1227,10 @@ export function LiveWebsitesManager({
               </span>
               <div>
                 <h4 className="font-black text-xs sm:text-sm text-amber-950">
-                  హోమ్‌పేజీ రాయల్ వెల్‌కమ్ కార్డ్ కింద ఉండే 6 ఫీచర్ బటన్లు (Hero Action Buttons)
+                  {tx(isEn, "Home Hero 6 Quick Feature Action Buttons", "హోమ్‌పేజీ రాయల్ వెల్‌కమ్ కార్డ్ కింద ఉండే 6 ఫీచర్ బటన్లు (Hero Action Buttons)")}
                 </h4>
                 <p className="text-[11px] text-amber-900/80 font-medium">
-                  'Online portal at your line', 'UBD Settings', 'Mana Panchayath' మొదలైన బటన్ల పేర్లు, లింకులు మరియు ఐకాన్లను ఇక్కడి నుంచే మార్చవచ్చు.
+                  {tx(isEn, "Customize labels, target routes, and icons for buttons like Online Portal, UBD Settings, and Mana Panchayath.", "'Online portal at your line', 'UBD Settings', 'Mana Panchayath' మొదలైన బటన్ల పేర్లు, లింకులు మరియు ఐకాన్లను ఇక్కడి నుంచే మార్చవచ్చు.")}
                 </p>
               </div>
             </div>
@@ -1237,12 +1239,12 @@ export function LiveWebsitesManager({
               type="button"
               onClick={async () => {
                 const res = await Swal.fire({
-                  title: "డీఫాల్ట్ ఫీచర్లకు రీసెట్ చేయాలా?",
-                  text: "హోమ్‌పేజీలోని 6 ఫీచర్ బటన్లను ప్రామాణిక డీఫాల్ట్స్‌కు రీసెట్ చేస్తుంది.",
+                  title: tx(isEn, "Reset to default features?", "డీఫాల్ట్ ఫీచర్లకు రీసెట్ చేయాలా?"),
+                  text: tx(isEn, "Resets the 6 Home Hero feature buttons back to default configuration.", "హోమ్‌పేజీలోని 6 ఫీచర్ బటన్లను ప్రామాణిక డీఫాల్ట్స్‌కు రీసెట్ చేస్తుంది."),
                   icon: "question",
                   showCancelButton: true,
-                  confirmButtonText: "అవును, రీసెట్ చేయి",
-                  cancelButtonText: "రద్దు"
+                  confirmButtonText: tx(isEn, "Yes, Reset", "అవును, రీసెట్ చేయి"),
+                  cancelButtonText: tx(isEn, "Cancel", "రద్దు")
                 });
                 if (res.isConfirmed) {
                   await saveFeaturesToFirestore(DEFAULT_HERO_FEATURES);
@@ -1250,7 +1252,7 @@ export function LiveWebsitesManager({
               }}
               className="px-3 py-1.5 bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer"
             >
-              <RotateCcw size={13} className="inline mr-1" /> డీఫాల్ట్స్ రీసెట్
+              <RotateCcw size={13} className="inline mr-1" /> {tx(isEn, "Reset Defaults", "డీఫాల్ట్స్ రీసెట్")}
             </button>
           </div>
 
@@ -1260,7 +1262,7 @@ export function LiveWebsitesManager({
               <div className="flex items-center justify-between border-b border-indigo-100 pb-3">
                 <h3 className="text-sm font-black text-indigo-950 flex items-center gap-2">
                   {editingFeatureId ? <Edit3 size={16} className="text-indigo-600" /> : <Plus size={16} className="text-emerald-600" />}
-                  {editingFeatureId ? "ఫీచర్ బటన్ వివరాలను సవరించండి" : "కొత్త ఫీచర్ బటన్‌ను జోడించండి"}
+                  {editingFeatureId ? tx(isEn, "Edit Feature Button", "ఫీచర్ బటన్ వివరాలను సవరించండి") : tx(isEn, "Add New Feature Button", "కొత్త ఫీచర్ బటన్‌ను జోడించండి")}
                 </h3>
                 <button
                   type="button"
@@ -1278,12 +1280,12 @@ export function LiveWebsitesManager({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-slate-700 font-bold mb-1">
-                      బటన్ మెయిన్ టైటిల్ (Title) *
+                      {tx(isEn, "Button Main Title *", "బటన్ మెయిన్ టైటిల్ (Title) *")}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="ఉదా: Online portal at your line"
+                      placeholder="e.g., Online portal at your line"
                       value={featureFormData.title || ""}
                       onChange={(e) => setFeatureFormData({ ...featureFormData, title: e.target.value })}
                       className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-500 font-semibold text-xs"
@@ -1292,11 +1294,11 @@ export function LiveWebsitesManager({
 
                   <div>
                     <label className="block text-slate-700 font-bold mb-1">
-                      సబ్ టైటిల్ / వివరణ (Subtitle)
+                      {tx(isEn, "Subtitle / Description", "సబ్ టైటిల్ / వివరణ (Subtitle)")}
                     </label>
                     <input
                       type="text"
-                      placeholder="ఉదా: త్వరలో ప్రారంభం (Soon) లేదా డిజిటల్ వర్క్‌స్పేస్"
+                      placeholder="e.g., Digital Workspace"
                       value={featureFormData.subtitle || ""}
                       onChange={(e) => setFeatureFormData({ ...featureFormData, subtitle: e.target.value })}
                       className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs"
@@ -1305,12 +1307,12 @@ export function LiveWebsitesManager({
 
                   <div>
                     <label className="block text-slate-700 font-bold mb-1">
-                      టార్గెట్ పేజీ URL / రూట్ (Target URL) *
+                      {tx(isEn, "Target Page URL / Route *", "టార్గెట్ పేజీ URL / రూట్ (Target URL) *")}
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="ఉదా: /online_portal లేదా /workspace"
+                      placeholder="e.g., /online_portal or /workspace"
                       value={featureFormData.target || ""}
                       onChange={(e) => setFeatureFormData({ ...featureFormData, target: e.target.value })}
                       className="w-full px-3 py-2 bg-white rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-500 font-mono text-xs"
@@ -1319,7 +1321,7 @@ export function LiveWebsitesManager({
 
                   <div>
                     <label className="block text-slate-700 font-bold mb-1">
-                      ఐకాన్ ఎంపిక (Icon)
+                      {tx(isEn, "Icon Selection", "ఐకాన్ ఎంపిక (Icon)")}
                     </label>
                     <select
                       value={featureFormData.iconName || "Globe"}
@@ -1343,7 +1345,7 @@ export function LiveWebsitesManager({
                       onChange={(e) => setFeatureFormData({ ...featureFormData, active: e.target.checked })}
                       className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4"
                     />
-                    <span>హోమ్‌పేజీలో ప్రదర్శించు (Active on Hero)</span>
+                    <span>{tx(isEn, "Show on Home Hero (Active on Hero)", "హోమ్‌పేజీలో ప్రదర్శించు (Active on Hero)")}</span>
                   </label>
 
                   <div className="flex items-center gap-2">
@@ -1355,7 +1357,7 @@ export function LiveWebsitesManager({
                       }}
                       className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-bold cursor-pointer transition-all"
                     >
-                      రద్దు
+                      {tx(isEn, "Cancel", "రద్దు")}
                     </button>
                     <button
                       type="submit"
@@ -1363,7 +1365,7 @@ export function LiveWebsitesManager({
                       className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black shadow-md flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-60"
                     >
                       <Save size={14} />
-                      {saving ? "సేవ్ అవుతోంది..." : "సేవ్ చేయి"}
+                      {saving ? tx(isEn, "Saving...", "సేవ్ అవుతోంది...") : tx(isEn, "Save", "సేవ్ చేయి")}
                     </button>
                   </div>
                 </div>
@@ -1374,7 +1376,7 @@ export function LiveWebsitesManager({
           {/* Features Action & Table */}
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-600">
-              మొత్తం ఫీచర్లు: <span className="font-black text-slate-900">{heroFeatures.length}</span> | యాక్టివ్:{" "}
+              {tx(isEn, "Total Features:", "మొత్తం ఫీచర్లు:")} <span className="font-black text-slate-900">{heroFeatures.length}</span> | {tx(isEn, "Active:", "యాక్టివ్:")}{" "}
               <span className="font-black text-emerald-600">{heroFeatures.filter((f) => f.active).length}</span>
             </span>
             <button
@@ -1394,19 +1396,19 @@ export function LiveWebsitesManager({
               }}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black shadow-sm flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
             >
-              <Plus size={14} /> కొత్త ఫీచర్ బటన్ జోడించు
+              <Plus size={14} /> {tx(isEn, "Add Feature Button", "కొత్త ఫీచర్ బటన్ జోడించు")}
             </button>
           </div>
 
           {/* Hero Feature Buttons Table */}
           <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
             <div className="bg-slate-100/80 px-4 py-3 border-b border-slate-200 grid grid-cols-12 gap-2 text-[11px] font-black uppercase tracking-wider text-slate-600">
-              <div className="col-span-1 text-center">ఆర్డర్</div>
-              <div className="col-span-4">ఫీచర్ బటన్ టైటిల్ &amp; సబ్ టైటిల్</div>
-              <div className="col-span-3">టార్గెట్ లింక్ (URL)</div>
-              <div className="col-span-1 text-center">ఐకాన్</div>
-              <div className="col-span-1 text-center">స్టేటస్</div>
-              <div className="col-span-2 text-right pr-2">చర్యలు</div>
+              <div className="col-span-1 text-center">{tx(isEn, "Order", "ఆర్డర్")}</div>
+              <div className="col-span-4">{tx(isEn, "Feature Title & Subtitle", "ఫీచర్ బటన్ టైటిల్ & సబ్ టైటిల్")}</div>
+              <div className="col-span-3">{tx(isEn, "Target URL", "టార్గెట్ లింక్ (URL)")}</div>
+              <div className="col-span-1 text-center">{tx(isEn, "Icon", "ఐకాన్")}</div>
+              <div className="col-span-1 text-center">{tx(isEn, "Status", "స్టేటస్")}</div>
+              <div className="col-span-2 text-right pr-2">{tx(isEn, "Actions", "చర్యలు")}</div>
             </div>
 
             <div className="divide-y divide-slate-100 bg-white">
@@ -1424,7 +1426,7 @@ export function LiveWebsitesManager({
                       disabled={index === 0}
                       onClick={() => handleMoveFeature(index, "up")}
                       className="p-1 text-slate-400 hover:text-indigo-600 disabled:opacity-30 cursor-pointer rounded"
-                      title="పైకి జరుపు"
+                      title={tx(isEn, "Move up", "పైకి జరుపు")}
                     >
                       <ArrowUp size={13} />
                     </button>
@@ -1433,7 +1435,7 @@ export function LiveWebsitesManager({
                       disabled={index === heroFeatures.length - 1}
                       onClick={() => handleMoveFeature(index, "down")}
                       className="p-1 text-slate-400 hover:text-indigo-600 disabled:opacity-30 cursor-pointer rounded"
-                      title="క్రిందికి జరుపు"
+                      title={tx(isEn, "Move down", "క్రిందికి జరుపు")}
                     >
                       <ArrowDown size={13} />
                     </button>
@@ -1474,7 +1476,7 @@ export function LiveWebsitesManager({
                           : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {item.active ? "ఆన్" : "ఆఫ్"}
+                      {item.active ? tx(isEn, "ON", "ఆన్") : tx(isEn, "OFF", "ఆఫ్")}
                     </button>
                   </div>
 
@@ -1496,7 +1498,7 @@ export function LiveWebsitesManager({
                         setIsFeatureFormOpen(true);
                       }}
                       className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
-                      title="సవరించు"
+                      title={tx(isEn, "Edit", "సవరించు")}
                     >
                       <Edit3 size={15} />
                     </button>
@@ -1504,13 +1506,13 @@ export function LiveWebsitesManager({
                       type="button"
                       onClick={async () => {
                         const res = await Swal.fire({
-                          title: "డిలీట్ చేయాలా?",
-                          text: `'${item.title}' ఫీచర్‌ను తొలగించాలనుకుంటున్నారా?`,
+                          title: tx(isEn, "Delete feature?", "డిలీట్ చేయాలా?"),
+                          text: tx(isEn, `Remove '${item.title}' feature button?`, `'${item.title}' ఫీచర్‌ను తొలగించాలనుకుంటున్నారా?`),
                           icon: "warning",
                           showCancelButton: true,
                           confirmButtonColor: "#ef4444",
-                          confirmButtonText: "అవును, తొలగించు",
-                          cancelButtonText: "రద్దు"
+                          confirmButtonText: tx(isEn, "Yes, Delete", "అవును, తొలగించు"),
+                          cancelButtonText: tx(isEn, "Cancel", "రద్దు")
                         });
                         if (res.isConfirmed) {
                           const updated = heroFeatures.filter((f) => f.id !== item.id);
@@ -1518,7 +1520,7 @@ export function LiveWebsitesManager({
                         }
                       }}
                       className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                      title="తొలగించు"
+                      title={tx(isEn, "Delete", "తొలగించు")}
                     >
                       <Trash2 size={15} />
                     </button>

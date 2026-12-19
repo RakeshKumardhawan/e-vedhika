@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import { FileSpreadsheet, FileUp, Download, Loader2, AlertTriangle, CheckCircle } from "lucide-react";
 import XLSX from "xlsx-js-style";
+import { useSiteLang, tx } from "../utils/i18n";
 
 export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: string) => void }) {
+  const { isEn } = useSiteLang();
   const [files, setFiles] = useState<File[]>([]);
   const [isMerging, setIsMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
 
   const handleMergeAndDownload = async () => {
     if (files.length < 2) {
-      setError("కనీసం 2 ఫైల్స్ ని ఎంచుకోండి. (Please select at least 2 files)");
+      setError(tx(isEn, "Please select at least 2 files.", "కనీసం 2 ఫైల్స్ ని ఎంచుకోండి. (Please select at least 2 files)"));
       return;
     }
 
@@ -104,7 +106,7 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
       }
 
       if (allRows.length === 0) {
-        throw new Error("ఎంచుకున్న ఫైల్స్ లో ఎలాంటి డేటా లేదు. (No data found in selected files)");
+        throw new Error(tx(isEn, "No data found in the selected files.", "ఎంచుకున్న ఫైల్స్ లో ఎలాంటి డేటా లేదు. (No data found in selected files)"));
       }
 
       // Ensure all columns are captured by providing the explicit header array
@@ -191,10 +193,10 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
       XLSX.writeFile(wb, fileName);
 
       setMergedDataSummary({ totalRows: allRows.length, totalCols: allKeys.size });
-      setSuccess(`విజయవంతంగా ${files.length} ఫైల్స్ ని మెర్జ్ చేయబడ్డాయి. (Successfully merged ${files.length} files)`);
+      setSuccess(tx(isEn, `Successfully merged ${files.length} files.`, `విజయవంతంగా ${files.length} ఫైల్స్ ని మెర్జ్ చేయబడ్డాయి. (Successfully merged ${files.length} files)`));
     } catch (e: any) {
       console.error("Excel Merge Error:", e);
-      setError("మెర్జ్ చేయడంలో లోపం తలెత్తింది: " + (e.message || "Unknown error"));
+      setError(tx(isEn, "Merge error occurred: ", "మెర్జ్ చేయడంలో లోపం తలెత్తింది: ") + (e.message || "Unknown error"));
     } finally {
       setIsMerging(false);
     }
@@ -208,7 +210,7 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
         </div>
         <div>
           <h3 className="text-xl font-bold text-slate-800">Bulk Excel Merger</h3>
-          <p className="text-sm text-slate-500">ఎక్సెల్ ఫైల్స్ ను బల్క గా మెర్జ్ చేయండి (Merge multiple Excel files seamlessly)</p>
+          <p className="text-sm text-slate-500">{tx(isEn, "Merge multiple Excel files seamlessly", "ఎక్సెల్ ఫైల్స్ ను బల్క గా మెర్జ్ చేయండి (Merge multiple Excel files seamlessly)")}</p>
         </div>
       </div>
 
@@ -231,7 +233,7 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
         {files.length > 0 && (
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
             <p className="text-sm font-bold text-slate-700 mb-2">
-              ఎంచుకున్న ఫైల్స్ ({files.length}):
+              {tx(isEn, `Selected Files (${files.length}):`, `ఎంచుకున్న ఫైల్స్ (${files.length}):`)}
             </p>
             <ul className="text-xs text-slate-600 space-y-1 max-h-32 overflow-y-auto pl-4 list-disc">
               {files.map((f, i) => (
@@ -245,7 +247,7 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
           <div className="space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">స్టేజ్ (Stage)</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{tx(isEn, "Stage", "స్టేజ్ (Stage)")}</label>
                 <select 
                   value={stage} 
                   onChange={e => setStage(e.target.value)} 
@@ -258,31 +260,31 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">జిల్లా (District)</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{tx(isEn, "District", "జిల్లా (District)")}</label>
                 <input 
                   type="text" 
                   value={district} 
-                  placeholder="ఉదా: Mancherial"
+                  placeholder={tx(isEn, "e.g., Mancherial", "ఉదా: Mancherial")}
                   onChange={e => setDistrict(e.target.value)} 
                   className="w-full px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">మండలం (Mandal)</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{tx(isEn, "Mandal", "మండలం (Mandal)")}</label>
                 <input 
                   type="text" 
                   value={mandal} 
-                  placeholder="ఉదా: Bheemini"
+                  placeholder={tx(isEn, "e.g., Bheemini", "ఉదా: Bheemini")}
                   onChange={e => setMandal(e.target.value)} 
                   className="w-full px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">తేదీ (Date)</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{tx(isEn, "Date", "తేదీ (Date)")}</label>
                 <input 
                   type="text" 
                   value={reportDate} 
-                  placeholder="ఉదా: 26-05-2026"
+                  placeholder={tx(isEn, "e.g., 26-05-2026", "ఉదా: 26-05-2026")}
                   onChange={e => setReportDate(e.target.value)} 
                   className="w-full px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:border-blue-500"
                 />
@@ -290,7 +292,7 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
             </div>
             
             <div className="pt-2 border-t border-slate-200">
-              <p className="text-xs font-bold text-slate-700 mb-1">ప్రివ్యూ (Preview):</p>
+              <p className="text-xs font-bold text-slate-700 mb-1">{tx(isEn, "Preview:", "ప్రివ్యూ (Preview):")}</p>
               <div className="bg-white p-3 rounded border border-slate-200 text-center">
                 <p className="font-bold text-sm text-slate-800">{reportTitle}</p>
                 <p className="font-semibold text-sm text-slate-600">{reportSubtitle}</p>
@@ -328,12 +330,12 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
           {isMerging ? (
             <>
               <Loader2 size={20} className="animate-spin" />
-              మెర్జింగ్ జరుగుతోంది... (Merging...)
+              {tx(isEn, "Merging...", "మెర్జింగ్ జరుగుతోంది... (Merging...)")}
             </>
           ) : (
             <>
               <Download size={20} />
-              ఫైల్స్ మెర్జ్ చేసి డౌన్‌లోడ్ చేయండి
+              {tx(isEn, "Merge & Download Files", "ఫైల్స్ మెర్జ్ చేసి డౌన్‌లోడ్ చేయండి")}
             </>
           )}
         </button>
@@ -342,38 +344,42 @@ export function ExcelMerger({ user, addToast }: { user: any; addToast: (s: strin
         <div className="mt-8 border-t border-slate-100 pt-6 space-y-4 text-left">
           <div className="flex items-center gap-2 text-slate-800 font-black text-sm">
             <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center text-xs">📖</span>
-            <h3>ఎక్సెల్ ఫైల్ మెర్జర్ టూల్ గైడ్ (Excel File Merger Guide & Workflow)</h3>
+            <h3>{tx(isEn, "Excel File Merger Guide & Workflow", "ఎక్సెల్ ఫైల్ మెర్జర్ టూల్ గైడ్ (Excel File Merger Guide & Workflow)")}</h3>
           </div>
           
           <p className="text-xs text-slate-600 leading-relaxed font-medium">
-            ఈ-వేదిక ఎక్సెల్ ఫైల్ మెర్జర్ అనేది పంచాయతీ కార్యదర్శులు, మండల కంప్యూటర్ ఆపరేటర్లు మరియు డివిజన్ అధికారుల కోసం రూపొందించబడిన ప్రత్యేక సాధనం. వివిధ గ్రామాలు లేదా మండలాల నుండి వచ్చే బహుళ ఎక్సెల్ స్ప్రెడ్‌షీట్లను (Excel Spreadsheets) ఎటువంటి ఫార్మాటింగ్ లోపాలు లేకుండా ఒకే సమగ్ర నివేదికగా ఏకీకృతం చేయడానికి ఇది ఉపయోగపడుతుంది.
+            {tx(
+              isEn,
+              "The E-Vedhika Excel File Merger is built for Panchayat Secretaries, Mandal Operators, and Division Officials to seamlessly consolidate multiple Grama Panchayat or Mandal Excel spreadsheets into a single structured workbook without formatting issues.",
+              "ఈ-వేదిక ఎక్సెల్ ఫైల్ మెర్జర్ అనేది పంచాయతీ కార్యదర్శులు, మండల కంప్యూటర్ ఆపరేటర్లు మరియు డివిజన్ అధికారుల కోసం రూపొందించబడిన ప్రత్యేక సాధనం. వివిధ గ్రామాలు లేదా మండలాల నుండి వచ్చే బహుళ ఎక్సెల్ స్ప్రెడ్‌షీట్లను (Excel Spreadsheets) ఎటువంటి ఫార్మాటింగ్ లోపాలు లేకుండా ఒకే సమగ్ర నివేదికగా ఏకీకృతం చేయడానికి ఇది ఉపయోగపడుతుంది."
+            )}
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-              <span className="text-[11px] font-bold text-emerald-700 block">1. బహుళ ఫైళ్ల ఎంపిక</span>
+              <span className="text-[11px] font-bold text-emerald-700 block">{tx(isEn, "1. Select Multiple Files", "1. బహుళ ఫైళ్ల ఎంపిక")}</span>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                మీ కంప్యూటర్‌లో ఉన్న 2 లేదా అంతకంటే ఎక్కువ .xlsx / .xls ఫైళ్లను ఒకేసారి డ్రాగ్ అండ్ డ్రాప్ చేయండి.
+                {tx(isEn, "Drag and drop or select 2 or more .xlsx / .xls files from your computer at once.", "మీ కంప్యూటర్‌లో ఉన్న 2 లేదా అంతకంటే ఎక్కువ .xlsx / .xls ఫైళ్లను ఒకేసారి డ్రాగ్ అండ్ డ్రాప్ చేయండి.")}
               </p>
             </div>
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-              <span className="text-[11px] font-bold text-emerald-700 block">2. ఆటో-హెడర్ సమలేఖనం</span>
+              <span className="text-[11px] font-bold text-emerald-700 block">{tx(isEn, "2. Auto-Header Alignment", "2. ఆటో-హెడర్ సమలేఖనం")}</span>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                కాలమ్ శీర్షికలు సరిపోలేలా సిస్టమ్ స్వయంచాలకంగా కాలమ్‌లను సమలేఖనం చేసి డేటాను క్రమబద్ధీకరిస్తుంది.
+                {tx(isEn, "Column headers are automatically aligned across files so every field lines up cleanly.", "కాలమ్ శీర్షికలు సరిపోలేలా సిస్టమ్ స్వయంచాలకంగా కాలమ్‌లను సమలేఖనం చేసి డేటాను క్రమబద్ధీకరిస్తుంది.")}
               </p>
             </div>
             <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
-              <span className="text-[11px] font-bold text-emerald-700 block">3. తక్షణ డౌన్‌లోడ్</span>
+              <span className="text-[11px] font-bold text-emerald-700 block">{tx(isEn, "3. Instant Download", "3. తక్షణ డౌన్‌లోడ్")}</span>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                కలపబడిన ఏకీకృత ఎక్సెల్ ఫైల్‌ను సింగిల్ క్లిక్‌తో ఎలాంటి డేటా కోల్పోకుండా వేగంగా డౌన్‌లోడ్ చేసుకోండి.
+                {tx(isEn, "Download the unified consolidated Excel workbook in one click with zero data loss.", "కలపబడిన ఏకీకృత ఎక్సెల్ ఫైల్‌ను సింగిల్ క్లిక్‌తో ఎలాంటి డేటా కోల్పోకుండా వేగంగా డౌన్‌లోడ్ చేసుకోండి.")}
               </p>
             </div>
           </div>
 
           <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 space-y-1">
-            <strong>🔒 డేటా గోప్యత & క్లయింట్-సైడ్ భద్రత:</strong>
+            <strong>{tx(isEn, "🔒 Data Privacy & Client-Side Security:", "🔒 డేటా గోప్యత & క్లయింట్-సైడ్ భద్రత:")}</strong>
             <p className="text-[11px] text-blue-800 leading-relaxed">
-              మీ ఎక్సెల్ ఫైల్స్ లోని సమాచారం బాహ్య సర్వర్‌లకు ఎక్కడా అప్‌లోడ్ కాకుండా మీ బ్రౌజర్‌లోనే సురక్షితంగా విశ్లేషించబడుతుంది.
+              {tx(isEn, "Your Excel spreadsheets are processed directly inside your browser without uploading data to external servers.", "మీ ఎక్సెల్ ఫైల్స్ లోని సమాచారం బాహ్య సర్వర్‌లకు ఎక్కడా అప్‌లోడ్ కాకుండా మీ బ్రౌజర్‌లోనే సురక్షితంగా విశ్లేషించబడుతుంది.")}
             </p>
           </div>
         </div>

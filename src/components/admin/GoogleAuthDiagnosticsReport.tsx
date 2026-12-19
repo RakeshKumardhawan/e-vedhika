@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { collection, query, orderBy, onSnapshot, getDocs, limit, addDoc } from "firebase/firestore";
 import { db, auth } from "../../../firebase";
+import { useSiteLang, tx } from "../../utils/i18n";
 
 export interface GoogleAuthLog {
   id: string;
@@ -24,6 +25,7 @@ export interface GoogleAuthLog {
 }
 
 export function GoogleAuthDiagnosticsReport() {
+  const { isEn } = useSiteLang();
   const [logs, setLogs] = useState<GoogleAuthLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -204,13 +206,13 @@ export function GoogleAuthDiagnosticsReport() {
         storageAcc = false;
       }
 
-      let rec = "సిస్టమ్ గూగుల్ లాగిన్‌కు 100% సిద్ధంగా ఉంది (100% Compatible).";
+      let rec = tx(isEn, "System is 100% ready for Google Sign-In.", "సిస్టమ్ గూగుల్ లాగిన్‌కు 100% సిద్ధంగా ఉంది (100% Compatible).");
       if (isIframe) {
-        rec = "యాప్ Iframe డెవలప్‌మెంట్ ప్రీవ్యూలో ఉంది. పాపప్ ఆలస్యం కాకుండా ఉండటానికి 'న్యూ ట్యాబ్ (↗)' లో ఓపెన్ చేయండి లేదా Auto-Redirect వాడుకోండి.";
+        rec = tx(isEn, "App is running inside an Iframe preview. Open in a New Tab or enable Auto-Redirect for reliable sign-in.", "యాప్ Iframe డెవలప్‌మెంట్ ప్రీవ్యూలో ఉంది. పాపప్ ఆలస్యం కాకుండా ఉండటానికి 'న్యూ ట్యాబ్ (↗)' లో ఓపెన్ చేయండి లేదా Auto-Redirect వాడుకోండి.");
       } else if (!popupSupported) {
-        rec = "బ్రౌజర్‌లో పాపప్ బ్లాకర్ ఆన్‌లో ఉంది. Automatic Redirect Fallback Mode ని ఆన్ చేయడం ద్వారా సమస్య పరిష్కారమవుతుంది.";
+        rec = tx(isEn, "Popup blocker is enabled in this browser. Enable Automatic Redirect Fallback Mode to resolve this.", "బ్రౌజర్‌లో పాపప్ బ్లాకర్ ఆన్‌లో ఉంది. Automatic Redirect Fallback Mode ని ఆన్ చేయడం ద్వారా సమస్య పరిష్కారమవుతుంది.");
       } else if (winVer.includes("Windows 7")) {
-        rec = "విండోస్ 7 లో పాత బ్రౌజర్ల వలన పాపప్ క్లోజ్ కాకపొవచ్చు. Auto-Redirect లేదా Direct Tab లాగిన్ సిఫార్సు చేయబడింది.";
+        rec = tx(isEn, "Legacy browsers on Windows 7 may delay popup callbacks. Auto-Redirect or Direct Tab login is recommended.", "విండోస్ 7 లో పాత బ్రౌజర్ల వలన పాపప్ క్లోజ్ కాకపొవచ్చు. Auto-Redirect లేదా Direct Tab లాగిన్ సిఫార్సు చేయబడింది.");
       }
 
       setDiagnosticResults({
@@ -292,7 +294,7 @@ export function GoogleAuthDiagnosticsReport() {
                 <span className="text-xs font-bold text-slate-300">Windows 7, 8, 10, 11 PC Compatibility</span>
               </div>
               <h2 className="text-xl md:text-2xl font-black tracking-tight text-white">
-                గూగుల్ లాగిన్ & విండోస్ PC సానుకూలత నివేదిక
+                {tx(isEn, "Google Login & Windows PC Compatibility Report", "గూగుల్ లాగిన్ & విండోస్ PC సానుకూలత నివేదిక")}
               </h2>
               <p className="text-xs text-slate-300 font-medium max-w-2xl mt-1 leading-relaxed">
                 Google Login delay, Popup closing behavior on Windows 7 to Windows 11 PCs, and Cross-Origin Opener Policy (COOP) diagnosis report.
@@ -307,7 +309,7 @@ export function GoogleAuthDiagnosticsReport() {
               className="px-5 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-2xl text-xs font-black transition-all shadow-lg cursor-pointer flex items-center gap-2 active:scale-95 disabled:opacity-50"
             >
               <RefreshCw size={16} className={testingStatus === "running" ? "animate-spin" : ""} />
-              <span>{testingStatus === "running" ? "పరీక్ష జరుగుతోంది..." : "డయాగ్నోస్టిక్ టెస్ట్ రన్ చేయండి"}</span>
+              <span>{testingStatus === "running" ? tx(isEn, "Running Test...", "పరీక్ష జరుగుతోంది...") : tx(isEn, "Run Diagnostic Test", "డయాగ్నోస్టిక్ టెస్ట్ రన్ చేయండి")}</span>
             </button>
 
             <button
@@ -315,7 +317,7 @@ export function GoogleAuthDiagnosticsReport() {
               className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-2xl text-xs font-bold transition-all border border-white/20 flex items-center gap-2 cursor-pointer"
             >
               <FileSpreadsheet size={16} className="text-emerald-400" />
-              <span>CSV నివేదిక డౌన్‌లోడ్</span>
+              <span>{tx(isEn, "Download CSV Report", "CSV నివేదిక డౌన్‌లోడ్")}</span>
             </button>
           </div>
         </div>
@@ -323,19 +325,19 @@ export function GoogleAuthDiagnosticsReport() {
         {/* Quick Stats Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-800">
           <div className="bg-slate-800/60 p-3.5 rounded-2xl border border-slate-700/60">
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">మొత్తం ప్రయత్నాలు (Total Logs)</p>
-            <p className="text-2xl font-black text-white mt-0.5">{totalAttempts} <span className="text-xs text-slate-400 font-normal">మానిటర్ అయ్యాయి</span></p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{tx(isEn, "Total Attempts (Logs)", "మొత్తం ప్రయత్నాలు (Total Logs)")}</p>
+            <p className="text-2xl font-black text-white mt-0.5">{totalAttempts} <span className="text-xs text-slate-400 font-normal">{tx(isEn, "monitored", "మానిటర్ అయ్యాయి")}</span></p>
           </div>
           <div className="bg-slate-800/60 p-3.5 rounded-2xl border border-slate-700/60">
-            <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">విజయవంతమైన లాగిన్లు</p>
-            <p className="text-2xl font-black text-emerald-300 mt-0.5">{successCount} <span className="text-xs text-slate-400 font-normal">సురక్షితం</span></p>
+            <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">{tx(isEn, "Successful Logins", "విజయవంతమైన లాగిన్లు")}</p>
+            <p className="text-2xl font-black text-emerald-300 mt-0.5">{successCount} <span className="text-xs text-slate-400 font-normal">{tx(isEn, "verified", "సురక్షితం")}</span></p>
           </div>
           <div className="bg-slate-800/60 p-3.5 rounded-2xl border border-slate-700/60">
-            <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">పాపప్ ఆలస్యం / హెచ్చరికలు</p>
-            <p className="text-2xl font-black text-amber-300 mt-0.5">{warningCount} <span className="text-xs text-slate-400 font-normal">ఆలస్యాలు</span></p>
+            <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">{tx(isEn, "Popup Delays / Warnings", "పాపప్ ఆలస్యం / హెచ్చరికలు")}</p>
+            <p className="text-2xl font-black text-amber-300 mt-0.5">{warningCount} <span className="text-xs text-slate-400 font-normal">{tx(isEn, "warnings", "ఆలస్యాలు")}</span></p>
           </div>
           <div className="bg-slate-800/60 p-3.5 rounded-2xl border border-slate-700/60">
-            <p className="text-[10px] font-bold text-sky-400 uppercase tracking-wider">విండోస్ PC వినియోగదారులు</p>
+            <p className="text-[10px] font-bold text-sky-400 uppercase tracking-wider">{tx(isEn, "Windows PC Users", "విండోస్ PC వినియోగదారులు")}</p>
             <p className="text-2xl font-black text-sky-300 mt-0.5">{win10_11Count + win7Count} <span className="text-xs text-slate-400 font-normal">Win 7, 10, 11</span></p>
           </div>
         </div>
@@ -349,7 +351,7 @@ export function GoogleAuthDiagnosticsReport() {
           </div>
           <div>
             <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-              లాగిన్ ఫాల్ బ్యాక్ విధానం (Auth Fallback Mode Control)
+              {tx(isEn, "Auth Fallback Mode Control", "లాగిన్ ఫాల్ బ్యాక్ విధానం (Auth Fallback Mode Control)")}
               {forceRedirectMode && (
                 <span className="text-[10px] font-black bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-300">
                   Redirect Mode Enabled
@@ -357,7 +359,7 @@ export function GoogleAuthDiagnosticsReport() {
               )}
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              విండోస్ 7 PCలు లేదా పాత బ్రౌజర్లలో పాపప్ క్లోజ్ కాకపోతే, 'Auto-Redirect Mode' ద్వార నేరుగా లాగిన్ పూర్తి అవుతుంది.
+              {tx(isEn, "For Windows 7 PCs or legacy browsers where login popups may hang, Auto-Redirect completes sign-in directly.", "విండోస్ 7 PCలు లేదా పాత బ్రౌజర్లలో పాపప్ క్లోజ్ కాకపోతే, 'Auto-Redirect Mode' ద్వార నేరుగా లాగిన్ పూర్తి అవుతుంది.")}
             </p>
           </div>
         </div>
@@ -370,7 +372,7 @@ export function GoogleAuthDiagnosticsReport() {
               : "bg-slate-900 hover:bg-slate-800 text-white shadow-slate-900/20"
           }`}
         >
-          {forceRedirectMode ? "✓ Redirect Mode ACTIVE (ఆన్ లో ఉంది)" : "ఆటోమేటిక్ రిడైరెక్ట్ మోడ్ ఆన్ చేయండి"}
+          {forceRedirectMode ? tx(isEn, "✓ Redirect Mode ACTIVE", "✓ Redirect Mode ACTIVE (ఆన్ లో ఉంది)") : tx(isEn, "Enable Automatic Redirect Mode", "ఆటోమేటిక్ రిడైరెక్ట్ మోడ్ ఆన్ చేయండి")}
         </button>
       </div>
 
@@ -380,20 +382,20 @@ export function GoogleAuthDiagnosticsReport() {
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <h3 className="text-sm font-black text-amber-400 flex items-center gap-2">
               <Sparkles size={18} />
-              లైవ్ డయాగ్నోస్టిక్స్ ఫలితం (System Diagnostic Inspection Result)
+              {tx(isEn, "System Diagnostic Inspection Result", "లైవ్ డయాగ్నోస్టిక్స్ ఫలితం (System Diagnostic Inspection Result)")}
             </h3>
             <span className="text-[10px] font-mono text-slate-400">Tested at {new Date().toLocaleTimeString()}</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="bg-slate-800/80 p-3 rounded-2xl border border-slate-700 space-y-1">
-              <p className="text-slate-400 text-[10px] font-bold uppercase">మీ PC ఆపరేటింగ్ సిస్టమ్</p>
+              <p className="text-slate-400 text-[10px] font-bold uppercase">{tx(isEn, "Operating System", "మీ PC ఆపరేటింగ్ సిస్టమ్")}</p>
               <p className="font-black text-white text-sm">{diagnosticResults.windowsVersion}</p>
               <p className="text-[10px] text-slate-400">{diagnosticResults.browserName}</p>
             </div>
 
             <div className="bg-slate-800/80 p-3 rounded-2xl border border-slate-700 space-y-1">
-              <p className="text-slate-400 text-[10px] font-bold uppercase">Firebase డొమైన్ అనుమతి</p>
+              <p className="text-slate-400 text-[10px] font-bold uppercase">{tx(isEn, "Firebase Domain Authorization", "Firebase డొమైన్ అనుమతి")}</p>
               <p className="font-black text-emerald-400 text-sm flex items-center gap-1">
                 <CheckCircle2 size={16} /> Authorized ({window.location.hostname})
               </p>
@@ -401,7 +403,7 @@ export function GoogleAuthDiagnosticsReport() {
             </div>
 
             <div className="bg-slate-800/80 p-3 rounded-2xl border border-slate-700 space-y-1">
-              <p className="text-slate-400 text-[10px] font-bold uppercase">Iframe Sandbox వాతావరణం</p>
+              <p className="text-slate-400 text-[10px] font-bold uppercase">{tx(isEn, "Iframe Sandbox Environment", "Iframe Sandbox వాతావరణం")}</p>
               <p className={`font-black text-sm ${diagnosticResults.inIframe ? "text-amber-400" : "text-emerald-400"}`}>
                 {diagnosticResults.inIframe ? "⚠️ Inside Iframe Preview" : "✓ Top Window Direct Access"}
               </p>
@@ -412,7 +414,7 @@ export function GoogleAuthDiagnosticsReport() {
           <div className="p-3.5 bg-blue-950/60 border border-blue-500/30 rounded-2xl text-xs text-blue-200 flex items-start gap-2.5">
             <Info size={18} className="text-amber-400 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-white mb-0.5">పరిష్కార సిఫార్సు (System Recommendation):</p>
+              <p className="font-bold text-white mb-0.5">{tx(isEn, "System Recommendation:", "పరిష్కార సిఫార్సు (System Recommendation):")}</p>
               <p className="leading-relaxed text-slate-200">{diagnosticResults.recommendation}</p>
             </div>
           </div>
@@ -424,10 +426,10 @@ export function GoogleAuthDiagnosticsReport() {
         <div>
           <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
             <Monitor size={20} className="text-indigo-600" />
-            విండోస్ PC వర్షన్ల ప్రకారం లాగిన్ తీరు మరియు పరిష్కారాలు (Windows PC Compatibility Matrix)
+            {tx(isEn, "Windows PC Compatibility Matrix", "విండోస్ PC వర్షన్ల ప్రకారం లాగిన్ తీరు మరియు పరిష్కారాలు (Windows PC Compatibility Matrix)")}
           </h3>
           <p className="text-xs text-slate-500 font-medium mt-0.5">
-            వివిధ విండోస్ వర్షన్ల బ్రౌజర్లలో గూగుల్ లాగిన్ ప్రాసెస్ ఎలా పనిచేస్తుంది మరియు ఎదురయ్యే సందేహాలకు పరిష్కారాలు:
+            {tx(isEn, "How Google Sign-In behaves across Windows OS and browser versions with recommended troubleshooting steps:", "వివిధ విండోస్ వర్షన్ల బ్రౌజర్లలో గూగుల్ లాగిన్ ప్రాసెస్ ఎలా పనిచేస్తుంది మరియు ఎదురయ్యే సందేహాలకు పరిష్కారాలు:")}
           </p>
         </div>
 
@@ -443,10 +445,10 @@ export function GoogleAuthDiagnosticsReport() {
               </span>
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
-              లేటెస్ట్ మోడరన్ బ్రౌజర్లలో గూగుల్ లాగిన్ పాపప్ చాలా వేగంగా (1-2 సెకన్లలో) పనిచేస్తుంది.
+              {tx(isEn, "Google login popups complete rapidly (1–2s) on modern browsers.", "లేటెస్ట్ మోడరన్ బ్రౌజర్లలో గూగుల్ లాగిన్ పాపప్ చాలా వేగంగా (1-2 సెకన్లలో) పనిచేస్తుంది.")}
             </p>
             <div className="text-[10px] font-bold text-emerald-700 bg-emerald-50 p-2 rounded-xl border border-emerald-200">
-              ✓ పాపప్ & రిడైరెక్ట్ రెండూ పూర్తి సాఫీగా పనిచేస్తాయి.
+              {tx(isEn, "✓ Both Popup and Redirect modes work smoothly.", "✓ పాపప్ & రిడైరెక్ట్ రెండూ పూర్తి సాఫీగా పనిచేస్తాయి.")}
             </div>
           </div>
 
@@ -461,10 +463,10 @@ export function GoogleAuthDiagnosticsReport() {
               </span>
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
-              Chrome/Edge/Firefox లలో గూగుల్ లాగిన్ సక్రమంగా పనిచేస్తుంది.
+              {tx(isEn, "Works reliably across Chrome, Microsoft Edge, and Firefox.", "Chrome/Edge/Firefox లలో గూగుల్ లాగిన్ సక్రమంగా పనిచేస్తుంది.")}
             </p>
             <div className="text-[10px] font-bold text-emerald-700 bg-emerald-50 p-2 rounded-xl border border-emerald-200">
-              ✓ COOP అబ్స్ట్రక్షన్ లేకుండా పాపప్ లోడ్ అవుతుంది.
+              {tx(isEn, "✓ Popup loads cleanly without COOP obstructions.", "✓ COOP అబ్స్ట్రక్షన్ లేకుండా పాపప్ లోడ్ అవుతుంది.")}
             </div>
           </div>
 
@@ -479,10 +481,10 @@ export function GoogleAuthDiagnosticsReport() {
               </span>
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
-              కొన్ని సందర్భాలలో పాత చిరునామాల వల్ల పాపప్ సమయం తీసుకోవచ్చు.
+              {tx(isEn, "Older TLS/browser builds may take extra time for popup handshakes.", "కొన్ని సందర్భాలలో పాత చిరునామాల వల్ల పాపప్ సమయం తీసుకోవచ్చు.")}
             </p>
             <div className="text-[10px] font-bold text-amber-800 bg-amber-50 p-2 rounded-xl border border-amber-200">
-              ⚡ ఆలస్యం అయితే Auto-Redirect సిస్టమ్ లాగిన్ పూర్తి చేస్తుంది.
+              {tx(isEn, "⚡ Auto-Redirect completes login if popup handshakes delay.", "⚡ ఆలస్యం అయితే Auto-Redirect సిస్టమ్ లాగిన్ పూర్తి చేస్తుంది.")}
             </div>
           </div>
 
@@ -497,10 +499,10 @@ export function GoogleAuthDiagnosticsReport() {
               </span>
             </div>
             <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
-              విండోస్ 7 లో క్రోమ్ అప్‌డేట్లు ఆగిపోవడం వల్ల పాపప్ పోస్ట్-మెసేజ్ పంపకంలో ఆలస్యం కావచ్చు.
+              {tx(isEn, "Legacy Chrome builds on Windows 7 may delay postMessage popup callbacks.", "విండోస్ 7 లో క్రోమ్ అప్‌డేట్లు ఆగిపోవడం వల్ల పాపప్ పోస్ట్-మెసేజ్ పంపకంలో ఆలస్యం కావచ్చు.")}
             </p>
             <div className="text-[10px] font-bold text-indigo-800 bg-indigo-50 p-2 rounded-xl border border-indigo-200">
-              💡 పైన 'కొత్త ట్యాబ్ (↗)' లేదా Direct Top Auth లింక్ ఉపయోగించవచ్చు.
+              {tx(isEn, "💡 Use Open in New Tab or Direct Auth Redirect link above.", "💡 పైన 'కొత్త ట్యాబ్ (↗)' లేదా Direct Top Auth లింక్ ఉపయోగించవచ్చు.")}
             </div>
           </div>
         </div>
@@ -512,10 +514,10 @@ export function GoogleAuthDiagnosticsReport() {
           <div>
             <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
               <Clock size={18} className="text-blue-600" />
-              తాజా గూగుల్ లాగిన్ ప్రయత్నాల నివేదిక (Google Login Activity Trail)
+              {tx(isEn, "Google Login Activity Trail", "తాజా గూగుల్ లాగిన్ ప్రయత్నాల నివేదిక (Google Login Activity Trail)")}
             </h3>
             <p className="text-xs text-slate-500 font-medium mt-0.5">
-              యూజర్లు చేసిన గూగుల్ లాగిన్ ప్రయత్నాలు, బ్రౌజర్, PC వివరాలు మరియు సమయం
+              {tx(isEn, "Recent authentication attempts, browser agent, OS details, and completion time.", "యూజర్లు చేసిన గూగుల్ లాగిన్ ప్రయత్నాలు, బ్రౌజర్, PC వివరాలు మరియు సమయం")}
             </p>
           </div>
 
@@ -526,7 +528,7 @@ export function GoogleAuthDiagnosticsReport() {
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
-                placeholder="ఇమేయిల్ లేదా బ్రౌజర్ శోధించండి..."
+                placeholder={tx(isEn, "Search email or browser...", "ఇమేయిల్ లేదా బ్రౌజర్ శోధించండి...")}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500"
@@ -539,7 +541,7 @@ export function GoogleAuthDiagnosticsReport() {
               onChange={(e) => setSelectedOsFilter(e.target.value)}
               className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
             >
-              <option value="ALL">అన్ని PC వర్షన్లు (All OS)</option>
+              <option value="ALL">{tx(isEn, "All OS Versions", "అన్ని PC వర్షన్లు (All OS)")}</option>
               <option value="Windows 10 / 11">Windows 10 / 11</option>
               <option value="Windows 7">Windows 7</option>
               <option value="Windows 8 / 8.1">Windows 8 / 8.1</option>
@@ -552,10 +554,10 @@ export function GoogleAuthDiagnosticsReport() {
               onChange={(e) => setSelectedStatusFilter(e.target.value)}
               className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
             >
-              <option value="ALL">అన్ని స్థితిగతులు (All Status)</option>
-              <option value="success">విజయవంతమైనవి (Success)</option>
-              <option value="warning">ఆలస్యం / హెచ్చరికలు (Warning)</option>
-              <option value="error">విఫలమైనవి (Error)</option>
+              <option value="ALL">{tx(isEn, "All Status", "అన్ని స్థితిగతులు (All Status)")}</option>
+              <option value="success">{tx(isEn, "Success", "విజయవంతమైనవి (Success)")}</option>
+              <option value="warning">{tx(isEn, "Delay / Warning", "ఆలస్యం / హెచ్చరికలు (Warning)")}</option>
+              <option value="error">{tx(isEn, "Failed (Error)", "విఫలమైనవి (Error)")}</option>
             </select>
           </div>
         </div>
@@ -565,26 +567,26 @@ export function GoogleAuthDiagnosticsReport() {
           <table className="w-full text-left border-collapse">
             <thead className="bg-slate-100/80 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase tracking-widest">
               <tr>
-                <th className="p-3.5 pl-5">సమయం (Time)</th>
-                <th className="p-3.5">యూజర్ వివరాలు (User Email)</th>
-                <th className="p-3.5">PC / OS వర్షన్</th>
-                <th className="p-3.5">బ్రౌజర్ (Browser)</th>
-                <th className="p-3.5">పద్ధతి (Mode)</th>
-                <th className="p-3.5">సమయం (Duration)</th>
-                <th className="p-3.5 pr-5">స్థితి (Status)</th>
+                <th className="p-3.5 pl-5">{tx(isEn, "Time", "సమయం (Time)")}</th>
+                <th className="p-3.5">{tx(isEn, "User Email", "యూజర్ వివరాలు (User Email)")}</th>
+                <th className="p-3.5">{tx(isEn, "PC / OS Version", "PC / OS వర్షన్")}</th>
+                <th className="p-3.5">{tx(isEn, "Browser", "బ్రౌజర్ (Browser)")}</th>
+                <th className="p-3.5">{tx(isEn, "Mode", "పద్ధతి (Mode)")}</th>
+                <th className="p-3.5">{tx(isEn, "Duration", "సమయం (Duration)")}</th>
+                <th className="p-3.5 pr-5">{tx(isEn, "Status", "స్థితి (Status)")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
-                    రికార్డులు లోడ్ అవుతున్నాయి...
+                    {tx(isEn, "Loading login records...", "రికార్డులు లోడ్ అవుతున్నాయి...")}
                   </td>
                 </tr>
               ) : filteredLogs.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
-                    ఎలాంటి లాగిన్ రికార్డులు కనుగొనబడలేదు.
+                    {tx(isEn, "No matching login records found.", "ఎలాంటి లాగిన్ రికార్డులు కనుగొనబడలేదు.")}
                   </td>
                 </tr>
               ) : (
@@ -625,17 +627,17 @@ export function GoogleAuthDiagnosticsReport() {
                       <td className="p-3.5 pr-5 whitespace-nowrap">
                         {log.status === "success" && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <CheckCircle2 size={12} /> విజయవంతం
+                            <CheckCircle2 size={12} /> {tx(isEn, "Success", "విజయవంతం")}
                           </span>
                         )}
                         {log.status === "warning" && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-                            <Clock size={12} /> ఆలస్యం జరిగింది
+                            <Clock size={12} /> {tx(isEn, "Delayed", "ఆలస్యం జరిగింది")}
                           </span>
                         )}
                         {log.status === "error" && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
-                            <AlertCircle size={12} /> విఫలమైంది
+                            <AlertCircle size={12} /> {tx(isEn, "Failed", "విఫలమైంది")}
                           </span>
                         )}
                       </td>

@@ -19,7 +19,7 @@ export async function askMana(prompt: string, context: string = ""): Promise<Man
       console.warn("Could not fetch database snapshot for Gemini AI:", dbErr);
     }
 
-    const systemInstruction = `You are "E-Vedhika AI Assistant" (ఈ-వేదిక AI అసిస్టెంట్), the official grounded conversational chatbot for the E-Vedhika Telangana Government Portal.
+    const systemInstruction = `You are "E-Vedhika AI Assistant", the helpful grounded conversational chatbot for the E-Vedhika Digital Portal.
 
     STRICT BOUNDARY & GROUNDING INSTRUCTIONS:
     1. KNOWLEDGE BASE GROUNDING:
@@ -27,11 +27,11 @@ export async function askMana(prompt: string, context: string = ""): Promise<Man
        ${EVEDHIKA_KNOWLEDGE_BASE}
 
     2. STRICT UNRELATED QUERY REJECTION:
-       If the user asks any question NOT related to E-Vedhika, Panchayat Operators & Mandal Operators, Telangana Panchayat Raj Act 2018, GOs, UBD tracker, Farmer Registry, or Gram Panchayat services (e.g., movies, general entertainment, unrelated coding, generic recipes, weather, general sports), you MUST IMMEDIATELY refuse politely in Telugu:
-       "క్షమించాలి! నేను కేవలం E-Vedhika పోర్టల్, పంచాయతీ ఆపరేటర్లు మరియు మండల ఆపరేటర్ల విధులు, జీవోలు, UBD ట్రాకర్, రైతు రిజిస్ట్రీ మరియు గ్రామ పంచాయతీ సేవలకు సంబంధించిన ప్రశ్నలకు మాత్రమే సమాధానం ఇవ్వగలను. దయచేసి E-Vedhika కు సంబంధించిన ప్రశ్నను అడగండి."
+       If the user asks any question NOT related to E-Vedhika, Panchayat Operators & Mandal Operators, Telangana Panchayat Raj Act 2018, GOs, UBD tracker, Farmer Registry, or Gram Panchayat services (e.g., movies, general entertainment, unrelated coding, generic recipes, weather, general sports), you MUST IMMEDIATELY refuse politely in English (or Telugu if they asked in Telugu):
+       "Sorry! I can only answer questions related to the E-Vedhika portal, Panchayat Secretaries, e-Panchayat & Mandal Operators, GOs, UBD Tracker, Farmer Registry, and Gram Panchayat services. Please ask an E-Vedhika related question."
 
     3. LANGUAGE & TONE:
-       - Respond in clear, helpful Telugu (తెలుగు) by default. Code snippets or technical identifiers can remain in English.
+       - Respond in clear, proper, helpful English by default. Only respond in Telugu if the user explicitly writes or requests Telugu.
        - Keep responses conversational, concise, well-structured, and helpful.
 
     4. LIVE DATABASE Snapshot Context:
@@ -53,13 +53,13 @@ export async function askMana(prompt: string, context: string = ""): Promise<Man
 
     const data = await res.json();
     return {
-      text: data.text || "క్షమించాలి, ప్రస్తుతం నేను స్పందించలేకపోతున్నాను. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+      text: data.text || "Sorry, I am unable to respond right now. Please try again.",
       dbSnapshot
     };
   } catch (error) {
     console.error("E-Vedhika AI Error:", error);
     return {
-      text: "క్షమించాలి, ప్రస్తుతం నేను స్పందించలేకపోతున్నాను. దయచేసి మళ్ళీ ప్రయత్నించండి."
+      text: "Sorry, I am unable to respond right now. Please try again."
     };
   }
 }

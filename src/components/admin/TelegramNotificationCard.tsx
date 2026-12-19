@@ -3,6 +3,7 @@ import { Send } from 'lucide-react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../../../firebase';
 import { authFetch } from '../../utils/authFetch';
+import { useSiteLang, tx } from '../../utils/i18n';
 
 interface TelegramConfig {
   hasBotToken: boolean;
@@ -31,6 +32,7 @@ async function safeParseJson(resp: Response): Promise<any | null> {
 }
 
 export function TelegramNotificationCard({ addToast }: TelegramNotificationCardProps) {
+  const { isEn } = useSiteLang();
   const [config, setConfig] = useState<TelegramConfig>({
     hasBotToken: false,
     botTokenMasked: '',
@@ -244,7 +246,11 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
         };
         localStorage.setItem('evd_telegram_config_v1', JSON.stringify(nextCfg));
         setConfig(nextCfg);
-        const msg = '✅ Telegram Bot Token & Config saved! Telemetry, Support, UBD & Two-Way Bot alerts అన్నీ వెంటనే అప్‌డేట్ అయ్యాయి.';
+        const msg = tx(
+          isEn,
+          '✅ Telegram Bot Token & Config saved! Telemetry, Support, UBD & Two-Way Bot alerts are now updated.',
+          '✅ Telegram Bot Token & Config saved! Telemetry, Support, UBD & Two-Way Bot alerts అన్నీ వెంటనే అప్‌డేట్ అయ్యాయి.',
+        );
         setStatusMsg({ type: 'success', text: msg });
         if (addToast) addToast(msg, "success");
         setInputBotToken('');
@@ -322,7 +328,11 @@ export function TelegramNotificationCard({ addToast }: TelegramNotificationCardP
       }
 
       if (!token || !chatId) {
-        const msg = '⚠️ స్టాటిక్ హోస్టింగ్ మోడ్‌లో టెస్ట్ పంపడానికి Telegram Bot Token మరియు Chat ID ఎంటర్ చేసి "Save Telegram Config" క్లిక్ చేయండి.';
+        const msg = tx(
+          isEn,
+          '⚠️ Enter your Telegram Bot Token and Chat ID and click "Save Telegram Config" before sending a test alert.',
+          '⚠️ స్టాటిక్ హోస్టింగ్ మోడ్‌లో టెస్ట్ పంపడానికి Telegram Bot Token మరియు Chat ID ఎంటర్ చేసి "Save Telegram Config" క్లిక్ చేయండి.',
+        );
         setStatusMsg({ type: 'error', text: msg });
         if (addToast) addToast(msg, "error");
         return;

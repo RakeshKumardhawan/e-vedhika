@@ -29,6 +29,12 @@ import { TabInfoBanner, triggerYouTubeTutorial } from "./components/TabInfoBanne
 import { YouTubeTutorialModal } from "./components/YouTubeTutorialModal";
 import { ToolTutorial, DEFAULT_TOOL_TUTORIALS, parseYouTubeEmbedUrl } from "./utils/youtube";
 import { SYSTEM_UPDATES } from "./data/updates";
+import { getSiteLang, useSiteLang, setSiteLangGlobal, tx } from "./utils/i18n";
+import {
+  DEFAULT_FEATURE_FLAGS_DOC,
+  subscribeSiteFeatureFlags,
+  type SiteFeatureFlagsDoc,
+} from "./utils/siteFeatureFlags";
 import { askMana } from "./services/geminiService";
 import { SecurityLogsSection } from "./components/SecurityLogsSection";
 import { MaintenancePage } from "./components/MaintenancePage";
@@ -162,7 +168,7 @@ import {  DollarSign,
   UserCheck,
   Smile,
   ThumbsUp, ImageOff, CheckCheck, Terminal, Palette, Languages, Rss, Cpu, HeartPulse, Server, Inbox, CheckSquare, Quote, Key, Copy, Printer,
-  Landmark, Building2, LifeBuoy, Youtube } from "lucide-react";
+  Landmark, Building2, LifeBuoy, Youtube, Sliders, Star } from "lucide-react";
 import Swal from "sweetalert2";
 import imageCompression from "browser-image-compression";
 import { motion, AnimatePresence, Reorder } from "motion/react";
@@ -225,8 +231,9 @@ async function verifyAdminPinSecure(
   isAdminUser: boolean,
   fallbackLocalPin?: string
 ): Promise<{ ok: boolean; error?: string }> {
+  const isEn = getSiteLang() === "en";
   const cleanPin = String(candidatePin || "").trim();
-  if (!cleanPin) return { ok: false, error: "దయచేసి PIN నమోదు చేయండి." };
+  if (!cleanPin) return { ok: false, error: tx(isEn, "Please enter your PIN.", "దయచేసి PIN నమోదు చేయండి.") };
 
   if (isAdminUser) {
     try {
@@ -240,25 +247,25 @@ async function verifyAdminPinSecure(
         if (fallbackLocalPin && cleanPin === fallbackLocalPin) {
           return { ok: true };
         }
-        return { ok: false, error: "తప్పు PIN (Incorrect Admin PIN)" };
+        return { ok: false, error: tx(isEn, "Incorrect Admin PIN", "తప్పు PIN (Incorrect Admin PIN)") };
       }
       const data = await resp.json().catch(() => ({}));
       if (resp.ok && data?.valid) {
         return { ok: true };
       }
-      return { ok: false, error: data?.error || "తప్పు సెక్యూరిటీ PIN!" };
+      return { ok: false, error: data?.error || tx(isEn, "Incorrect Security PIN!", "తప్పు సెక్యూరిటీ PIN!") };
     } catch {
       if (fallbackLocalPin && cleanPin === fallbackLocalPin) {
         return { ok: true };
       }
-      return { ok: false, error: "సర్వర్ కనెక్షన్ లోపం." };
+      return { ok: false, error: tx(isEn, "Server connection error.", "సర్వర్ కనెక్షన్ లోపం.") };
     }
   }
 
   if (fallbackLocalPin && cleanPin === fallbackLocalPin) {
     return { ok: true };
   }
-  return { ok: false, error: "తప్పు వ్యక్తిగత PIN!" };
+  return { ok: false, error: tx(isEn, "Incorrect Personal PIN!", "తప్పు వ్యక్తిగత PIN!") };
 }
 
 const sendTelegramNotification = async (message: string, type: "system" | "post" = "system") => {
@@ -487,40 +494,41 @@ export function getFriendlyError(err: any): string {
     if (parsed.error) msg = parsed.error;
   } catch (e) {}
 
+  const isEn = getSiteLang() === "en";
   if (msg.includes("Quota exceeded") || msg.includes("RESOURCE_EXHAUSTED")) {
-    return "సర్వర్ కోటా పరిమితి మించినది. దయచేసి కాసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి. / Server quota exceeded. Please try again after some time.";
+    return tx(isEn, "Server quota exceeded. Please try again after some time.", "సర్వర్ కోటా పరిమితి మించినది. దయచేసి కాసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి.");
   }
   if (msg.includes("Missing or insufficient permissions")) {
-    return "మీకు ఈ యాక్షన్‌ని చేయడానికి పర్మిషన్ లేదు / You don't have permission to perform this action.";
+    return tx(isEn, "You don't have permission to perform this action.", "మీకు ఈ యాక్షన్‌ని చేయడానికి పర్మిషన్ లేదు.");
   }
   if (
     msg.includes("offline") ||
     msg.includes("network-request-failed") ||
     msg.includes("Failed to get document because the client is offline")
   ) {
-    return "ఇంటర్నెట్ కనెక్షన్ లేదు. దయచేసి నెట్‌వర్క్ చెక్ చేయండి / No internet connection. Please check your network.";
+    return tx(isEn, "No internet connection. Please check your network.", "ఇంటర్నెట్ కనెక్షన్ లేదు. దయచేసి నెట్‌వర్క్ చెక్ చేయండి.");
   }
   if (msg.includes("Quota exceeded")) {
-    return "సిస్టమ్ పరిమితి దాటింది. దయచేసి రేపు మళ్ళీ ప్రయత్నించండి / Quota exceeded. Please try again tomorrow.";
+    return tx(isEn, "Quota exceeded. Please try again tomorrow.", "సిస్టమ్ పరిమితి దాటింది. దయచేసి రేపు మళ్ళీ ప్రయత్నించండి.");
   }
   if (
     msg.includes("invalid-credential") ||
     msg.includes("user-not-found") ||
     msg.includes("wrong-password")
   ) {
-    return "లాగిన్ వివరాలు తప్పు. దయచేసి సరియైన లాగిన్ వివరాలు ప్రయత్నించండి / Invalid credentials. Please try again.";
+    return tx(isEn, "Invalid credentials. Please try again.", "లాగిన్ వివరాలు తప్పు. దయచేసి సరియైన లాగిన్ వివరాలు ప్రయత్నించండి.");
   }
   if (
     msg.includes("popup-closed-by-user") ||
     msg.includes("cancelled-popup-request")
   ) {
-    return "లాగిన్ విండో మూసివేయబడింది. దయచేసి మళ్ళీ ప్రయత్నించండి / The login popup was closed before completion.";
+    return tx(isEn, "The login popup was closed before completion. Please try again.", "లాగిన్ విండో మూసివేయబడింది. దయచేసి మళ్ళీ ప్రయత్నించండి.");
   }
   if (msg.includes("unauthorized-domain")) {
-    return "ఈ డొమైన్ Firebase Authentication లో ఇంకా అనుమతించబడలేదు. Firebase Console > Authentication > Settings > Authorized domains లో ప్రస్తుత డొమైన్‌ను యాడ్ చేయండి.";
+    return tx(isEn, "This domain is not authorized in Firebase Authentication. Add the current domain under Firebase Console > Authentication > Settings > Authorized domains.", "ఈ డొమైన్ Firebase Authentication లో ఇంకా అనుమతించబడలేదు. Firebase Console > Authentication > Settings > Authorized domains లో ప్రస్తుత డొమైన్‌ను యాడ్ చేయండి.");
   }
   if (msg.includes("auth/internal-error") || msg.includes("internal-error") || msg.includes("Firebase App Check token is invalid")) {
-    return "Firebase App Check సమస్య: Firebase Console > App Check > APIs లో 'Identity Toolkit' ను 'Unenforce' చేయండి.";
+    return tx(isEn, "Firebase App Check issue: In Firebase Console > App Check > APIs, set 'Identity Toolkit' to Unenforce.", "Firebase App Check సమస్య: Firebase Console > App Check > APIs లో 'Identity Toolkit' ను 'Unenforce' చేయండి.");
   }
 
   return msg;
@@ -533,13 +541,14 @@ export async function sendCommentNotifications(
   authorName: string,
 ) {
   try {
+    const isEn = getSiteLang() === "en";
     const time = Date.now();
 
     // Global Notification for Comment
     await addDoc(collection(db, "notifications"), {
       uid: "all",
-      title: "కొత్త కామెంట్ (New Comment)",
-      message: `${authorName} వారు ఒక పోస్ట్‌ పై కామెంట్ చేశారు.`,
+      title: tx(isEn, "New Comment", "కొత్త కామెంట్ (New Comment)"),
+      message: tx(isEn, `${authorName} commented on a post.`, `${authorName} వారు ఒక పోస్ట్‌ పై కామెంట్ చేశారు.`),
       type: "comment",
       read: false,
       time: time,
@@ -561,8 +570,8 @@ export async function sendCommentNotifications(
           if (targetUid && targetUid !== authorUid) {
             await addDoc(collection(db, "notifications"), {
               uid: targetUid,
-              title: "కొత్త మెన్షన్ (New Mention)",
-              message: `${authorName} మిమ్మల్ని ఒక కామెంట్‌లో మెన్షన్ చేశారు.`,
+              title: tx(isEn, "New Mention", "కొత్త మెన్షన్ (New Mention)"),
+              message: tx(isEn, `${authorName} mentioned you in a comment.`, `${authorName} మిమ్మల్ని ఒక కామెంట్‌లో మెన్షన్ చేశారు.`),
               type: "mention",
               read: false,
               time: time,
@@ -585,15 +594,15 @@ export async function sendCommentNotifications(
     const snap = await getDocs(q);
     if (!snap.empty) {
       await updateDoc(snap.docs[0].ref, {
-        message: `${authorName} వారు మరియు ఇతరులు ఒక పోస్టులో కొత్త కామెంట్లు చేశారు.`,
+        message: tx(isEn, `${authorName} and others posted new comments.`, `${authorName} వారు మరియు ఇతరులు ఒక పోస్టులో కొత్త కామెంట్లు చేశారు.`),
         time: time,
         read: false
       });
     } else {
       await addDoc(collection(db, "notifications"), {
         uid: "all",
-        title: "కొత్త కామెంట్ (New Comment)",
-        message: `${authorName} వారు ఒక పోస్టులో కొత్త కామెంట్ చేశారు.`,
+        title: tx(isEn, "New Comment", "కొత్త కామెంట్ (New Comment)"),
+        message: tx(isEn, `${authorName} commented on a post.`, `${authorName} వారు ఒక పోస్టులో కొత్త కామెంట్ చేశారు.`),
         type: "comment",
         read: false,
         time: time,
@@ -604,8 +613,8 @@ export async function sendCommentNotifications(
     // Single admin alert
     await addDoc(collection(db, "notifications"), {
       uid: "all",
-      title: "కొత్త కామెంట్ (New Comment)",
-      message: `${authorName} వారు ఒక పోస్ట్‌పై కామెంట్ చేశారు.`,
+      title: tx(isEn, "New Comment", "కొత్త కామెంట్ (New Comment)"),
+      message: tx(isEn, `${authorName} commented on a post.`, `${authorName} వారు ఒక పోస్ట్‌పై కామెంట్ చేశారు.`),
       type: "admin_alert",
       read: false,
       time: time,
@@ -627,13 +636,14 @@ export async function sendLikeNotification(
   likerName: string,
 ) {
   try {
+    const isEn = getSiteLang() === "en";
     const time = Date.now();
 
     // Global Notification
     await addDoc(collection(db, "notifications"), {
       uid: "all",
-      title: "కామెంట్ లైక్ చేయబడింది (Comment Liked)",
-      message: `${likerName} వారు ఒక కామెంట్‌ను ఇష్టపడ్డారు (లైక్ చేశారు).`,
+      title: tx(isEn, "Comment Liked", "కామెంట్ లైక్ చేయబడింది (Comment Liked)"),
+      message: tx(isEn, `${likerName} liked a comment.`, `${likerName} వారు ఒక కామెంట్‌ను ఇష్టపడ్డారు (లైక్ చేశారు).`),
       type: "comment_like",
       read: false,
       time: time,
@@ -645,8 +655,8 @@ export async function sendLikeNotification(
     if (commentAuthorUid && commentAuthorUid !== likerUid) {
       await addDoc(collection(db, "notifications"), {
         uid: commentAuthorUid,
-        title: "మీ కామెంట్ లైక్ చేయబడింది (Comment Liked)",
-        message: `${likerName} E-Vedhika సైట్‌లో మీ కామెంట్‌ను ఇష్టపడ్డారు (లైక్ చేశారు). పోస్ట్‌ను చూడటానికి ఇక్కడ క్లిక్ చేయండి.`,
+        title: tx(isEn, "Your Comment Was Liked", "మీ కామెంట్ లైక్ చేయబడింది (Comment Liked)"),
+        message: tx(isEn, `${likerName} liked your comment on E-Vedhika. Click here to view the post.`, `${likerName} E-Vedhika సైట్‌లో మీ కామెంట్‌ను ఇష్టపడ్డారు (లైక్ చేశారు). పోస్ట్‌ను చూడటానికి ఇక్కడ క్లిక్ చేయండి.`),
         type: "comment_like",
         read: false,
         time: time,
@@ -671,8 +681,8 @@ export async function sendLikeNotification(
       try {
         await addDoc(collection(db, "notifications"), {
           uid: targetUid,
-          title: "కామెంట్‌పై కొత్త స్పందన (Reaction on Post)",
-          message: `${likerName} మీరు పాల్గొన్న ఈ-వేదిక పోస్ట్‌లోని ఒక కామెంట్‌ను లైక్ చేశారు.`,
+          title: tx(isEn, "Reaction on Post", "కామెంట్‌పై కొత్త స్పందన (Reaction on Post)"),
+          message: tx(isEn, `${likerName} liked a comment on an E-Vedhika post you engaged with.`, `${likerName} మీరు పాల్గొన్న ఈ-వేదిక పోస్ట్‌లోని ఒక కామెంట్‌ను లైక్ చేశారు.`),
           type: "comment_like",
           read: false,
           time: time,
@@ -708,15 +718,16 @@ const logUserActivity = async (actionDesc: string, details?: any) => {
 };
 
 export function requireLoginAlert(userObj?: any, customText?: string): boolean {
+  const isEn = getSiteLang() === "en";
   const account = userObj || auth.currentUser;
   if (!account || account.isAnonymous) {
     Swal.fire({
-      title: "లాగిన్ అవసరం (Login Required)",
-      text: customText || "పోస్ట్‌లకు కామెంట్ చేయడం, లైక్ చేయడం లేదా స్పందించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.",
+      title: tx(isEn, "Login Required", "లాగిన్ అవసరం (Login Required)"),
+      text: customText || tx(isEn, "Please sign in with your account to comment, like, or interact with posts.", "పోస్ట్‌లకు కామెంట్ చేయడం, లైక్ చేయడం లేదా స్పందించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి."),
       icon: "info",
       showCancelButton: true,
-      confirmButtonText: "🔑 లాగిన్ / రిజిస్టర్ అవ్వండి",
-      cancelButtonText: "రద్దు (Cancel)",
+      confirmButtonText: tx(isEn, "🔑 Login / Register", "🔑 లాగిన్ / రిజిస్టర్ అవ్వండి"),
+      cancelButtonText: tx(isEn, "Cancel", "రద్దు (Cancel)"),
       confirmButtonColor: "#0d3b66",
       cancelButtonColor: "#64748b",
       customClass: {
@@ -947,18 +958,19 @@ export async function escalatePostToSupportTicket({
   addToast?: (msg: string) => void;
   onSuccess?: (ticketId: string) => void;
 }) {
+  const isEn = getSiteLang() === "en";
   try {
     const currentUser = auth.currentUser;
     if (!currentUser) {
       if (typeof Swal !== "undefined" && Swal.fire) {
         Swal.fire({
           icon: "error",
-          title: "లాగిన్ అవసరం",
-          text: "ఈ చర్యను చేయడానికి దయచేసి మొదట లాగిన్ అవ్వండి.",
+          title: tx(isEn, "Login Required", "లాగిన్ అవసరం"),
+          text: tx(isEn, "Please sign in first to perform this action.", "ఈ చర్యను చేయడానికి దయచేసి మొదట లాగిన్ అవ్వండి."),
           confirmButtonColor: "#0d3b66"
         });
       } else if (addToast) {
-        addToast("దయచేసి మొదట లాగిన్ అవ్వండి.");
+        addToast(tx(isEn, "Please sign in first.", "దయచేసి మొదట లాగిన్ అవ్వండి."));
       }
       return;
     }
@@ -982,31 +994,42 @@ export async function escalatePostToSupportTicket({
       if (typeof Swal !== "undefined" && Swal.fire) {
         Swal.fire({
           icon: "error",
-          title: "యాక్సెస్ లేదు",
-          text: "ఈ ఆప్షన్ కేవలం అడ్మిన్లకు లేదా సరైన అనుమతి ఉన్న అధికారులకు మాత్రమే అందుబాటులో ఉంటుంది.",
+          title: tx(isEn, "Access Denied", "యాక్సెస్ లేదు"),
+          text: tx(isEn, "This action is restricted to administrators or authorized officers.", "ఈ ఆప్షన్ కేవలం అడ్మిన్లకు లేదా సరైన అనుమతి ఉన్న అధికారులకు మాత్రమే అందుబాటులో ఉంటుంది."),
           confirmButtonColor: "#0d3b66"
         });
       } else if (addToast) {
-        addToast("ఈ చర్యను చేయడానికి అడ్మిన్ అనుమతులు అవసరం.");
+        addToast(tx(isEn, "Administrator permissions are required for this action.", "ఈ చర్యను చేయడానికి అడ్మిన్ అనుమతులు అవసరం."));
       }
       return;
     }
 
     // 2. Prevent double escalation
     if (post.status === "private_support" || post.trackingNumber) {
-      if (addToast) addToast("ఈ పోస్ట్ ఇప్పటికే సపోర్ట్ సిస్టమ్‌కి పంపబడింది.");
+      if (addToast) addToast(tx(isEn, "This post has already been sent to the Support System.", "ఈ పోస్ట్ ఇప్పటికే సపోర్ట్ సిస్టమ్‌కి పంపబడింది."));
       return;
     }
 
     const postAuthor = post.userName || post.author || "User";
     const postPhone = post.userPhone || post.phone;
-    const postTitle = post.title || post.problem || "సపోర్ట్ రిక్వెస్ట్";
+    const postTitle = post.title || post.problem || tx(isEn, "Support Request", "సపోర్ట్ రిక్వెస్ట్");
     const postCategory = post.category || "";
 
     if (typeof Swal !== "undefined" && Swal.fire) {
       const confirmPrompt = await Swal.fire({
-        title: "సపోర్ట్ సిస్టమ్‌కి పంపించాలా?",
-        html: `
+        title: tx(isEn, "Send to Support System?", "సపోర్ట్ సిస్టమ్‌కి పంపించాలా?"),
+        html: isEn ? `
+          <div style="text-align: left; font-size: 13px; color: #334155; line-height: 1.6;">
+            <p style="margin-bottom: 8px;">Convert this post directly into a <strong>Support Ticket</strong> and send it to the Admin Support System:</p>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 10px;">
+              <p><strong>Author:</strong> ${postAuthor}</p>
+              ${postPhone ? `<p><strong>Phone:</strong> <span style="color: #1d4ed8; font-weight: bold;">${postPhone}</span></p>` : ""}
+              <p><strong>Title:</strong> ${postTitle}</p>
+              ${postCategory ? `<p><strong>Category:</strong> ${postCategory}</p>` : ""}
+            </div>
+            <p style="font-size: 11px; color: #64748b; font-weight: 500; background: #fff1f2; padding: 8px; border-radius: 6px; border: 1px solid #fecdd3;">Note: Once converted to a Support Ticket, this post will automatically be hidden from the public feed.</p>
+          </div>
+        ` : `
           <div style="text-align: left; font-size: 13px; color: #334155; line-height: 1.6;">
             <p style="margin-bottom: 8px;">ఈ పోస్ట్‌ను నేరుగా <strong>సపోర్ట్ టికెట్</strong>‌గా మార్చి అడ్మిన్ సపోర్ట్ సిస్టమ్‌కి పంపిస్తుంది:</p>
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 10px;">
@@ -1020,15 +1043,15 @@ export async function escalatePostToSupportTicket({
         `,
         icon: "question",
         showCancelButton: true,
-        confirmButtonText: "అవును, పంపు",
-        cancelButtonText: "రద్దు",
+        confirmButtonText: tx(isEn, "Yes, Send", "అవును, పంపు"),
+        cancelButtonText: tx(isEn, "Cancel", "రద్దు"),
         confirmButtonColor: "#2563eb",
         cancelButtonColor: "#64748b"
       });
       if (!confirmPrompt.isConfirmed) return;
     }
 
-    if (addToast) addToast("సపోర్ట్ టికెట్ క్రియేట్ చేయబడుతోంది...");
+    if (addToast) addToast(tx(isEn, "Creating support ticket...", "సపోర్ట్ టికెట్ క్రియేట్ చేయబడుతోంది..."));
 
     const result = await pushPostToSupportSystem(post, {
       uid: currentUser.uid,
@@ -1039,8 +1062,17 @@ export async function escalatePostToSupportTicket({
     if (result.success) {
       if (typeof Swal !== "undefined" && Swal.fire) {
         await Swal.fire({
-          title: "విజయవంతమైంది! (Pushed to Support)",
-          html: `
+          title: tx(isEn, "Pushed to Support!", "విజయవంతమైంది! (Pushed to Support)"),
+          html: isEn ? `
+            <div style="text-align: left; font-size: 13px; color: #334155; line-height: 1.6;">
+              <p style="margin-bottom: 8px;">The post has been successfully transferred to the Support System.</p>
+              <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 12px; text-align: center; margin: 10px 0;">
+                <span style="font-size: 10px; font-weight: bold; color: #4f46e5; text-transform: uppercase; display: block;">Unique Tracking Number</span>
+                <span style="font-size: 20px; font-weight: 900; color: #3730a3; display: block; font-family: monospace; margin-top: 4px;">#${result.trackingNumber}</span>
+              </div>
+              <p style="font-size: 11px; color: #64748b;">This post is now removed from the public feed and stored securely in the Support Center.</p>
+            </div>
+          ` : `
             <div style="text-align: left; font-size: 13px; color: #334155; line-height: 1.6;">
               <p style="margin-bottom: 8px;">పోస్ట్ విజయవంతంగా సపోర్ట్ సిస్టమ్ లోకి బదిలీ చేయబడింది.</p>
               <div style="background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 12px; text-align: center; margin: 10px 0;">
@@ -1051,7 +1083,7 @@ export async function escalatePostToSupportTicket({
             </div>
           `,
           icon: "success",
-          confirmButtonText: "సరే (OK)",
+          confirmButtonText: tx(isEn, "OK", "సరే (OK)"),
           confirmButtonColor: "#4f46e5"
         });
       }
@@ -1060,7 +1092,7 @@ export async function escalatePostToSupportTicket({
         onSuccess(result.ticketId);
       }
     } else {
-      if (addToast) addToast("సపోర్ట్ సిస్టమ్‌కి పంపడంలో లోపం: " + (result.error || ""));
+      if (addToast) addToast(tx(isEn, "Error sending to Support System: ", "సపోర్ట్ సిస్టమ్‌కి పంపడంలో లోపం: ") + (result.error || ""));
       throw new Error(result.error || "Failed to push to support system");
     }
   } catch (err: any) {
@@ -1068,12 +1100,12 @@ export async function escalatePostToSupportTicket({
     if (typeof Swal !== "undefined" && Swal.fire) {
       Swal.fire({
         icon: "error",
-        title: "లోపం ఏర్పడింది",
-        text: `క్షమించండి! పోస్ట్‌ను ఎస్కలేట్ చేయడంలో సమస్య ఏర్పడింది: ${err?.message || "Internal Error"}`,
+        title: tx(isEn, "Error Occurred", "లోపం ఏర్పడింది"),
+        text: tx(isEn, `Sorry! Failed to escalate post: ${err?.message || "Internal Error"}`, `క్షమించండి! పోస్ట్‌ను ఎస్కలేట్ చేయడంలో సమస్య ఏర్పడింది: ${err?.message || "Internal Error"}`),
         confirmButtonColor: "#ef4444"
       });
     } else if (addToast) {
-      addToast("సపోర్ట్ సిస్టమ్‌కి పంపడంలో లోపం ఏర్పడింది: " + (err?.message || ""));
+      addToast(tx(isEn, "Error sending to Support System: ", "సపోర్ట్ సిస్టమ్‌కి పంపడంలో లోపం ఏర్పడింది: ") + (err?.message || ""));
     }
   }
 }
@@ -1322,6 +1354,7 @@ function OfficialPortalHero({
   dataLoading?: boolean;
 }) {
   const navigate = useNavigate();
+  const { isEn } = useSiteLang();
 
   const handleNav = (target: string, tabId?: string) => {
     if (tabId && setCurrentTab) {
@@ -1365,7 +1398,7 @@ function OfficialPortalHero({
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500" />
               </span>
               <span className="text-xs sm:text-sm font-bold text-cyan-200">
-                పోర్టల్ సమాచారం &amp; తాజా ఉత్తర్వులు లోడ్ అవుతున్నాయి...
+                {tx(isEn, "Loading portal updates & latest orders...", "పోర్టల్ సమాచారం & తాజా ఉత్తర్వులు లోడ్ అవుతున్నాయి...")}
               </span>
               <span className="text-[11px] text-slate-400 hidden md:inline">
                 (Syncing live governance records...)
@@ -1379,9 +1412,9 @@ function OfficialPortalHero({
           <div className="p-2.5 sm:p-3 bg-slate-950/95 border-t border-blue-900/30 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 text-xs">
             <div className="flex items-center gap-2 text-slate-300">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-bold text-emerald-300">డిజిటల్ సహాయ వేదిక</span>
+              <span className="font-bold text-emerald-300">{tx(isEn, "Digital Support Hub", "డిజిటల్ సహాయ వేదిక")}</span>
               <span className="text-slate-500 hidden sm:inline">•</span>
-              <span className="text-slate-400 hidden sm:inline">TS పంచాయతీ సాంకేతిక సేవల కేంద్రం</span>
+              <span className="text-slate-400 hidden sm:inline">{tx(isEn, "TS Panchayat Digital Operations Center", "TS పంచాయతీ సాంకేతిక సేవల కేంద్రం")}</span>
             </div>
             <div className="flex items-center gap-2">
               <a
@@ -1407,7 +1440,7 @@ function OfficialPortalHero({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-black text-cyan-300 truncate">UBD Settings &amp; DSK</div>
-            <div className="text-[10px] text-slate-400 truncate">లైవ్ రికార్డ్స్ &amp; ట్రాకర్</div>
+            <div className="text-[10px] text-slate-400 truncate">{tx(isEn, "Live Records & Tracker", "లైవ్ రికార్డ్స్ & ట్రాకర్")}</div>
           </div>
         </button>
 
@@ -1421,7 +1454,7 @@ function OfficialPortalHero({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-black text-indigo-300 truncate">DSR Analyzer</div>
-            <div className="text-[10px] text-slate-400 truncate">హాజరు &amp; శానిటేషన్</div>
+            <div className="text-[10px] text-slate-400 truncate">{tx(isEn, "Attendance & Sanitation", "హాజరు & శానిటేషన్")}</div>
           </div>
         </button>
 
@@ -1435,7 +1468,7 @@ function OfficialPortalHero({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-black text-emerald-300 truncate">Farmer Registry</div>
-            <div className="text-[10px] text-slate-400 truncate">రైతు సర్వే &amp; వివరాలు</div>
+            <div className="text-[10px] text-slate-400 truncate">{tx(isEn, "Farmer Survey & Details", "రైతు సర్వే & వివరాలు")}</div>
           </div>
         </button>
 
@@ -1449,7 +1482,7 @@ function OfficialPortalHero({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-black text-amber-300 truncate">GOs &amp; Formats</div>
-            <div className="text-[10px] text-slate-400 truncate">అధికారిక జీవోలు</div>
+            <div className="text-[10px] text-slate-400 truncate">{tx(isEn, "Official Govt. Orders", "అధికారిక జీవోలు")}</div>
           </div>
         </button>
 
@@ -1463,7 +1496,7 @@ function OfficialPortalHero({
           </div>
           <div className="min-w-0">
             <div className="text-xs font-black text-purple-300 truncate">Software Hub</div>
-            <div className="text-[10px] text-slate-400 truncate">టోకెన్ డ్రైవర్లు &amp; టూల్స్</div>
+            <div className="text-[10px] text-slate-400 truncate">{tx(isEn, "Token Drivers & Tools", "టోకెన్ డ్రైవర్లు & టూల్స్")}</div>
           </div>
         </button>
       </div>
@@ -1854,6 +1887,7 @@ export const getShortenedPostUrl = (postOrId: any): string => {
 };
 
 export const generatePostShareText = (post: any, postUrl?: string) => {
+  const isEn = getSiteLang() === "en";
   const finalUrl = postUrl || (post ? getShortenedPostUrl(post) : "https://www.e-vedhika.in");
   if (!post) return `E-Vedhika: ${finalUrl}`;
   
@@ -1864,7 +1898,7 @@ export const generatePostShareText = (post: any, postUrl?: string) => {
     .trim();
   const summary = plainContent ? (plainContent.length > 200 ? plainContent.substring(0, 200) + "..." : plainContent) : "";
 
-  const title = (post.title || "E-Vedhika డిజిటల్ పోస్ట్").trim();
+  const title = (post.title || tx(isEn, "E-Vedhika Digital Post", "E-Vedhika డిజిటల్ పోస్ట్")).trim();
   const category = (post.category || "General").trim();
   
   let formattedDate = "";
@@ -1872,7 +1906,7 @@ export const generatePostShareText = (post: any, postUrl?: string) => {
     try {
       const d = new Date(post.createdAt?.seconds ? post.createdAt.seconds * 1000 : post.createdAt);
       if (!isNaN(d.getTime())) {
-        formattedDate = d.toLocaleDateString("te-IN", {
+        formattedDate = d.toLocaleDateString(isEn ? "en-IN" : "te-IN", {
           day: "numeric",
           month: "short",
           year: "numeric"
@@ -1881,7 +1915,15 @@ export const generatePostShareText = (post: any, postUrl?: string) => {
     } catch (e) {}
   }
 
-  return (
+  return isEn ? (
+    `🌟 *E-VEDHIKA Important Update* 🌟\n\n` +
+    `📌 *${title}*\n\n` +
+    `📂 *Category:* ${category}\n` +
+    (formattedDate ? `📅 *Date:* ${formattedDate}\n` : "") +
+    (summary ? `\n📝 *Summary:*\n_"${summary}"_\n` : "") +
+    `\n👇 *Open this link for full details & official downloads:*\n` +
+    `${finalUrl}`
+  ) : (
     `🌟 *E-VEDHIKA (ఈ-వేదిక) ముఖ్యమైన సమాచారం* 🌟\n\n` +
     `📌 *${title}*\n\n` +
     `📂 *విభాగం / Category:* ${category}\n` +
@@ -1968,6 +2010,7 @@ export function PosterShareModal({
   onClose: () => void;
   addToast: (msg: string) => void;
 }) {
+  const { isEn } = useSiteLang();
   const [posterImgSrc, setPosterImgSrc] = useState<string | null>(post.mediaUrl || null);
   const [imgLoadError, setImgLoadError] = useState<boolean>(false);
 
@@ -2014,7 +2057,7 @@ export function PosterShareModal({
     const element = document.getElementById(`poster-card-to-capture`);
     if (!element) return;
     try {
-      addToast("పోస్టర్ సిద్ధం చేయబడుతోంది... (Preparing poster...)");
+      addToast(tx(isEn, "Preparing poster...", "పోస్టర్ సిద్ధం చేయబడుతోంది... (Preparing poster...)"));
       const canvas = await html2canvas(element, {
         useCORS: true,
         allowTaint: true,
@@ -2026,10 +2069,10 @@ export function PosterShareModal({
       link.download = `EVedhika_Poster_${post.id}.png`;
       link.href = imgData;
       link.click();
-      addToast("పోస్టర్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది! (Poster downloaded successfully!)");
+      addToast(tx(isEn, "Poster downloaded successfully!", "పోస్టర్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది! (Poster downloaded successfully!)"));
     } catch (err) {
       console.error("html2canvas error:", err);
-      addToast("పోస్టర్ డౌన్‌లోడ్‌లో సమస్య ఏర్పడింది. (Error generating poster.)");
+      addToast(tx(isEn, "Error generating poster.", "పోస్టర్ డౌన్‌లోడ్‌లో సమస్య ఏర్పడింది. (Error generating poster.)"));
     }
   };
 
@@ -2062,7 +2105,7 @@ export function PosterShareModal({
                 files: [file],
               });
               sharedNatively = true;
-              addToast("పోస్టర్ విజయవంతంగా షేర్ చేయబడింది! (Poster shared successfully!)");
+              addToast(tx(isEn, "Poster shared successfully!", "పోస్టర్ విజయవంతంగా షేర్ చేయబడింది! (Poster shared successfully!)"));
             }
           }
         }, "image/png");
@@ -2090,7 +2133,7 @@ export function PosterShareModal({
         }
       }
 
-      addToast("వాట్సాప్ సందేశం కాపీ చేయబడింది మరియు పోస్టర్ డౌన్‌లోడ్ చేయబడింది!");
+      addToast(tx(isEn, "WhatsApp message copied and poster downloaded!", "వాట్సాప్ సందేశం కాపీ చేయబడింది మరియు పోస్టర్ డౌన్‌లోడ్ చేయబడింది!"));
       const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
       window.open(whatsappUrl, "_blank");
     }
@@ -2122,7 +2165,7 @@ export function PosterShareModal({
                   <div>
                     <h4 className="text-xs font-black text-slate-800 tracking-tight">E-VEDHIKA</h4>
                     <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest block leading-none">
-                      డిజిటల్ సమాచార వేదిక
+                      {tx(isEn, "Digital Information Platform", "డిజిటల్ సమాచార వేదిక")}
                     </span>
                   </div>
                 </div>
@@ -2150,7 +2193,7 @@ export function PosterShareModal({
 
               {/* Excerpt */}
               <p className="text-xs font-medium text-slate-600 leading-relaxed line-clamp-6 whitespace-pre-line mb-4">
-                {plainContent || "వివరాలు పోర్టల్ లో అందుబాటులో ఉన్నాయి."}
+                {plainContent || tx(isEn, "Full details are available on the portal.", "వివరాలు పోర్టల్ లో అందుబాటులో ఉన్నాయి.")}
               </p>
             </div>
 
@@ -2161,7 +2204,7 @@ export function PosterShareModal({
                   E-VEDHIKA PORTAL
                 </span>
                 <p className="text-[8px] text-slate-500 font-bold leading-normal">
-                  పూర్తి జీవో సర్క్యులర్లు మరియు సమాచారం కోసం క్రింది లింక్ ఉపయోగించండి.
+                  {tx(isEn, "Use the link below for full GO circulars and complete information.", "పూర్తి జీవో సర్క్యులర్లు మరియు సమాచారం కోసం క్రింది లింక్ ఉపయోగించండి.")}
                 </p>
                 <div className="mt-2 bg-slate-50 border border-slate-200/50 rounded-lg px-2 py-1 text-[8px] font-mono font-black text-primary truncate max-w-[200px]">
                   evedhika.in/home/post/{getPostSlugOrId(post)}
@@ -2187,10 +2230,10 @@ export function PosterShareModal({
             <div className="flex justify-between items-start mb-4">
               <div>
                 <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-2 py-1 rounded-md">
-                  వాట్సాప్ షేర్ అసిస్టెంట్ (WhatsApp Share Assistant)
+                  {tx(isEn, "WhatsApp Share Assistant", "వాట్సాప్ షేర్ అసిస్టెంట్ (WhatsApp Share Assistant)")}
                 </span>
                 <h3 className="text-xl sm:text-2xl font-black text-slate-800 mt-2">
-                  ఇమేజ్ కార్డ్ షేరింగ్ 📱
+                  {tx(isEn, "Image Card Sharing 📱", "ఇమేజ్ కార్డ్ షేరింగ్ 📱")}
                 </h3>
               </div>
               <button
@@ -2203,20 +2246,24 @@ export function PosterShareModal({
             </div>
 
             <p className="text-xs font-bold text-slate-500 leading-relaxed mb-6">
-              ఈ ముఖ్యమైన పోస్ట్‌ను కేవలం ఒక లింక్‌గా కాకుండా, ఒక ఆకర్షణీయమైన పోస్టర్ చిత్రం రూపంలో వాట్సాప్‌లో పంపవచ్చు.
+              {tx(isEn, "Share this important post on WhatsApp as a rich visual poster card instead of a plain link.", "ఈ ముఖ్యమైన పోస్ట్‌ను కేవలం ఒక లింక్‌గా కాకుండా, ఒక ఆకర్షణీయమైన పోస్టర్ చిత్రం రూపంలో వాట్సాప్‌లో పంపవచ్చు.")}
             </p>
 
             {/* Steps Guidance */}
             <div className="space-y-4 mb-8 text-left bg-white p-5 rounded-2xl border border-slate-200">
               <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider border-b border-slate-100 pb-2 mb-2">
-                ఈజీ షేరింగ్ విధానం (How to Share):
+                {tx(isEn, "How to Share:", "ఈజీ షేరింగ్ విధానం (How to Share):")}
               </h4>
               <div className="flex gap-3 items-start text-xs font-bold text-slate-600">
                 <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 font-black">
                   1
                 </div>
                 <p>
-                  క్రింది <strong className="text-slate-800">వాట్సాప్‌లో షేర్</strong> బటన్ నొక్కండి. ఇది పోస్టర్ ఇమేజ్‌ను డౌన్‌లోడ్ చేసి, వాట్సాప్ సందేశాన్ని ఆటోమేటిక్‌గా కాపీ చేస్తుంది.
+                  {tx(isEn, (
+                    <>Click <strong className="text-slate-800">Share on WhatsApp</strong> below. It downloads the poster image and copies the WhatsApp caption automatically.</>
+                  ), (
+                    <>క్రింది <strong className="text-slate-800">వాట్సాప్‌లో షేర్</strong> బటన్ నొక్కండి. ఇది పోస్టర్ ఇమేజ్‌ను డౌన్‌లోడ్ చేసి, వాట్సాప్ సందేశాన్ని ఆటోమేటిక్‌గా కాపీ చేస్తుంది.</>
+                  ))}
                 </p>
               </div>
               <div className="flex gap-3 items-start text-xs font-bold text-slate-600">
@@ -2224,7 +2271,7 @@ export function PosterShareModal({
                   2
                 </div>
                 <p>
-                  వాట్సాప్ ఓపెన్ అయిన తర్వాత, మీరు షేర్ చేయాలనుకుంటున్న చాట్ లేదా గ్రూప్ ఎంచుకోండి.
+                  {tx(isEn, "Once WhatsApp opens, select the chat or group where you want to share.", "వాట్సాప్ ఓపెన్ అయిన తర్వాత, మీరు షేర్ చేయాలనుకుంటున్న చాట్ లేదా గ్రూప్ ఎంచుకోండి.")}
                 </p>
               </div>
               <div className="flex gap-3 items-start text-xs font-bold text-slate-600">
@@ -2232,7 +2279,11 @@ export function PosterShareModal({
                   3
                 </div>
                 <p>
-                  మీ ఫోన్ గ్యాలరీ నుండి డౌన్‌లోడ్ చేసిన <strong className="text-slate-800">పోస్టర్ చిత్రాన్ని సెలెక్ట్ చేసి</strong>, క్యాప్షన్ స్థలంలో <strong className="text-slate-800">లింక్ సందేశాన్ని పేస్ట్ చేసి</strong> పంపండి!
+                  {tx(isEn, (
+                    <>Select the <strong className="text-slate-800">downloaded poster image</strong> from your gallery and <strong className="text-slate-800">paste the copied link message</strong> as the caption!</>
+                  ), (
+                    <>మీ ఫోన్ గ్యాలరీ నుండి డౌన్‌లోడ్ చేసిన <strong className="text-slate-800">పోస్టర్ చిత్రాన్ని సెలెక్ట్ చేసి</strong>, క్యాప్షన్ స్థలంలో <strong className="text-slate-800">లింక్ సందేశాన్ని పేస్ట్ చేసి</strong> పంపండి!</>
+                  ))}
                 </p>
               </div>
             </div>
@@ -2245,14 +2296,14 @@ export function PosterShareModal({
               className="flex-1 px-6 py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xl shadow-emerald-600/10 active:scale-95 transition-all cursor-pointer"
             >
               <Smartphone size={18} />
-              వాట్సాప్‌లో షేర్ (Share on WhatsApp)
+              {tx(isEn, "Share on WhatsApp", "వాట్సాప్‌లో షేర్ (Share on WhatsApp)")}
             </button>
             <button
               onClick={handleDownloadPoster}
               className="px-6 py-4 bg-slate-800 hover:bg-slate-900 text-white rounded-2xl font-black uppercase tracking-wider text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-95 transition-all cursor-pointer"
             >
               <Download size={18} />
-              పోస్టర్ డౌన్‌లోడ్ (Download)
+              {tx(isEn, "Download Poster", "పోస్టర్ డౌన్‌లోడ్ (Download)")}
             </button>
           </div>
         </div>
@@ -2342,11 +2393,12 @@ export const handleForceDownload = async (
 
   const targetUrl = (url || fallbackUrl || "").trim();
   if (!targetUrl) {
+    const isEnDlMissing = getSiteLang() === "en";
     Swal.fire({
       icon: "warning",
-      title: "డౌన్‌లోడ్ లింక్ అందుబాటులో లేదు",
-      text: "ఈ ఫైల్ కోసం డౌన్‌లోడ్ లింక్ అందుబాటులో లేదు.",
-      confirmButtonText: "సరే"
+      title: tx(isEnDlMissing, "Download Link Unavailable", "డౌన్‌లోడ్ లింక్ అందుబాటులో లేదు"),
+      text: tx(isEnDlMissing, "No download link is available for this file.", "ఈ ఫైల్ కోసం డౌన్‌లోడ్ లింక్ అందుబాటులో లేదు."),
+      confirmButtonText: tx(isEnDlMissing, "OK", "సరే")
     });
     return;
   }
@@ -2442,7 +2494,7 @@ export const handleForceDownload = async (
       timerProgressBar: true,
     }).fire({
       icon: "info",
-      title: "డౌన్‌లోడ్ ప్రారంభమైంది...",
+      title: getSiteLang() === "en" ? "Download started..." : "డౌన్‌లోడ్ ప్రారంభమైంది...",
     });
 
     // 1. Data URLs or existing Blob URLs
@@ -2481,10 +2533,23 @@ export const handleForceDownload = async (
         const isExe = extractedFilename.toLowerCase().endsWith(".exe") || sanitizedTargetUrl.toLowerCase().includes(".exe");
         if (isExe) {
           setTimeout(() => {
+            const isEnSmartScreen = getSiteLang() === "en";
             Swal.fire({
               icon: "info",
-              title: "🛡️ Edge / Windows SmartScreen హెచ్చరిక సూచన",
-              html: `
+              title: tx(isEnSmartScreen, "🛡️ Edge / Windows SmartScreen Warning Guide", "🛡️ Edge / Windows SmartScreen హెచ్చరిక సూచన"),
+              html: isEnSmartScreen ? `
+                <div style="text-align: left; font-size: 13px; line-height: 1.6;" class="text-slate-700">
+                  <p class="mb-2 font-bold text-slate-900">If Microsoft Edge shows <strong>"...isn't commonly downloaded"</strong>:</p>
+                  <ol style="list-style-type: decimal; padding-left: 18px;" class="space-y-1.5 font-medium">
+                    <li>Click the <strong>... (three dots)</strong> next to the file in the Edge Downloads bar.</li>
+                    <li>Select <strong>Keep</strong>.</li>
+                    <li>If you see "This app might harm your device", click <strong>Show more</strong> and select <strong>Keep anyway</strong>.</li>
+                  </ol>
+                  <div class="mt-3 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800">
+                    <strong>Note:</strong> E-Vedhika setup files are 100% safe. This is a standard Microsoft Edge warning for newly published .exe installers.
+                  </div>
+                </div>
+              ` : `
                 <div style="text-align: left; font-size: 13px; line-height: 1.6;" class="text-slate-700">
                   <p class="mb-2 font-bold text-slate-900">Microsoft Edge బ్రౌజర్‌లో <strong>"...isn't commonly downloaded"</strong> అని మెసేజ్ వస్తే పరిష్కారం:</p>
                   <ol style="list-style-type: decimal; padding-left: 18px;" class="space-y-1.5 font-medium">
@@ -2497,7 +2562,7 @@ export const handleForceDownload = async (
                   </div>
                 </div>
               `,
-              confirmButtonText: "అర్థమైంది (Got it)",
+              confirmButtonText: tx(isEnSmartScreen, "Got it", "అర్థమైంది (Got it)"),
               confirmButtonColor: "#2563eb"
             });
           }, 1000);
@@ -2523,10 +2588,23 @@ export const handleForceDownload = async (
         const isExe = extractedFilename.toLowerCase().endsWith(".exe") || sanitizedTargetUrl.toLowerCase().includes(".exe");
         if (isExe) {
           setTimeout(() => {
+            const isEnSmartScreen = getSiteLang() === "en";
             Swal.fire({
               icon: "info",
-              title: "🛡️ Edge / Windows SmartScreen హెచ్చరిక సూచన",
-              html: `
+              title: tx(isEnSmartScreen, "🛡️ Edge / Windows SmartScreen Warning Guide", "🛡️ Edge / Windows SmartScreen హెచ్చరిక సూచన"),
+              html: isEnSmartScreen ? `
+                <div style="text-align: left; font-size: 13px; line-height: 1.6;" class="text-slate-700">
+                  <p class="mb-2 font-bold text-slate-900">If Microsoft Edge shows <strong>"...isn't commonly downloaded"</strong>:</p>
+                  <ol style="list-style-type: decimal; padding-left: 18px;" class="space-y-1.5 font-medium">
+                    <li>Click the <strong>... (three dots)</strong> next to the file in the Edge Downloads bar.</li>
+                    <li>Select <strong>Keep</strong>.</li>
+                    <li>If you see "This app might harm your device", click <strong>Show more</strong> and select <strong>Keep anyway</strong>.</li>
+                  </ol>
+                  <div class="mt-3 p-2 bg-blue-50 border border-blue-200 rounded text-xs text-blue-800">
+                    <strong>Note:</strong> E-Vedhika setup files are 100% safe. This is a standard Microsoft Edge warning for newly published .exe installers.
+                  </div>
+                </div>
+              ` : `
                 <div style="text-align: left; font-size: 13px; line-height: 1.6;" class="text-slate-700">
                   <p class="mb-2 font-bold text-slate-900">Microsoft Edge బ్రౌజర్‌లో <strong>"...isn't commonly downloaded"</strong> అని మెసేజ్ వస్తే పరిష్కారం:</p>
                   <ol style="list-style-type: decimal; padding-left: 18px;" class="space-y-1.5 font-medium">
@@ -2539,7 +2617,7 @@ export const handleForceDownload = async (
                   </div>
                 </div>
               `,
-              confirmButtonText: "అర్థమైంది (Got it)",
+              confirmButtonText: tx(isEnSmartScreen, "Got it", "అర్థమైంది (Got it)"),
               confirmButtonColor: "#2563eb"
             });
           }, 1000);
@@ -2555,11 +2633,12 @@ export const handleForceDownload = async (
 
   } catch (error) {
     console.error("Download failed:", error);
+    const isEnDlErr = getSiteLang() === "en";
     Swal.fire({
       icon: "error",
-      title: "డౌన్‌లోడ్ సమస్య",
-      text: "డౌన్‌లోడ్ ప్రక్రియలో సమస్య ఎదురైంది. దయచేసి మళ్లీ ప్రయత్నించండి.",
-      confirmButtonText: "సరే"
+      title: tx(isEnDlErr, "Download Error", "డౌన్‌లోడ్ సమస్య"),
+      text: tx(isEnDlErr, "There was a problem downloading the file. Please try again.", "డౌన్‌లోడ్ ప్రక్రియలో సమస్య ఎదురైంది. దయచేసి మళ్లీ ప్రయత్నించండి."),
+      confirmButtonText: tx(isEnDlErr, "OK", "సరే")
     });
   }
 };
@@ -2838,7 +2917,7 @@ function LandingPage({
             <div className="max-w-2xl mx-auto p-4 bg-gradient-to-r from-blue-50/90 to-indigo-50/90 border border-blue-200/80 rounded-2xl text-slate-700 text-sm md:text-base leading-relaxed text-center font-medium shadow-xs">
               <span className="inline-flex items-center gap-1.5 text-blue-700 font-bold text-xs uppercase tracking-wider mb-1.5 block">
                 <Sparkles size={13} className="text-blue-600 inline" />
-                ల్యాండింగ్ పేజీ ముఖ్యాంశం / Overview
+                {getSiteLang() === "en" ? "Landing Page Overview" : "ల్యాండింగ్ పేజీ ముఖ్యాంశం / Overview"}
               </span>
               {landingPageData.metaDescription.trim()}
             </div>
@@ -2911,6 +2990,7 @@ function LandingPage({
 
 export default function App() {
   const navigate = useNavigate();
+  const { isEn } = useSiteLang();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -2994,11 +3074,11 @@ export default function App() {
 
         const matched = cleanMatched || {
           id: toolId,
-          toolName: e.detail?.toolName || e.detail?.fallbackTitle || 'టూల్ ట్యుటోరియల్',
-          category: 'టూల్స్',
+          toolName: e.detail?.toolName || e.detail?.fallbackTitle || tx(isEn, 'Tool Tutorial', 'టూల్ ట్యుటోరియల్'),
+          category: tx(isEn, 'Tools', 'టూల్స్'),
           youtubeUrl: e.detail?.youtubeUrl || '',
           embedUrl: parseYouTubeEmbedUrl(e.detail?.youtubeUrl || ''),
-          description: 'ఈ టూల్ ఉపయోగించే విధానం గురించి స్పష్టంగా తెలుసుకోవడానికి ఈ వీడియో చూడగలరు.'
+          description: tx(isEn, 'Watch this step-by-step video tutorial to learn how to use this tool.', 'ఈ టూల్ ఉపయోగించే విధానం గురించి స్పష్టంగా తెలుసుకోవడానికి ఈ వీడియో చూడగలరు.')
         };
         setActiveTutorial(matched);
         setIsTutorialModalOpen(true);
@@ -3239,6 +3319,7 @@ export default function App() {
 
   const [activeAdminSubTab, setActiveAdminSubTab] = useState(initialUrlData.adminSubTab);
   const [siteConfig, setSiteConfig] = useState<any>(null);
+  const [featureFlags, setFeatureFlags] = useState<SiteFeatureFlagsDoc>(DEFAULT_FEATURE_FLAGS_DOC);
   const [adMuteRemaining, setAdMuteRemaining] = useState<number>(0);
   const [customMenus, setCustomMenus] = useState<CustomMenu[]>([]);
   const [customMenuCards, setCustomMenuCards] = useState<CustomMenuCard[]>([]);
@@ -3393,6 +3474,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const unsub = subscribeSiteFeatureFlags((d) => setFeatureFlags(d));
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
     const updateTimer = () => {
       setAdMuteRemaining(getMuteRemainingSeconds(siteConfig));
     };
@@ -3519,6 +3605,7 @@ export default function App() {
 
   const setLang = (newLang: "en" | "te") => {
     setLangState(newLang);
+    setSiteLangGlobal(newLang);
     try {
       localStorage.setItem("evedhika_lang", newLang);
       document.documentElement.lang = newLang;
@@ -3553,8 +3640,8 @@ export default function App() {
     content: string;
     lastUpdated: string;
   }>({
-    title: "e-Vedhika గురించి (About e-Vedhika)",
-    content: "ఈ వేదిక పంచాయతీ రాజ్ మరియు గ్రామీణాభివృద్ధి అధికారులు మరియు సిబ్బంది కోసం ప్రత్యేకంగా రూపొందించబడింది. ఇక్కడ మీరు మీ విధులకు సంబంధించిన తాజా సమాచారం, GO లు, మరియు ఇతర సౌకర్యాలను పొందవచ్చు.\n\n- ప్రభుత్వ జీవోలు (GOs)\n- ఫార్మాట్లు మరియు రిపోర్టులు\n- సిబ్బంది డైరెక్టరీ\n- నాలెడ్జ్ హబ్",
+    title: "About e-Vedhika",
+    content: "This platform is built specifically for Panchayat Raj and Rural Development officers and staff to access essential operational updates, GOs, and digital tools.\n\n- Government Orders (GOs)\n- Templates & Reports\n- Staff Directory\n- Knowledge Hub",
     lastUpdated: ""
   });
 
@@ -3817,7 +3904,51 @@ export default function App() {
         });
 
         if (!alreadyHas) {
-          const WELCOME_MESSAGE = `నమస్కారం! 🙏
+          const isEnLang = getSiteLang() === "en";
+          const WELCOME_MESSAGE = isEnLang ? `Hello! 🙏
+
+Welcome to the E-Vedhika portal — your digital governance hub for Panchayat Raj & Rural Development tools, updates, and resources:
+
+🔹 Latest Intelligence Hub / Popular Pulse
+Official circulars, important posts, and practical technical or field updates from Admins.
+
+🔹 Latest Updates
+Stay informed on portal upgrades, new features, and Software Hub releases.
+
+🔹 My Workspace
+Access Daily DSR Analyzer, Multi-Day DSR Analyzer, Digital Training, Knowledge Hub, Monthly Activity Data, Excel File Manager, GPDP, and Excel Merger tools.
+
+🔹 Pre-Ad Service
+View urgent alerts and important State Government activity schedules.
+
+🔹 Live Chat & Direct Messages
+Chat with peers in real time, get instant Chatbot guidance, or reach Admin Support.
+
+🔹 Union Corner & Pulse
+Browse Union updates, participate in Public Opinion Polls, and share community views.
+
+🔹 Public Suggestions & Feedback
+Share your suggestions, comments, and feedback to help us continuously improve E-Vedhika.
+
+🔹 Application Formats & GOs
+Download ready-to-use Application Formats and Government Orders (GOs).
+
+🔹 Useful Information
+Quick directory of essential official portals and operator links in one place.
+
+🔹 Excel → A4 Print
+Format wide Excel spreadsheets cleanly into printable A4 sheets.
+
+🔹 PDF Compressor
+Reduce PDF file sizes under 250 KB quickly for online uploads.
+
+🔹 Farmer Registry Live Verification
+Dedicated workflow for Agriculture Department officers and staff.
+
+💬 If you have any questions or need assistance, reply directly to this inbox message anytime!
+
+Thank you 🙏
+e-Vedhika Support System` : `నమస్కారం! 🙏
 
 మీ కోసం e-Vedhika పోర్టల్‌లో అనేక ఉపయోగకరమైన సేవలు, సమాచారం మరియు టూల్స్ అందుబాటులో ఉన్నాయి:
 
@@ -4193,7 +4324,7 @@ e-Vedhika Support System`;
   }, []);
 
   useEffect(() => {
-    if (!isDevEmail) return;
+    if (!isAdmin && !isDevEmail) return;
     const unsub = onSnapshot(
       doc(db, "settings", "admin_config"),
       (snap) => {
@@ -4210,7 +4341,7 @@ e-Vedhika Support System`;
       },
     );
     return () => unsub();
-  }, [isDevEmail]);
+  }, [isAdmin, isDevEmail]);
 
   useEffect(() => {
     if (!user) {
@@ -5094,11 +5225,11 @@ e-Vedhika Support System`;
               const isRecent = !newNotif.time || (Date.now() - newNotif.time < 300000);
               if (isRecent) {
                 triggerNotification(
-                  newNotif.title || "కొత్త నోటిఫికేషన్ (New Notification)",
-                  newNotif.message || newNotif.msg || "మీకు ఒక కొత్త నోటిఫికేషన్ వచ్చింది.",
+                  newNotif.title || tx(isEn, "New Notification", "కొత్త నోటిఫికేషన్ (New Notification)"),
+                  newNotif.message || newNotif.msg || tx(isEn, "You have a new notification.", "మీకు ఒక కొత్త నోటిఫికేషన్ వచ్చింది."),
                   notifSoundConfig.general
                 );
-                addToast(`🔔 ${newNotif.title || "కొత్త నోటిఫికేషన్"}: ${newNotif.message?.substring(0, 60) || ""}`);
+                addToast(`🔔 ${newNotif.title || tx(isEn, "New Notification", "కొత్త నోటిఫికేషన్")}: ${newNotif.message?.substring(0, 60) || ""}`);
               }
             });
           }
@@ -5147,7 +5278,7 @@ e-Vedhika Support System`;
 
         document.title =
           totalUnread > 0
-            ? `(${totalUnread}) కొత్త Support Chat | e-Vedhika`
+            ? `(${totalUnread}) ${tx(isEn, "New Support Chat", "కొత్త Support Chat")} | e-Vedhika`
             : "e-Vedhika - Digital Panchayat & Community Portal";
 
         if (!initialSupportLoaded) {
@@ -5218,7 +5349,7 @@ e-Vedhika Support System`;
                 mediaType: deleteField()
               });
               console.log("Post qkQ9PDCxO0myy5l2seda image successfully cleaned!");
-              addToast("పోస్ట్ నుండి ఇమేజ్ అటాచ్‌మెంట్ విజయవంతంగా తొలగించబడింది!");
+              addToast(tx(isEn, "Image attachment successfully removed from post!", "పోస్ట్ నుండి ఇమేజ్ అటాచ్‌మెంట్ విజయవంతంగా తొలగించబడింది!"));
             }
           }
         } catch (e) {
@@ -5243,11 +5374,54 @@ e-Vedhika Support System`;
 
   const handleBroadcastWelcomeDMToAllUsers = async () => {
     if (!allUsers || allUsers.length === 0) {
-      addToast("యూజర్లు ఎవరూ లభించలేదు.");
+      addToast(tx(isEn, "No users found.", "యూజర్లు ఎవరూ లభించలేదు."));
       return;
     }
     
-    const WELCOME_MESSAGE = `నమస్కారం! 🙏
+    const WELCOME_MESSAGE = isEn ? `Hello! 🙏
+
+Welcome to E-Vedhika — many helpful services, official information, and digital tools are ready for you:
+
+🔹 Latest Intelligence Hub / Popular Pulse
+Access important admin circulars, posts, and technical/work updates.
+
+🔹 Latest Updates
+Stay informed about new portal enhancements, features, and Software Hub releases.
+
+🔹 My Workspace
+Access Daily DSR Analyzer, Multi-Day DSR Analyzer, Digital Training, Knowledge Hub, Monthly Activity Data, Excel File Manager, GPDP, and Excel File Merge tools.
+
+🔹 Pre-Ad Service
+View key State Government schedules and emergency information.
+
+🔹 Live Chat & Direct Messages
+Chat in real time with peers, consult the Chatbot, or contact Admin Support.
+
+🔹 Union Corner & Pulse
+Browse Union information, Public Opinion Polls, messages, and community discussions.
+
+🔹 Public Suggestions & Feedback
+Share your suggestions and feedback to help improve E-Vedhika.
+
+🔹 Application Formats & GOs
+Download Application Formats and Government Orders (GOs) whenever needed.
+
+🔹 Useful Information
+Quick access to important operator portals and official links.
+
+🔹 Excel → A4 Print
+Format Excel spreadsheets cleanly for A4 printing.
+
+🔹 PDF Compressor
+Compress PDF files under 250 KB quickly.
+
+🔹 Farmer Registry Live Verification
+Dedicated workflow for Agriculture Department officers and staff.
+
+💬 Reply directly to this inbox message if you need any help!
+
+Thank you 🙏
+e-Vedhika Support System` : `నమస్కారం! 🙏
 
 మీ కోసం e-Vedhika పోర్టల్‌లో అనేక ఉపయోగకరమైన సేవలు, సమాచారం మరియు టూల్స్ అందుబాటులో ఉన్నాయి:
 
@@ -5292,7 +5466,7 @@ Excel Files ను A4 Print format లోకి సులభంగా ఉపయ�
 ధన్యవాదాలు 🙏
 e-Vedhika Support System`;
 
-    addToast("అందరి యూజర్ల డైరెక్ట్ ఇన్ బాక్స్ లోకి వెల్కమ్ మెసేజ్ పంపడం ప్రారంభమైంది...");
+    addToast(tx(isEn, "Sending welcome message to all users' inboxes...", "అందరి యూజర్ల డైరెక్ట్ ఇన్ బాక్స్ లోకి వెల్కమ్ మెసేజ్ పంపడం ప్రారంభమైంది..."));
     let sentCount = 0;
     for (const u of allUsers) {
       if (!u.id || u.id === user?.uid) continue; // Don't send to self (admin)
@@ -5313,15 +5487,15 @@ e-Vedhika Support System`;
         console.error("Error sending broadcast DM to user", u.id, e);
       }
     }
-    addToast(`🎉 విజయవంతంగా ${sentCount} మంది యూజర్ల ఇన్ బాక్స్ లోకి వెల్కమ్ మెసేజ్ డెలివర్ అయింది!`);
+    addToast(tx(isEn, `Welcome message delivered to ${sentCount} users' inboxes!`, `🎉 విజయవంతంగా ${sentCount} మంది యూజర్ల ఇన్ బాక్స్ లోకి వెల్కమ్ మెసేజ్ డెలివర్ అయింది!`));
   };
 
   const handleGoogleLogin = async () => {
-    addToast("Google లాగిన్ కోసం ప్రయత్నిస్తోంది...");
+    addToast(tx(isEn, "Signing in with Google...", "Google లాగిన్ కోసం ప్రయత్నిస్తోంది..."));
 
     const slowLoginWarning = setTimeout(() => {
       addToast(
-        "లాగిన్ పాపప్ ఆలస్యం అవుతుంటే, దయచేసి పైన ఉన్న బాణం గుర్తు ↗ పై క్లిక్ చేసి కొత్త ట్యాబ్‌లో ఓపెన్ చేయండి.",
+        tx(isEn, "If the login popup is delayed, click the ↗ button above to open in a new tab.", "లాగిన్ పాపప్ ఆలస్యం అవుతుంటే, దయచేసి పైన ఉన్న బాణం గుర్తు ↗ పై క్లిక్ చేసి కొత్త ట్యాబ్‌లో ఓపెన్ చేయండి."),
       );
     }, 2500);
 
@@ -5337,7 +5511,7 @@ e-Vedhika Support System`;
 
       if (isLegacyWin && isInIframe) {
         clearTimeout(slowLoginWarning);
-        addToast("Windows PC Iframe అనుకూలత కోసం రిడైరెక్ట్ లాగిన్ ప్రారంభించబడుతోంది...");
+        addToast(tx(isEn, "Starting redirect login for Windows PC compatibility...", "Windows PC Iframe అనుకూలత కోసం రిడైరెక్ట్ లాగిన్ ప్రారంభించబడుతోంది..."));
         await signInWithRedirect(auth, provider);
         return;
       }
@@ -5347,7 +5521,7 @@ e-Vedhika Support System`;
       
       // Instantly dismiss modal and notify user for maximum responsiveness (<100ms UI update)
       setShowAuthModal(false);
-      addToast("విజయవంతంగా Google ద్వారా లాగిన్ అయ్యారు!");
+      addToast(tx(isEn, "Signed in successfully with Google!", "విజయవంతంగా Google ద్వారా లాగిన్ అయ్యారు!"));
 
       // Perform Firestore user record initialization asynchronously in background without blocking UI
       Promise.resolve().then(async () => {
@@ -5489,12 +5663,12 @@ E-Vedhika Support System`;
         err.code === "auth/popup-blocked"
       ) {
         const confirmRedirect = await Swal.fire({
-          title: "పాపప్ ఓపెన్ కాలేదు (Popup Blocked / Closed)",
-          text: "మీ PC లేదా బ్రౌజర్‌లో పాపప్ బ్లాక్ అయ్యింది. నేరుగా రిడైరెక్ట్ లాగిన్ ద్వారా కొనసాగించాలనుకుంటున్నారా?",
+          title: tx(isEn, "Popup Blocked or Closed", "పాపప్ ఓపెన్ కాలేదు (Popup Blocked / Closed)"),
+          text: tx(isEn, "The login popup was blocked by your browser. Continue with redirect sign-in instead?", "మీ PC లేదా బ్రౌజర్‌లో పాపప్ బ్లాక్ అయ్యింది. నేరుగా రిడైరెక్ట్ లాగిన్ ద్వారా కొనసాగించాలనుకుంటున్నారా?"),
           icon: "info",
           showCancelButton: true,
-          confirmButtonText: "🔑 రిడైరెక్ట్ లాగిన్ (Redirect Login)",
-          cancelButtonText: "రద్దు (Cancel)",
+          confirmButtonText: tx(isEn, "🔑 Redirect Login", "🔑 రిడైరెక్ట్ లాగిన్ (Redirect Login)"),
+          cancelButtonText: tx(isEn, "Cancel", "రద్దు (Cancel)"),
           confirmButtonColor: "#0d3b66",
         });
 
@@ -5503,7 +5677,7 @@ E-Vedhika Support System`;
             await signInWithRedirect(auth, provider);
           } catch (rErr) {
             console.error("Redirect login error:", rErr);
-            addToast("రిడైరెక్ట్ లాగిన్‌లో లోపం ఏర్పడింది.");
+            addToast(tx(isEn, "Error during redirect login.", "రిడైరెక్ట్ లాగిన్‌లో లోపం ఏర్పడింది."));
           }
         }
       } else if (
@@ -5512,8 +5686,22 @@ E-Vedhika Support System`;
       ) {
         Swal.fire({
           icon: "warning",
-          title: "డొమైన్ అనుమతి అవసరం (Unauthorized Domain)",
-          html: `
+          title: tx(isEn, "Unauthorized Domain", "డొమైన్ అనుమతి అవసరం (Unauthorized Domain)"),
+          html: isEn ? `
+            <div style="text-align: left; font-size: 13px; line-height: 1.6;">
+              <p style="margin-bottom: 8px;">This website domain is not yet authorized in Firebase Authentication:</p>
+              <div style="background: #f1f5f9; padding: 10px; border-radius: 8px; font-family: monospace; word-break: break-all; margin-bottom: 12px; color: #0d3b66; font-weight: bold; border: 1px solid #cbd5e1;">
+                ${window.location.hostname}
+              </div>
+              <p><strong>How to fix:</strong></p>
+              <ol style="padding-left: 20px; margin-top: 6px;">
+                <li>Open <strong>Firebase Console</strong> (Project: <code>e-vedhika-258f2</code>).</li>
+                <li>Go to <strong>Authentication</strong> &gt; <strong>Settings</strong>.</li>
+                <li>Under <strong>Authorized domains</strong>, click <strong>Add domain</strong>.</li>
+                <li>Paste <code>${window.location.hostname}</code> and click <strong>Save</strong>.</li>
+              </ol>
+            </div>
+          ` : `
             <div style="text-align: left; font-size: 13px; line-height: 1.6;">
               <p style="margin-bottom: 8px;">Firebase Authentication లో ఈ వెబ్‌సైట్ డొమైన్ ఇంకా అనుమతించబడలేదు:</p>
               <div style="background: #f1f5f9; padding: 10px; border-radius: 8px; font-family: monospace; word-break: break-all; margin-bottom: 12px; color: #0d3b66; font-weight: bold; border: 1px solid #cbd5e1;">
@@ -5528,7 +5716,7 @@ E-Vedhika Support System`;
               </ol>
             </div>
           `,
-          confirmButtonText: "సరే (OK)",
+          confirmButtonText: tx(isEn, "OK", "సరే (OK)"),
           confirmButtonColor: "#0d3b66",
         });
       } else if (
@@ -5537,11 +5725,11 @@ E-Vedhika Support System`;
       ) {
         Swal.fire({
           icon: "error",
-          title: "Firebase App Check లోపం (App Check Enforced)",
+          title: tx(isEn, "Firebase App Check Enforced", "Firebase App Check లోపం (App Check Enforced)"),
           html: `
             <div style="text-align: left; font-size: 13px; line-height: 1.6;">
               <p style="margin-bottom: 8px; color: #b91c1c; font-weight: bold;">
-                Firebase Console లో 'App Check' Enforce అయి ఉండటం వల్ల లాగిన్ రిక్వెస్ట్ బ్లాక్ చేయబడింది (Firebase App Check token is invalid).
+                ${tx(isEn, "Login request blocked because App Check is enforced in Firebase Console (Firebase App Check token is invalid).", "Firebase Console లో 'App Check' Enforce అయి ఉండటం వల్ల లాగిన్ రిక్వెస్ట్ బ్లాక్ చేయబడింది (Firebase App Check token is invalid).")}
               </p>
               <p><strong>దీనిని వెంటనే పరిష్కరించే విధానం (How to fix):</strong></p>
               <ol style="padding-left: 20px; margin-top: 6px;">
@@ -5792,8 +5980,8 @@ E-Vedhika Support System`;
     if (authLoading || profileLoading) {
       return (
         <EVLogoLoader
-          title="మీ ప్రొఫైల్ వివరాలు తనిఖీ చేయబడుతున్నాయి..."
-          subtitle="దయచేసి వేచి ఉండండి (Verifying your profile details...)"
+          title={tx(isEn, "Verifying your profile details...", "మీ ప్రొఫైల్ వివరాలు తనిఖీ చేయబడుతున్నాయి...")}
+          subtitle={tx(isEn, "Please wait...", "దయచేసి వేచి ఉండండి...")}
         />
       );
     }
@@ -5822,7 +6010,7 @@ E-Vedhika Support System`;
 
           <EditProfileModal
             onClose={() => {
-              addToast("పోర్టల్ యాక్సెస్ కోసం దయచేసి ముందుగా మీ ప్రొఫైల్ వివరాలను పూర్తి చేయండి.");
+              addToast(tx(isEn, "Please complete your profile details first to access the portal.", "పోర్టల్ యాక్సెస్ కోసం దయచేసి ముందుగా మీ ప్రొఫైల్ వివరాలను పూర్తి చేయండి."));
             }}
             user={user}
             userProfile={userProfile}
@@ -5853,8 +6041,8 @@ E-Vedhika Support System`;
     if (authLoading || (user && profileLoading)) {
       return (
         <EVLogoLoader
-          title="అడ్మిన్ డేటా లోడ్ అవుతోంది..."
-          subtitle="దయచేసి వేచి ఉండండి (Loading admin dashboard...)"
+          title={tx(isEn, "Loading admin dashboard...", "అడ్మిన్ డేటా లోడ్ అవుతోంది...")}
+          subtitle={tx(isEn, "Please wait...", "దయచేసి వేచి ఉండండి...")}
         />
       );
     }
@@ -6022,12 +6210,11 @@ E-Vedhika Support System`;
               {!isAdmin && loadedUserPin && !userPinDoc?.pin ? (
                 <div className="space-y-4 max-w-xs mx-auto">
                   <p className="text-xs text-amber-400 font-semibold mb-2 leading-relaxed">
-                    మొదటిసారి లాగిన్: దయచేసి మీ వ్యక్తిగత 4-అంకెల సెక్యూరిటీ
-                    పిన్‌ను సెట్ చేసుకోండి.
+                    {tx(isEn, "First-time login: Please set your personal 4-digit security PIN.", "మొదటిసారి లాగిన్: దయచేసి మీ వ్యక్తిగత 4-అంకెల సెక్యూరిటీ పిన్‌ను సెట్ చేసుకోండి.")}
                   </p>
                   <div>
                     <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1 text-left pl-2">
-                      పిన్ ఎంటర్ చేయండి
+                      {tx(isEn, "Enter PIN", "పిన్ ఎంటర్ చేయండి")}
                     </label>
                     <input
                       type="password"
@@ -6043,7 +6230,7 @@ E-Vedhika Support System`;
                   </div>
                   <div>
                     <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1 text-left pl-2">
-                      పిన్ కన్ఫర్మ్ చేసుకోండి
+                      {tx(isEn, "Confirm PIN", "పిన్ కన్ఫర్మ్ చేసుకోండి")}
                     </label>
                     <input
                       type="password"
@@ -6061,11 +6248,11 @@ E-Vedhika Support System`;
                         ) as HTMLInputElement
                       )?.value;
                       if (adminPinInput.length !== 4) {
-                        addToast("దయచేసి 4 అంకెల పిన్ ఎంటర్ చేయండి");
+                        addToast(tx(isEn, "Please enter a 4-digit PIN", "దయచేసి 4 అంకెల పిన్ ఎంటర్ చేయండి"));
                         return;
                       }
                       if (adminPinInput !== cInput) {
-                        addToast("పిన్‌లు ఒకదానికొకటి సరిపోలలేదు!");
+                        addToast(tx(isEn, "PINs do not match!", "పిన్‌లు ఒకదానికొకటి సరిపోలలేదు!"));
                         return;
                       }
                       try {
@@ -6074,18 +6261,18 @@ E-Vedhika Support System`;
                           role: userProfile?.role || "Editor",
                           updatedAt: Date.now(),
                         });
-                        addToast("సెక్యూరిటీ పిన్ విజయవంతంగా సెట్ చేయబడింది!");
+                        addToast(tx(isEn, "Security PIN set successfully!", "సెక్యూరిటీ పిన్ విజయవంతంగా సెట్ చేయబడింది!"));
                         setAdminLocked(false);
                         setAdminPinInput("");
                       } catch (err: any) {
                         addToast(
-                          "పిన్ సేవ్ చేయడంలో లోపం సంభవించింది: " + err.message,
+                          tx(isEn, "Error saving PIN: ", "పిన్ సేవ్ చేయడంలో లోపం సంభవించింది: ") + err.message,
                         );
                       }
                     }}
                     className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-3 rounded-xl transition-all uppercase tracking-widest text-[10px] mt-2 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
                   >
-                    Register Security PIN • పిన్ నమోదు చెయ్
+                    {tx(isEn, "Register Security PIN", "Register Security PIN • పిన్ నమోదు చెయ్")}
                   </button>
                 </div>
               ) : (
@@ -6094,7 +6281,7 @@ E-Vedhika Support System`;
                   onSubmit={async (e) => {
                     e.preventDefault();
                     if (Date.now() < pinLockUntil) {
-                      addToast("⚠️ ఎక్కువ సార్లు తప్పు PIN. దయచేసి కొద్దిసేపు వేచి ఉండండి.");
+                      addToast(tx(isEn, "⚠️ Too many incorrect attempts. Please wait a moment.", "⚠️ ఎక్కువ సార్లు తప్పు PIN. దయచేసి కొద్దిసేపు వేచి ఉండండి."));
                       return;
                     }
                     const res = await verifyAdminPinSecure(
@@ -6106,14 +6293,14 @@ E-Vedhika Support System`;
                       setPinFailCount(0);
                       setAdminLocked(false);
                       setAdminPinInput("");
-                      addToast("🔓 సెషన్ అన్‌లాక్ చేయబడింది!");
+                      addToast(tx(isEn, "🔓 Session unlocked!", "🔓 సెషన్ అన్‌లాక్ చేయబడింది!"));
                     } else {
                       const nextFails = pinFailCount + 1;
                       setPinFailCount(nextFails);
                       if (nextFails >= 5) {
                         setPinLockUntil(Date.now() + 5 * 60 * 1000);
                       }
-                      addToast(res.error || "తప్పు సెక్యూరిటీ PIN!");
+                      addToast(res.error || tx(isEn, "Incorrect Security PIN!", "తప్పు సెక్యూరిటీ PIN!"));
                     }
                   }}
                 >
@@ -6258,8 +6445,8 @@ E-Vedhika Support System`;
     return (
       <MaintenancePage isAdmin={isAdmin} 
         message={siteConfig?.maintenanceMessage}
-        estimatedTime={siteConfig?.maintenanceEstimatedTime || "దాదాపు 2 గంటలు (Approx. 2 Hours)"}
-        reason={siteConfig?.maintenanceReason || "షెడ్యూల్డ్ సిస్టమ్ అప్‌గ్రేడ్ & గవర్నెన్స్ క్లౌడ్ సెక్యూరిటీ అప్‌డేట్"}
+        estimatedTime={siteConfig?.maintenanceEstimatedTime || tx(isEn, "Approx. 2 Hours", "దాదాపు 2 గంటలు (Approx. 2 Hours)")}
+        reason={siteConfig?.maintenanceReason || tx(isEn, "Scheduled System Upgrade & Security Update", "షెడ్యూల్డ్ సిస్టమ్ అప్‌గ్రేడ్ & గవర్నెన్స్ క్లౌడ్ సెక్యూరిటీ అప్‌డేట్")}
         contactEmail={siteConfig?.supportEmail || "evedhikasupport@gmail.com"}
         contactPhone={siteConfig?.supportPhone || "+91 1800-425-2244"}
         version={siteConfig?.portalVersion || "V1.6.9 Enterprise"}
@@ -6280,7 +6467,7 @@ E-Vedhika Support System`;
       {isOffline && (
         <div className="bg-red-500 text-white px-4 py-2 text-center text-sm font-bold flex items-center justify-center gap-2 z-[2000]">
           <WifiOff size={16} />
-          <span>మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. దయచేసి మీ ఇంటర్నెట్ కనెక్షన్‌ను తనిఖీ చేయండి. (You are offline)</span>
+          <span>{tx(isEn, "You are offline. Please check your internet connection.", "మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. దయచేసి మీ ఇంటర్నెట్ కనెక్షన్‌ను తనిఖీ చేయండి. (You are offline)")}</span>
         </div>
       )}
       {showFooterModal && (
@@ -6302,14 +6489,14 @@ E-Vedhika Support System`;
               <div className="flex justify-between items-start mb-8">
                 <div>
                   <h2 className="text-3xl font-black text-slate-800 tracking-tighter uppercase mb-1">
-                    {showFooterModal === "privacy" && "గోప్యతా విధానం (Privacy)"}
+                    {showFooterModal === "privacy" && tx(isEn, "Privacy Policy", "గోప్యతా విధానం (Privacy)")}
                     {showFooterModal === "about" &&
-                      (aboutContent?.title || "మా గురించి (About)")}
-                    {showFooterModal === "terms" && "నిబంధనలు & షరతులు (Terms)"}
-                    {showFooterModal === "disclaimer" && "బాధ్యతా రాహిత్య ప్రకటన (Disclaimer)"}
-                    {showFooterModal === "cookies" && "కుకీ విధానం (Cookie Policy)"}
-                    {showFooterModal === "editorial" && "ఎడిటోరియల్ విధానం (Editorial Policy)"}
-                    {showFooterModal === "contact" && "సంప్రదించండి (Contact)"}
+                      (aboutContent?.title || tx(isEn, "About Us", "మా గురించి (About)"))}
+                    {showFooterModal === "terms" && tx(isEn, "Terms & Conditions", "నిబంధనలు & షరతులు (Terms)")}
+                    {showFooterModal === "disclaimer" && tx(isEn, "Disclaimer", "బాధ్యతా రాహిత్య ప్రకటన (Disclaimer)")}
+                    {showFooterModal === "cookies" && tx(isEn, "Cookie Policy", "కుకీ విధానం (Cookie Policy)")}
+                    {showFooterModal === "editorial" && tx(isEn, "Editorial Policy", "ఎడిటోరియల్ విధానం (Editorial Policy)")}
+                    {showFooterModal === "contact" && tx(isEn, "Contact Us", "సంప్రదించండి (Contact)")}
                     {showFooterModal === "sitemap" && "Sitemap"}
                   </h2>
                 </div>
@@ -6330,15 +6517,15 @@ E-Vedhika Support System`;
                         size={24}
                       />
                       <p className="text-sm font-bold text-blue-700 leading-relaxed">
-                        దయచేసి మా డేటా రక్షణ విధానాలను చదవండి. మీ వ్యక్తిగత సమాచారం మాతో పూర్తిగా సురక్షితం. (Please read our data protection policies.)
+                        {tx(isEn, "Please review our data protection practices. Your personal information remains strictly protected.", "దయచేసి మా డేటా రక్షణ విధానాలను చదవండి. మీ వ్యక్తిగత సమాచారం మాతో పూర్తిగా సురక్షితం. (Please read our data protection policies.)")}
                       </p>
                     </div>
                     <div className="space-y-4 text-slate-600 font-medium leading-relaxed">
                       <p>
-                        మేము పారదర్శకత మరియు జవాబుదారీతనానికి కట్టుబడి ఉన్నాము. ఈ పోర్టల్ ద్వారా సేకరించిన సమాచారం కేవలం ప్రభుత్వ సేవలు మరియు కమ్యూనిటీ అభివృద్ధి కోసం మాత్రమే ఉపయోగించబడుతుంది.
+                        {tx(isEn, "We are committed to transparency and accountability. Information collected through this portal is used strictly for workflow utilities and community assistance.", "మేము పారదర్శకత మరియు జవాబుదారీతనానికి కట్టుబడి ఉన్నాము. ఈ పోర్టల్ ద్వారా సేకరించిన సమాచారం కేవలం ప్రభుత్వ సేవలు మరియు కమ్యూనిటీ అభివృద్ధి కోసం మాత్రమే ఉపయోగించబడుతుంది.")}
                       </p>
                       <p className="border-l-4 border-slate-100 pl-4 italic">
-                        "మీ గోప్యత మా ప్రాథమిక బాధ్యత."
+                        {tx(isEn, '"Your privacy is our primary responsibility."', '"మీ గోప్యత మా ప్రాథమిక బాధ్యత."')}
                       </p>
                     </div>
                   </div>
@@ -6352,18 +6539,18 @@ E-Vedhika Support System`;
                         size={24}
                       />
                       <p className="text-sm font-bold text-amber-700 leading-relaxed">
-                        ఈ-వేదిక పోర్టల్ వినియోగ నిబంధనలు మరియు షరతులు. (Terms and conditions for using E-Vedhika portal.)
+                        {tx(isEn, "Terms and conditions for using the E-Vedhika portal.", "ఈ-వేదిక పోర్టల్ వినియోగ నిబంధనలు మరియు షరతులు. (Terms and conditions for using E-Vedhika portal.)")}
                       </p>
                     </div>
                     <div className="space-y-4 text-slate-600 font-medium leading-relaxed">
                       <p>
-                        1. ఈ వేదికను చట్టబద్ధమైన మరియు అధికారిక ప్రయోజనాల కోసం మాత్రమే ఉపయోగించాలి.
+                        {tx(isEn, "1. This platform must be used strictly for lawful and legitimate operational purposes.", "1. ఈ వేదికను చట్టబద్ధమైన మరియు అధికారిక ప్రయోజనాల కోసం మాత్రమే ఉపయోగించాలి.")}
                       </p>
                       <p>
-                        2. అడ్మిన్ అనుమతి లేకుండా సిస్టమ్ డేటాను మార్చడం లేదా దుర్వినియోగం చేయడం నిషేధం.
+                        {tx(isEn, "2. Altering system data or misusing portal resources without authorization is strictly prohibited.", "2. అడ్మిన్ అనుమతి లేకుండా సిస్టమ్ డేటాను మార్చడం లేదా దుర్వినియోగం చేయడం నిషేధం.")}
                       </p>
                       <p>
-                        3. మా ప్లాట్‌ఫారమ్ గరిష్ట భద్రతను అందిస్తుంది, కానీ యూజర్లు తమ లాగిన్ వివరాలను సురక్షితంగా ఉంచుకోవాలి.
+                        {tx(isEn, "3. While our platform implements strong security controls, users are responsible for safeguarding their credentials.", "3. మా ప్లాట్‌ఫారమ్ గరిష్ట భద్రతను అందిస్తుంది, కానీ యూజర్లు తమ లాగిన్ వివరాలను సురక్షితంగా ఉంచుకోవాలి.")}
                       </p>
                     </div>
                   </div>
@@ -6372,10 +6559,14 @@ E-Vedhika Support System`;
                 {showFooterModal === "disclaimer" && (
                   <div className="space-y-4 text-slate-700 leading-relaxed font-medium">
                     <div className="p-5 bg-amber-50 border border-amber-200 rounded-3xl text-xs font-semibold text-amber-900 leading-relaxed">
-                      <strong>బాధ్యతా రాహిత్య ప్రకటన (Disclaimer):</strong> E-VEDHIKA (e-vedhika.in) అనేది తెలంగాణ మరియు ఆంధ్రప్రదేశ్ పంచాయతీ సిబ్బందికి సాంకేతిక సహాయం అందించే స్వతంత్ర ప్రైవేట్ పోర్టల్. <strong>ఈ వెబ్‌సైట్‌కు ఏ రాష్ట్ర లేదా కేంద్ర ప్రభుత్వ శాఖతో, పంచాయతీ రాజ్ విభాగంతో ఎటువంటి అధికారిక సంబంధం లేదా భాగస్వామ్యం లేదు.</strong>
+                      {tx(isEn, (
+                        <><strong>Disclaimer:</strong> E-VEDHIKA (e-vedhika.in) is an independent private platform providing technical assistance and productivity utilities for Telangana and Andhra Pradesh Panchayat staff. <strong>This website has no official affiliation or partnership with any State/Central Government department.</strong></>
+                      ), (
+                        <><strong>బాధ్యతా రాహిత్య ప్రకటన (Disclaimer):</strong> E-VEDHIKA (e-vedhika.in) అనేది తెలంగాణ మరియు ఆంధ్రప్రదేశ్ పంచాయతీ సిబ్బందికి సాంకేతిక సహాయం అందించే స్వతంత్ర ప్రైవేట్ పోర్టల్. <strong>ఈ వెబ్‌సైట్‌కు ఏ రాష్ట్ర లేదా కేంద్ర ప్రభుత్వ శాఖతో, పంచాయతీ రాజ్ విభాగంతో ఎటువంటి అధికారిక సంబంధం లేదా భాగస్వామ్యం లేదు.</strong></>
+                      ))}
                     </div>
                     <p className="text-sm">
-                      ఈ పోర్టల్‌లో అందించబడిన UBD Settings, DSC / DSK గైడ్‌లు, DSR నివేదికల గణనలు మరియు జీవోలు కేవలం సాంకేతిక అవగాహన మరియు కార్యాలయ సహాయం కొరకు మాత్రమే. అధికారిక ధృవీకరణల కోసం అధికారిక ప్రభుత్వ వెబ్‌సైట్‌లను సంప్రదించాలి.
+                      {tx(isEn, "UBD Settings guides, DSC/DSK notes, DSR report analyzers, and GO references provided here are for informational and workflow assistance only. Always verify critical actions against official government portals.", "ఈ పోర్టల్‌లో అందించబడిన UBD Settings, DSC / DSK గైడ్‌లు, DSR నివేదికల గణనలు మరియు జీవోలు కేవలం సాంకేతిక అవగాహన మరియు కార్యాలయ సహాయం కొరకు మాత్రమే. అధికారిక ధృవీకరణల కోసం అధికారిక ప్రభుత్వ వెబ్‌సైట్‌లను సంప్రదించాలి.")}
                     </p>
                   </div>
                 )}
@@ -6383,10 +6574,18 @@ E-Vedhika Support System`;
                 {showFooterModal === "cookies" && (
                   <div className="space-y-4 text-slate-700 leading-relaxed font-medium">
                     <div className="p-5 bg-blue-50 border border-blue-200 rounded-3xl text-xs font-semibold text-blue-900 leading-relaxed">
-                      <strong>కుకీ విధానం (Cookie Policy):</strong> మా వెబ్‌సైట్ పనితీరు, సురక్షిత లాగిన్, మరియు గూగుల్ యాడ్‌సెన్స్ ప్రకటనల నిర్వహణ కోసం కుకీలను ఉపయోగిస్తుంది.
+                      {tx(isEn, (
+                        <><strong>Cookie Policy:</strong> We use cookies for core site performance, secure session management, and Google AdSense preference management.</>
+                      ), (
+                        <><strong>కుకీ విధానం (Cookie Policy):</strong> మా వెబ్‌సైట్ పనితీరు, సురక్షిత లాగిన్, మరియు గూగుల్ యాడ్‌సెన్స్ ప్రకటనల నిర్వహణ కోసం కుకీలను ఉపయోగిస్తుంది.</>
+                      ))}
                     </div>
                     <p className="text-sm">
-                      వినియోగదారులు గూగుల్ ప్రకటనల సెట్టింగ్స్ <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline font-bold">Google Ads Settings</a> ద్వారా లేదా బ్రౌజర్ సెట్టింగ్స్ ద్వారా ప్రకటనల కుకీలను ఎప్పుడైనా నిర్వహించవచ్చు.
+                      {tx(isEn, (
+                        <>Users can manage ad personalization preferences anytime via <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline font-bold">Google Ads Settings</a> or browser privacy controls.</>
+                      ), (
+                        <>వినియోగదారులు గూగుల్ ప్రకటనల సెట్టింగ్స్ <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer" className="text-blue-600 underline font-bold">Google Ads Settings</a> ద్వారా లేదా బ్రౌజర్ సెట్టింగ్స్ ద్వారా ప్రకటనల కుకీలను ఎప్పుడైనా నిర్వహించవచ్చు.</>
+                      ))}
                     </p>
                   </div>
                 )}
@@ -6394,10 +6593,14 @@ E-Vedhika Support System`;
                 {showFooterModal === "editorial" && (
                   <div className="space-y-4 text-slate-700 leading-relaxed font-medium">
                     <div className="p-5 bg-emerald-50 border border-emerald-200 rounded-3xl text-xs font-semibold text-emerald-900 leading-relaxed">
-                      <strong>ఎడిటోరియల్ & వాస్తవ నిర్ధారణ విధానం (Editorial Policy):</strong> ప్రచురించబడే ప్రతి సాంకేతిక గైడ్, UBD విధానం, మరియు DSR మార్గదర్శకం సీనియర్ సాంకేతిక నిపుణులచే క్షుణ్ణంగా పరిశీలించబడుతుంది.
+                      {tx(isEn, (
+                        <><strong>Editorial & Fact-Checking Policy:</strong> Every published technical guide, UBD SOP, and DSR walkthrough is reviewed carefully by experienced operators.</>
+                      ), (
+                        <><strong>ఎడిటోరియల్ & వాస్తవ నిర్ధారణ విధానం (Editorial Policy):</strong> ప్రచురించబడే ప్రతి సాంకేతిక గైడ్, UBD విధానం, మరియు DSR మార్గదర్శకం సీనియర్ సాంకేతిక నిపుణులచే క్షుణ్ణంగా పరిశీలించబడుతుంది.</>
+                      ))}
                     </div>
                     <p className="text-sm">
-                      ప్రభుత్వ ఆర్డర్లు (GOs) మరియు సర్క్యులర్లు కేవలం అధికారిక ప్రభుత్వ గెజిట్‌లు లేదా ధృవీకరించబడిన అధికారిక మూలాల నుండి మాత్రమే సేకరించబడతాయి.
+                      {tx(isEn, "Government Orders (GOs) and circulars are curated strictly from public gazettes or verified official sources.", "ప్రభుత్వ ఆర్డర్లు (GOs) మరియు సర్క్యులర్లు కేవలం అధికారిక ప్రభుత్వ గెజిట్‌లు లేదా ధృవీకరించబడిన అధికారిక మూలాల నుండి మాత్రమే సేకరించబడతాయి.")}
                     </p>
                   </div>
                 )}
@@ -6426,7 +6629,7 @@ E-Vedhika Support System`;
                         <div className="max-w-xl mx-auto p-3.5 bg-blue-50/90 border border-blue-200/80 rounded-2xl text-slate-700 text-xs sm:text-sm font-medium leading-relaxed">
                           <span className="inline-flex items-center gap-1 text-blue-700 font-bold text-xs uppercase tracking-wider mb-1 block">
                             <Sparkles size={12} className="text-blue-600 inline" />
-                            ల్యాండింగ్ పేజీ ముఖ్యాంశం
+                            {tx(isEn, "Landing Page Overview", "ల్యాండింగ్ పేజీ ముఖ్యాంశం")}
                           </span>
                           {landingPageData.metaDescription.trim()}
                         </div>
@@ -6450,7 +6653,7 @@ E-Vedhika Support System`;
                     <div className="p-6 bg-emerald-50 rounded-3xl border border-emerald-100 flex gap-4">
                       <Mail className="text-emerald-500 shrink-0" size={24} />
                       <p className="text-sm font-bold text-emerald-700 leading-relaxed">
-                        మమ్మల్ని సంప్రదించడానికి క్రింది సమాచారాన్ని ఉపయోగించండి. (Use the information below to contact us.)
+                        {tx(isEn, "Use the information below to reach our support channels.", "మమ్మల్ని సంప్రదించడానికి క్రింది సమాచారాన్ని ఉపయోగించండి. (Use the information below to contact us.)")}
                       </p>
                     </div>
                     <div className="space-y-6">
@@ -6481,7 +6684,7 @@ E-Vedhika Support System`;
                         >
                           <MessageCircle size={28} className="text-green-500" />
                           <span className="font-bold text-slate-800 text-sm text-center">
-                            WhatsApp ఛానెల్<br/><span className="text-green-600 font-medium text-[11px]">అధికారిక అప్‌డేట్స్ ఛానెల్</span>
+                            {tx(isEn, "WhatsApp Channel", "WhatsApp ఛానెల్")}<br/><span className="text-green-600 font-medium text-[11px]">{tx(isEn, "Official Updates Channel", "అధికారిక అప్‌డేట్స్ ఛానెల్")}</span>
                           </span>
                         </a>
                         <a
@@ -6870,10 +7073,12 @@ E-Vedhika Support System`;
                       </div>
                       <div className="space-y-1.5">
                         <h4 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-                          లాగిన్ అవ్వండి (Sign In Required)
+                          {lang === "te" ? "లాగిన్ అవ్వండి (Sign In Required)" : "Sign In Required"}
                         </h4>
                         <p className="text-xs text-slate-500 font-semibold max-w-[280px] mx-auto leading-relaxed">
-                          నోటిఫికేషన్‌లు చూడటానికి మరియు తాజా అప్‌డేట్లు పొందడానికి దయచేసి మీ అకౌంట్‌తో లాగిన్ చేయండి.
+                          {lang === "te"
+                            ? "నోటిఫికేషన్‌లు చూడటానికి మరియు తాజా అప్‌డేట్లు పొందడానికి దయచేసి మీ అకౌంట్‌తో లాగిన్ చేయండి."
+                            : "Please sign in with your account to view live notifications and platform updates."}
                         </p>
                       </div>
                       <button
@@ -6884,7 +7089,7 @@ E-Vedhika Support System`;
                         className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer inline-flex items-center gap-2 mx-auto"
                       >
                         <User size={15} />
-                        <span>సైన్ ఇన్ (Sign In)</span>
+                        <span>{lang === "te" ? "సైన్ ఇన్ (Sign In)" : "Sign In"}</span>
                       </button>
                     </div>
                   ) : (
@@ -6893,15 +7098,15 @@ E-Vedhika Support System`;
                       {"Notification" in window && Notification.permission === "default" && (
                     <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-2.5 border-b border-blue-100 flex items-center justify-between gap-2">
                       <div className="text-[11px] font-bold text-blue-900 leading-tight">
-                        🔔 లైవ్ నోటిఫికేషన్లను పొందండి
+                        {lang === "te" ? "🔔 లైవ్ నోటిఫికేషన్లను పొందండి" : "🔔 Enable Live Push Notifications"}
                       </div>
                       <button
                         onClick={async () => {
                           try {
                             const res = await Notification.requestPermission();
                             if (res === "granted") {
-                              addToast("నోటిఫికేషన్‌లు ప్రారంభించబడ్డాయి (Notifications Enabled)!");
-                              triggerNotification("🏛️ ఈ-వేదిక (E-Vedhika)", "నోటిఫికేషన్‌లు విజయవంతంగా ప్రారంభించబడ్డాయి!", true);
+                              addToast(lang === "te" ? "నోటిఫికేషన్‌లు ప్రారంభించబడ్డాయి!" : "Notifications enabled!");
+                              triggerNotification("🏛️ E-Vedhika", lang === "te" ? "నోటిఫికేషన్‌లు విజయవంతంగా ప్రారంభించబడ్డాయి!" : "Notifications enabled successfully!", true);
                             }
                           } catch (e) {}
                         }}
@@ -7092,10 +7297,10 @@ E-Vedhika Support System`;
                                           dismissedBy: arrayUnion(user.uid)
                                         }).catch(() => {});
                                       }
-                                      addToast("నోటిఫికేషన్ శాశ్వతంగా తొలగించబడింది (Notification removed)");
+                                      addToast(lang === "te" ? "నోటిఫికేషన్ శాశ్వతంగా తొలగించబడింది" : "Notification removed");
                                     }}
                                     className="opacity-70 hover:opacity-100 absolute right-3 top-3 p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer z-10"
-                                    title="శాశ్వతంగా తొలగించండి (Dismiss)"
+                                    title={lang === "te" ? "శాశ్వతంగా తొలగించండి (Dismiss)" : "Dismiss"}
                                   >
                                     <X size={15} strokeWidth={2.5} />
                                   </button>
@@ -7111,7 +7316,7 @@ E-Vedhika Support System`;
                               <Bell size={20} className="opacity-40" />
                             </div>
                             <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                              నోటిఫికేషన్‌లు ఏమీ లేవు
+                              {lang === "te" ? "నోటిఫికేషన్‌లు ఏమీ లేవు" : "No Notifications"}
                             </p>
                             <p className="text-[10px] text-slate-400 font-bold uppercase">
                               No notifications in this category
@@ -7145,7 +7350,7 @@ E-Vedhika Support System`;
                               ? [...new Set([...(n as any).readBy, user?.uid || ""])]
                               : [user?.uid || ""]
                           })));
-                          addToast("అన్నీ చదివినట్లుగా గుర్తించబడింది (Marked all read)");
+                          addToast(lang === "te" ? "అన్నీ చదివినట్లుగా గుర్తించబడింది" : "Marked all notifications as read");
 
                           const unread = notifications.filter(n => n.senderUid !== user?.uid).filter((n) =>
                             n.uid === "all"
@@ -7217,7 +7422,7 @@ E-Vedhika Support System`;
                             console.error("Error clearing notifications from firestore:", e);
                           }
 
-                          addToast("అన్ని నోటిఫికేషన్‌లు శాశ్వతంగా క్లియర్ చేయబడ్డాయి (Permanent Clear Complete)!");
+                          addToast(lang === "te" ? "అన్ని నోటిఫికేషన్‌లు శాశ్వతంగా క్లియర్ చేయబడ్డాయి!" : "All notifications permanently cleared!");
                         }}
                         className="flex-1 p-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                       >
@@ -7241,7 +7446,7 @@ E-Vedhika Support System`;
                 setCurrentTab("admin");
               }}
               className="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 px-2 py-1.5 md:px-3.5 md:py-2 rounded-[12px] font-bold text-[11px] sm:text-xs flex items-center gap-1.5 transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] shrink-0"
-              title="అడ్మిన్ ప్యానెల్ లోకి వెళ్లండి"
+              title={lang === "te" ? "అడ్మిన్ ప్యానెల్ లోకి వెళ్లండి" : "Open Admin Panel"}
             >
               <Shield size={15} className="text-amber-400" />
               <span className="hidden md:inline">{lang === "te" ? "అడ్మిన్ ప్యానెల్" : "Admin Panel"}</span>
@@ -7322,7 +7527,9 @@ E-Vedhika Support System`;
                           </div>
                           <div className="flex flex-col">
                             <span>Admin Panel</span>
-                            <span className="text-[10px] text-amber-600 font-normal">అడ్మిన్ ప్యానెల్</span>
+                            <span className="text-[10px] text-amber-600 font-normal">
+                              {lang === "te" ? "అడ్మిన్ ప్యానెల్" : "Control Center"}
+                            </span>
                           </div>
                         </button>
                         <div className="h-px bg-slate-100 my-1 mx-2" />
@@ -7447,7 +7654,23 @@ E-Vedhika Support System`;
                     { id: "farmer_registry", label: "Farmer Registry Live Verification", icon: Wheat, colorTheme: "amber" },
                     { id: "software_hub", label: "Software Hub & Drivers", icon: HardDrive, colorTheme: "purple" },
                     ...(isAdmin ? [{ id: "online_portal", label: "Online Reporting Module", icon: Globe, colorTheme: "orange" }] : []),
-                  ].map((item, index) => {
+                  ]
+                    .filter((item) => {
+                      const f = featureFlags?.tabs?.[item.id];
+                      if (!f) return true;
+                      if (item.id !== "home" && f.enabled === false) return false;
+                      if (f.accessMode === "admin" && !isAdmin) return false;
+                      return true;
+                    })
+                    .map((item) => {
+                      const f = featureFlags?.tabs?.[item.id];
+                      return {
+                        ...item,
+                        label: (f?.customLabel && f.customLabel.trim()) || item.label,
+                        badge: f?.badge || (item as any).badge || "",
+                      };
+                    })
+                    .map((item, index) => {
                     const isActive = currentTab === item.id || (item.id === "priority_services" && (currentTab === "emergency" || currentTab === "my_activity" || currentTab === "chat" || currentTab === "union"));
                     const Icon = item.icon;
                     
@@ -7495,10 +7718,17 @@ E-Vedhika Support System`;
                       >
                         <button
                           onClick={(e) => {
+                            const f = featureFlags?.tabs?.[item.id];
+                            const isDynamicFree = f ? f.accessMode === "free" : false;
                             const freeNavIds = new Set(["home", "online_portal", "workspace", "priority_services", "feedback"]);
-                            if ((!user || user.isAnonymous) && !freeNavIds.has(item.id)) {
+                            if ((!user || user.isAnonymous) && !isDynamicFree && !freeNavIds.has(item.id)) {
                               e.preventDefault();
-                              requireLoginAlert(user, `${item.label} చూడటానికి మరియు ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`);
+                              requireLoginAlert(
+                                user,
+                                lang === "te"
+                                  ? `${item.label} చూడటానికి మరియు ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`
+                                  : `Please sign in to access ${item.label}. (DSR Analyzer is free to use without signing in.)`,
+                              );
                               return;
                             }
                             if (item.hasDropdown) {
@@ -7611,7 +7841,7 @@ E-Vedhika Support System`;
                                   <>
                                     <button
                                       onClick={() => {
-                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, "Live Chat ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి."); return; }
+                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, lang === "te" ? "Live Chat ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి." : "Please sign in to use Live Chat."); return; }
                                         setCurrentTab("chat"); setOpenDropdown(null);
                                       }}
                                       className={`flex items-center gap-3 w-full p-3 sm:p-2.5 rounded-xl transition-colors text-left ${currentTab === 'chat' ? 'bg-blue-50 border-blue-200 text-blue-700 font-bold' : 'bg-slate-50/50 hover:bg-slate-100 text-slate-700'} border border-slate-100 shadow-sm sm:shadow-none`}
@@ -7621,12 +7851,12 @@ E-Vedhika Support System`;
                                       </div>
                                       <div className="flex flex-col">
                                         <span className="text-[13px] font-bold">Live Chat</span>
-                                        <span className="text-[10px] text-slate-400">కమ్యూనిటీ లైవ్ చాట్ & చర్చలు</span>
+                                        <span className="text-[10px] text-slate-400">{lang === "te" ? "కమ్యూనిటీ లైవ్ చాట్ & చర్చలు" : "Community Live Chat & Discussions"}</span>
                                       </div>
                                     </button>
                                     <button
                                       onClick={() => {
-                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, "Union Corner & Polls ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి."); return; }
+                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, lang === "te" ? "Union Corner & Polls ఉపయోగించడానికి దయచేసి లాగిన్ అవ్వండి." : "Please sign in to access Union Corner & Polls."); return; }
                                         setCurrentTab("union"); setOpenDropdown(null);
                                       }}
                                       className={`flex items-center gap-3 w-full p-3 sm:p-2.5 rounded-xl transition-colors text-left ${currentTab === 'union' ? 'bg-amber-50 border-amber-200 text-amber-700 font-bold' : 'bg-slate-50/50 hover:bg-slate-100 text-slate-700'} border border-slate-100 shadow-sm sm:shadow-none`}
@@ -7636,12 +7866,12 @@ E-Vedhika Support System`;
                                       </div>
                                       <div className="flex flex-col">
                                         <span className="text-[13px] font-bold">Union Corner & Polls</span>
-                                        <span className="text-[10px] text-slate-400">యూనియన్ వేదిక & ఓటింగ్ పోల్స్</span>
+                                        <span className="text-[10px] text-slate-400">{lang === "te" ? "యూనియన్ వేదిక & ఓటింగ్ పోల్స్" : "Union Forum & Community Polls"}</span>
                                       </div>
                                     </button>
                                     <button
                                       onClick={() => {
-                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, "Emergency Contacts చూడటానికి దయచేసి లాగిన్ అవ్వండి."); return; }
+                                        if (!user || user.isAnonymous) { setOpenDropdown(null); requireLoginAlert(user, lang === "te" ? "Emergency Contacts చూడటానికి దయచేసి లాగిన్ అవ్వండి." : "Please sign in to view Emergency Contacts."); return; }
                                         setCurrentTab("emergency"); setOpenDropdown(null);
                                       }}
                                       className={`flex items-center gap-3 w-full p-3 sm:p-2.5 rounded-xl transition-colors text-left ${currentTab === 'emergency' ? 'bg-red-50 border-red-100 text-red-700' : 'bg-slate-50/50 hover:bg-slate-100 text-slate-700'} border border-slate-100 shadow-sm sm:shadow-none`}
@@ -7651,7 +7881,7 @@ E-Vedhika Support System`;
                                       </div>
                                       <div className="flex flex-col">
                                         <span className="text-[13px] font-bold">Emergency Contacts</span>
-                                        <span className="text-[10px] text-slate-400">అత్యవసర సంప్రదింపు నంబర్లు</span>
+                                        <span className="text-[10px] text-slate-400">{lang === "te" ? "అత్యవసర సంప్రదింపు నంబర్లు" : "Emergency Helpline Directory"}</span>
                                       </div>
                                     </button>
                                     <button
@@ -7666,7 +7896,7 @@ E-Vedhika Support System`;
                                       </div>
                                       <div className="flex flex-col">
                                         <span className="text-[13px] font-bold">My Activity</span>
-                                        <span className="text-[10px] text-slate-400">నా కార్యాచరణ & రికార్డులు</span>
+                                        <span className="text-[10px] text-slate-400">{lang === "te" ? "నా కార్యాచరణ & రికార్డులు" : "My Activity & Submissions"}</span>
                                       </div>
                                     </button>
                                     <button
@@ -7681,7 +7911,7 @@ E-Vedhika Support System`;
                                       </div>
                                       <div className="flex flex-col">
                                         <span className="text-[13px] font-bold">Edit Profile</span>
-                                        <span className="text-[10px] text-slate-400">ప్రొఫైల్ వివరాల సవరణ</span>
+                                        <span className="text-[10px] text-slate-400">{lang === "te" ? "ప్రొఫైల్ వివరాల సవరణ" : "Manage Account Profile"}</span>
                                       </div>
                                     </button>
                                   </>
@@ -7692,7 +7922,12 @@ E-Vedhika Support System`;
                                       onClick={() => {
                                         if (!user || user.isAnonymous) {
                                           setOpenDropdown(null);
-                                          requireLoginAlert(user, "Mana Panchayath Dashboard ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా పనిచేస్తుంది.)");
+                                          requireLoginAlert(
+                                            user,
+                                            lang === "te"
+                                              ? "Mana Panchayath Dashboard ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా పనిచేస్తుంది.)"
+                                              : "Please sign in to access Mana Panchayath Dashboard. (DSR Analyzer is free without signing in.)",
+                                          );
                                           return;
                                         }
                                         setCurrentTab("workspace");
@@ -7715,13 +7950,13 @@ E-Vedhika Support System`;
                                     <div className="h-px bg-slate-200/70 my-1" />
 
                                     {[
-                                      { id: 'mpo-notices', label: 'MPO నోటీసులు & మెమోలు (MPO Notices)', icon: <FileCheck size={16} />, isFree: false },
-                                      { id: 'mpdo-letters', label: 'MPDO కార్యాలయ ప్రొసీడింగ్స్ (MPDO)', icon: <Landmark size={16} />, isFree: false },
-                                      { id: 'gp-letters', label: 'గ్రామ పంచాయతీ అధికారిక లేఖలు (GP Letters)', icon: <Building size={16} />, isFree: false },
-                                      { id: 'portal-gateway', label: 'Live Portals Gateway (లైవ్ గేట్‌వే)', icon: <Globe size={16} />, isFree: false },
-                                      { id: 'payment-voucher', label: 'GP Payment Voucher (చెల్లింపు వోచర్)', icon: <FileCheck size={16} />, isFree: false },
-                                      { id: 'gp-certificates', label: 'Certificates & NOC (ధ్రువీకరణ పత్రాలు)', icon: <FileBadge size={16} />, isFree: false },
-                                      { id: 'public-notice-board', label: 'Public Notice Board (నోటీస్ బోర్డు)', icon: <Share2 size={16} />, isFree: false },
+                                      { id: 'mpo-notices', label: lang === "te" ? 'MPO నోటీసులు & మెమోలు (MPO Notices)' : 'MPO Notices & Memos', icon: <FileCheck size={16} />, isFree: false },
+                                      { id: 'mpdo-letters', label: lang === "te" ? 'MPDO కార్యాలయ ప్రొసీడింగ్స్ (MPDO)' : 'MPDO Office Proceedings', icon: <Landmark size={16} />, isFree: false },
+                                      { id: 'gp-letters', label: lang === "te" ? 'గ్రామ పంచాయతీ అధికారిక లేఖలు (GP Letters)' : 'Gram Panchayat Official Letters', icon: <Building size={16} />, isFree: false },
+                                      { id: 'portal-gateway', label: lang === "te" ? 'Live Portals Gateway (లైవ్ గేట్‌వే)' : 'Live Portals Gateway', icon: <Globe size={16} />, isFree: false },
+                                      { id: 'payment-voucher', label: lang === "te" ? 'GP Payment Voucher (చెల్లింపు వోచర్)' : 'GP Payment Voucher', icon: <FileCheck size={16} />, isFree: false },
+                                      { id: 'gp-certificates', label: lang === "te" ? 'Certificates & NOC (ధ్రువీకరణ పత్రాలు)' : 'Certificates & NOC', icon: <FileBadge size={16} />, isFree: false },
+                                      { id: 'public-notice-board', label: lang === "te" ? 'Public Notice Board (నోటీస్ బోర్డు)' : 'Public Notice Board', icon: <Share2 size={16} />, isFree: false },
                                       { id: 'dsr', label: 'DSR Analyzer (Free Access)', icon: <BarChart3 size={16} />, isFree: true },
                                       { id: 'multiday', label: 'Multi-Day attendance', icon: <Layers size={16} />, isFree: false },
                                       { id: 'MAS', label: 'Monthly Activity Monitoring (MAS)', icon: <FileSpreadsheet size={16} />, isFree: false },
@@ -7743,7 +7978,12 @@ E-Vedhika Support System`;
                                         onClick={() => {
                                           if ((!user || user.isAnonymous) && !tool.isFree) {
                                             setOpenDropdown(null);
-                                            requireLoginAlert(user, `${tool.label} ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`);
+                                            requireLoginAlert(
+                                              user,
+                                              lang === "te"
+                                                ? `${tool.label} ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`
+                                                : `Please sign in to access ${tool.label}. (DSR Analyzer is free without signing in.)`,
+                                            );
                                             return;
                                           }
                                           setCurrentTab("workspace");
@@ -7841,7 +8081,10 @@ E-Vedhika Support System`;
                         key={menu.id}
                         onClick={() => {
                           if (!user || user.isAnonymous) {
-                            requireLoginAlert(user, `${menu.label} చూడటానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.`);
+                            requireLoginAlert(
+                              user,
+                              lang === "te" ? `${menu.label} చూడటానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.` : `Please sign in to view ${menu.label}.`,
+                            );
                             return;
                           }
                           setCurrentTab(`custom_menu_${menu.id}`);
@@ -8123,7 +8366,7 @@ E-Vedhika Support System`;
                   >
                     <div className="flex items-center gap-2">
                       <Smartphone size={17} className="text-slate-900 shrink-0" />
-                      <span>📱 యాప్ ఇన్‌స్టాల్ (Install PWA App)</span>
+                      <span>{lang === "te" ? "📱 యాప్ ఇన్‌స్టాల్ (Install PWA App)" : "📱 Install Web App (PWA)"}</span>
                     </div>
                     <ChevronRight size={15} className="text-slate-900 shrink-0" />
                   </button>
@@ -8143,17 +8386,36 @@ E-Vedhika Support System`;
                   { id: "software_hub", label: "Software Hub & Drivers", icon: HardDrive },
                   { id: "gpdp_setup", label: "GPDP Initial Setup", icon: ClipboardList },
                   ...(isAdmin ? [{ id: "online_portal", label: "Online Reporting Module", icon: Globe }] : []),
-                ].map((item) => (
+                ]
+                  .filter((item) => {
+                    const f = featureFlags?.tabs?.[item.id];
+                    if (!f) return true;
+                    if (item.id !== "home" && f.enabled === false) return false;
+                    if (f.accessMode === "admin" && !isAdmin) return false;
+                    return true;
+                  })
+                  .map((item) => {
+                    const f = featureFlags?.tabs?.[item.id];
+                    return { ...item, label: (f?.customLabel && f.customLabel.trim()) || item.label };
+                  })
+                  .map((item) => (
                   <MenuButton
                     key={item.id}
                     label={item.label}
                     icon={item.icon}
                     active={currentTab === item.id || (item.id === "priority_services" && (currentTab === "emergency" || currentTab === "my_activity" || currentTab === "chat" || currentTab === "union"))}
                     onClick={() => {
+                      const f = featureFlags?.tabs?.[item.id];
+                      const isDynamicFree = f ? f.accessMode === "free" : false;
                       const freeSidebarIds = new Set(["home", "online_portal", "workspace", "priority_services", "feedback"]);
-                      if ((!user || user.isAnonymous) && !freeSidebarIds.has(item.id)) {
+                      if ((!user || user.isAnonymous) && !isDynamicFree && !freeSidebarIds.has(item.id)) {
                         setSidebarOpen(false);
-                        requireLoginAlert(user, `${item.label} చూడటానికి మరియు ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`);
+                        requireLoginAlert(
+                          user,
+                          lang === "te"
+                            ? `${item.label} చూడటానికి మరియు ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రమే లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)`
+                            : `Please sign in to access ${item.label}. (DSR Analyzer is free without signing in.)`,
+                        );
                         return;
                       }
                       if (item.id === "workspace") {
@@ -8211,7 +8473,10 @@ E-Vedhika Support System`;
                     onClick={() => {
                       if (!user || user.isAnonymous) {
                         setSidebarOpen(false);
-                        requireLoginAlert(user, `${menu.label} చూడటానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.`);
+                        requireLoginAlert(
+                          user,
+                          lang === "te" ? `${menu.label} చూడటానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి.` : `Please sign in to view ${menu.label}.`,
+                        );
                         return;
                       }
                       setCurrentTab(`custom_menu_${menu.id}`);
@@ -8233,7 +8498,7 @@ E-Vedhika Support System`;
                         </div>
                         <div className="flex flex-col items-start translate-y-[-1px]">
                           <span className="text-[14px] font-black leading-tight tracking-tight">
-                            యాప్ ఇన్‌స్టాల్
+                            {lang === "te" ? "యాప్ ఇన్‌స్టాల్" : "Install App"}
                           </span>
                           <span className="text-[10px] font-bold text-blue-100 uppercase tracking-widest opacity-80">
                             Install App
@@ -8402,6 +8667,7 @@ E-Vedhika Support System`;
                       currentUser={user || auth.currentUser}
                       setCurrentTab={setCurrentTab}
                       dataLoading={dataLoading}
+                      siteConfig={siteConfig}
                     />
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                       <div className={dismissFeedbackPrompt ? "lg:col-span-12" : "lg:col-span-8"}>
@@ -9402,6 +9668,7 @@ E-Vedhika Support System`;
                 currentTab !== "home" &&
                 currentTab !== "online_portal" &&
                 currentTab !== "feedback" &&
+                featureFlags?.tabs?.[currentTab]?.accessMode !== "free" &&
                 !(currentTab === "workspace" && workspaceActiveTool === "dsr") ? (
                   authLoading || profileLoading ? (
                     <motion.div
@@ -9412,8 +9679,8 @@ E-Vedhika Support System`;
                       className="py-12"
                     >
                       <EVLogoLoader
-                        title="ఖాతా వివరాలు తనిఖీ చేస్తోంది..."
-                        subtitle="దయచేసి వేచి ఉండండి (Checking authentication...)"
+                        title={lang === "te" ? "ఖాతా వివరాలు తనిఖీ చేస్తోంది..." : "Checking account authentication..."}
+                        subtitle={lang === "te" ? "దయచేసి వేచి ఉండండి..." : "Please wait..."}
                       />
                     </motion.div>
                   ) : (
@@ -9424,8 +9691,12 @@ E-Vedhika Support System`;
                       exit={{ opacity: 0 }}
                     >
                       <ToolLoginGateCard
-                        title="ఈ సెక్షన్ / టూల్"
-                        description="E-Vedhika లోని అన్ని టూల్స్, రిపోర్ట్స్, చాట్, సాఫ్ట్‌వేర్ హబ్ మరియు అప్లికేషన్ ఫార్మాట్స్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి. (Home, Feedback మరియు DSR Analyzer మాత్రమే లాగిన్ లేకుండా అందుబాటులో ఉంటాయి.)"
+                        title={lang === "te" ? "ఈ సెక్షన్ / టూల్" : "this Section / Tool"}
+                        description={
+                          lang === "te"
+                            ? "E-Vedhika లోని అన్ని టూల్స్, రిపోర్ట్స్, చాట్, సాఫ్ట్‌వేర్ హబ్ మరియు అప్లికేషన్ ఫార్మాట్స్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి. (Home, Feedback మరియు DSR Analyzer మాత్రమే లాగిన్ లేకుండా అందుబాటులో ఉంటాయి.)"
+                            : "Please sign in with your E-Vedhika account to access all tools, reports, live chat, software hub, and formats. (Home, Feedback, and DSR Analyzer remain free without login.)"
+                        }
                         onLogin={() => setShowAuthModal(true)}
                         onOpenDsr={() => {
                           setWorkspaceActiveTool("dsr");
@@ -9812,66 +10083,21 @@ E-Vedhika Support System`;
                           <span className="flex items-center gap-2"><AlertTriangle size={18} /> Emergency & Helpline Contacts</span>
                         </h2>
                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">
-                          అత్యవసర ఫోన్ నంబర్లు
+                          {lang === "te" ? "అత్యవసర ఫోన్ నంబర్లు" : "Emergency & Helpline Numbers"}
                         </p>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                         {[
-                          {
-                            name: "Police (పోలీస్)",
-                            number: "100",
-                            icon: "",
-                            color: "blue",
-                          },
-                          {
-                            name: "Ambulance (అంబులెన్స్)",
-                            number: "108",
-                            icon: "",
-                            color: "rose",
-                          },
-                          {
-                            name: "Fire (అగ్నిమాపక దళం)",
-                            number: "101",
-                            icon: "",
-                            color: "red",
-                          },
-                          {
-                            name: "Women Helpline (మహిళల హెల్ప్‌లైన్)",
-                            number: "1091",
-                            icon: "",
-                            color: "purple",
-                          },
-                          {
-                            name: "Child Helpline (ఛైల్డ్ హెల్ప్‌లైన్)",
-                            number: "1098",
-                            icon: "",
-                            color: "amber",
-                          },
-                          {
-                            name: "Cyber Crime (సైబర్ క్రైమ్)",
-                            number: "1930",
-                            icon: "",
-                            color: "indigo",
-                          },
-                          {
-                            name: "Anti-Corruption (అవినీతి నిరోధక)",
-                            number: "14400",
-                            icon: "⚖️",
-                            color: "slate",
-                          },
-                          {
-                            name: "Farmers Helpline (రైతుల హెల్ప్‌లైన్)",
-                            number: "155251",
-                            icon: "",
-                            color: "green",
-                          },
-                          {
-                            name: "Disha Helpline (దిశ)",
-                            number: "181",
-                            icon: "",
-                            color: "pink",
-                          },
+                          { name: lang === "te" ? "Police (పోలీస్)" : "Police", number: "100", icon: "", color: "blue" },
+                          { name: lang === "te" ? "Ambulance (అంబులెన్స్)" : "Ambulance", number: "108", icon: "", color: "rose" },
+                          { name: lang === "te" ? "Fire (అగ్నిమాపక దళం)" : "Fire Service", number: "101", icon: "", color: "red" },
+                          { name: lang === "te" ? "Women Helpline (మహిళల హెల్ప్‌లైన్)" : "Women Helpline", number: "1091", icon: "", color: "purple" },
+                          { name: lang === "te" ? "Child Helpline (ఛైల్డ్ హెల్ప్‌లైన్)" : "Child Helpline", number: "1098", icon: "", color: "amber" },
+                          { name: lang === "te" ? "Cyber Crime (సైబర్ క్రైమ్)" : "Cyber Crime", number: "1930", icon: "", color: "indigo" },
+                          { name: lang === "te" ? "Anti-Corruption (అవినీతి నిరోధక)" : "Anti-Corruption", number: "14400", icon: "⚖️", color: "slate" },
+                          { name: lang === "te" ? "Farmers Helpline (రైతుల హెల్ప్‌లైన్)" : "Farmers Helpline", number: "155251", icon: "", color: "green" },
+                          { name: lang === "te" ? "Disha Helpline (దిశ)" : "Disha Helpline", number: "181", icon: "", color: "pink" },
                         ].map((contact, i) => (
                           <div
                             key={i}
@@ -9970,63 +10196,58 @@ E-Vedhika Support System`;
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {[
                           {
-                            name: "ePanchayat Home (ఈ-పంచాయతీ)",
-                            desc: "పంచాయతీ రాజ్ & గ్రామీణాభివృద్ధి హోమ్ పేజీ",
+                            name: lang === "te" ? "ePanchayat Home (ఈ-పంచాయతీ)" : "ePanchayat Home",
+                            desc: lang === "te" ? "పంచాయతీ రాజ్ & గ్రామీణాభివృద్ధి హోమ్ పేజీ" : "Panchayat Raj & Rural Development Portal",
                             url: "https://epanchayat.telangana.gov.in/",
-                            color:
-                              "bg-emerald-50 text-emerald-700 border-emerald-100",
+                            color: "bg-emerald-50 text-emerald-700 border-emerald-100",
                           },
                           {
-                            name: "House Tax DCB (ఇంటి పన్ను నివేదిక)",
-                            desc: "ఆన్‌లైన్ పన్ను వసూళ్ల నివేదిక R 2.1",
+                            name: lang === "te" ? "House Tax DCB (ఇంటి పన్ను నివేదిక)" : "House Tax DCB",
+                            desc: lang === "te" ? "ఆన్‌లైన్ పన్ను వసూళ్ల నివేదిక R 2.1" : "Online House Tax Collection Report R 2.1",
                             url: "https://epanchayat.telangana.gov.in/epmis/epmisPRHTAXDCBLive.jsp",
                             color: "bg-blue-50 text-blue-700 border-blue-100",
                           },
                           {
-                            name: "UBD Portal (భవన అనుమతులు)",
-                            desc: "మునిసిపల్ భవన నిర్మాణ అనుమతుల పోర్టల్",
+                            name: lang === "te" ? "UBD Portal (భవన అనుమతులు)" : "UBD Portal",
+                            desc: lang === "te" ? "మునిసిపల్ భవన నిర్మాణ అనుమతుల పోర్టల్" : "Urban & Rural Birth/Death & Permissions Portal",
                             url: "https://ubd.telangana.gov.in/",
                             color: "bg-rose-50 text-rose-700 border-rose-100",
                           },
                           {
-                            name: "UBD MIS Status (మొత్తం నివేదిక)",
-                            desc: "తెలంగాణ మున్సిపల్ భవన అనుమతుల స్టేటస్",
+                            name: lang === "te" ? "UBD MIS Status (మొత్తం నివేదిక)" : "UBD MIS Status",
+                            desc: lang === "te" ? "తెలంగాణ మున్సిపల్ భవన అనుమతుల స్టేటస్" : "Telangana UBD MIS Consolidated Live Status",
                             url: "https://ubdmis.telangana.gov.in/ubdmisTGTotalStatus.do?rlb_type=3&pstcode=35&style=bluetheme",
                             color: "bg-pink-50 text-pink-700 border-pink-100",
                           },
                           {
-                            name: "eGramSwaraj (ఈ-గ్రామ స్వరాజ్)",
-                            desc: "గ్రామ పంచాయతీ అకౌంటింగ్ సిస్టమ్",
+                            name: lang === "te" ? "eGramSwaraj (ఈ-గ్రామ స్వరాజ్)" : "eGramSwaraj",
+                            desc: lang === "te" ? "గ్రామ పంచాయతీ అకౌంటింగ్ సిస్టమ్" : "Gram Panchayat Work & Accounting Portal",
                             url: "https://egramswaraj.gov.in/",
-                            color:
-                              "bg-orange-50 text-orange-700 border-orange-100",
+                            color: "bg-orange-50 text-orange-700 border-orange-100",
                           },
                           {
-                            name: "AuditOnline (అడిట్ ఆన్‌లైన్)",
-                            desc: "పంచాయతీ రాజ్ ఆన్‌లైన్ ఆడిట్ ప్రాసెస్",
+                            name: lang === "te" ? "AuditOnline (అడిట్ ఆన్‌లైన్)" : "AuditOnline",
+                            desc: lang === "te" ? "పంచాయతీ రాజ్ ఆన్‌లైన్ ఆడిట్ ప్రాసెస్" : "Panchayat Raj Online Audit System",
                             url: "https://auditonline.gov.in/",
-                            color:
-                              "bg-indigo-50 text-indigo-700 border-indigo-100",
+                            color: "bg-indigo-50 text-indigo-700 border-indigo-100",
                           },
                           {
-                            name: "Panchayat Nirnay (పంచాయతీ నిర్ణయ్)",
-                            desc: "గ్రామ సభ మరియు GPDP థీమ్స్ పోర్టల్",
+                            name: lang === "te" ? "Panchayat Nirnay (పంచాయతీ నిర్ణయ్)" : "Panchayat Nirnay",
+                            desc: lang === "te" ? "గ్రామ సభ మరియు GPDP థీమ్స్ పోర్టల్" : "Gram Sabha & GPDP Themes Portal",
                             url: "https://meetingonline.gov.in/homepage/official-login",
-                            color:
-                              "bg-orange-50 text-orange-700 border-orange-100",
+                            color: "bg-orange-50 text-orange-700 border-orange-100",
                           },
                           {
-                            name: "IFMIS Telangana (ట్రెజరీ)",
+                            name: lang === "te" ? "IFMIS Telangana (ట్రెజరీ)" : "IFMIS Telangana",
                             desc: "Integrated Financial Management Information System",
                             url: "https://ifmis.telangana.gov.in/",
                             color: "bg-cyan-50 text-cyan-700 border-cyan-100",
                           },
                           {
-                            name: "TG TGov (తెలంగాణ జీఓలు)",
-                            desc: "తెలంగాణ ప్రభుత్వ జీఓల సెర్చ్ ఇంజిన్",
+                            name: lang === "te" ? "TG TGov (తెలంగాణ జీఓలు)" : "Telangana GOs Portal",
+                            desc: lang === "te" ? "తెలంగాణ ప్రభుత్వ జీఓల సెర్చ్ ఇంజిన్" : "Telangana Government Orders Search Engine",
                             url: "https://goir.telangana.gov.in/",
-                            color:
-                              "bg-violet-50 text-violet-700 border-violet-100",
+                            color: "bg-violet-50 text-violet-700 border-violet-100",
                           },
                         ].map((link) => (
                           <button
@@ -10056,7 +10277,7 @@ E-Vedhika Support System`;
                               >
                                 <X size={20} />
                                 <span className="text-xs font-bold shrink-0">
-                                  Close / వెనుకకు
+                                  {lang === "te" ? "Close / వెనుకకు" : "Close / Back"}
                                 </span>
                               </button>
                             </div>
@@ -10072,7 +10293,7 @@ E-Vedhika Support System`;
                             >
                               <ExternalLink size={16} />
                               <span className="text-[10px] font-bold hidden sm:inline shrink-0">
-                                కొత్త ట్యాబ్ లో
+                                {lang === "te" ? "కొత్త ట్యాబ్ లో" : "Open in New Tab"}
                               </span>
                             </a>
                           </div>
@@ -10085,9 +10306,9 @@ E-Vedhika Support System`;
                                   className="animate-spin mx-auto opacity-50"
                                 />
                                 <p className="text-xs font-medium">
-                                  లోడింగ్... ఒకవేళ సైట్ ఓపెన్ అవ్వకపోతే
-                                  (సెక్యూరిటీ వల్ల), పైనున్న "కొత్త ట్యాబ్ లో"
-                                  బటన్ నొక్కండి.
+                                  {lang === "te"
+                                    ? 'లోడింగ్... ఒకవేళ సైట్ ఓపెన్ అవ్వకపోతే (సెక్యూరిటీ వల్ల), పైనున్న "కొత్త ట్యాబ్ లో" బటన్ నొక్కండి.'
+                                    : 'Loading... If the site blocks embedded viewing, click "Open in New Tab" above.'}
                                 </p>
                               </div>
                             </div>
@@ -10118,7 +10339,11 @@ E-Vedhika Support System`;
                     {!user || user.isAnonymous ? (
                       <ToolLoginGateCard
                         title="Excel to A4 Print & Clean PDF Formatter"
-                        description="ఈ టూల్ ఉపయోగించడానికి దయచేసి మీ E-Vedhika ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer ఉచితంగా లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                        description={
+                          lang === "te"
+                            ? "ఈ టూల్ ఉపయోగించడానికి దయచేసి మీ E-Vedhika ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer ఉచితంగా లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                            : "Please sign in with your E-Vedhika account to use this tool. (DSR Analyzer is available free without login.)"
+                        }
                         onLogin={() => setShowAuthModal(true)}
                         onOpenDsr={() => {
                           setWorkspaceActiveTool("dsr");
@@ -10141,7 +10366,11 @@ E-Vedhika Support System`;
                     {!user || user.isAnonymous ? (
                       <ToolLoginGateCard
                         title="10-in-1 PDF Studio & Compress"
-                        description="PDF కంప్రెస్, మెర్జ్, స్ప్లిట్, లాక్, Word/Excel కన్వర్షన్ కోసం దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                        description={
+                          lang === "te"
+                            ? "PDF కంప్రెస్, మెర్జ్, స్ప్లిట్, లాక్, Word/Excel కన్వర్షన్ కోసం దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                            : "Please sign in to access 10-in-1 PDF compression, merge, split, lock, and document conversion. (DSR Analyzer is free without login.)"
+                        }
                         onLogin={() => setShowAuthModal(true)}
                         onOpenDsr={() => {
                           setWorkspaceActiveTool("dsr");
@@ -10164,7 +10393,11 @@ E-Vedhika Support System`;
                     {!user || user.isAnonymous ? (
                       <ToolLoginGateCard
                         title="GPDP Initial Setup"
-                        description="GPDP ప్లానింగ్ టూల్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                        description={
+                          lang === "te"
+                            ? "GPDP ప్లానింగ్ టూల్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. (DSR Analyzer లాగిన్ లేకుండా అందుబాటులో ఉంది.)"
+                            : "Please sign in to use the GPDP Planning & Setup tool. (DSR Analyzer is available free without login.)"
+                        }
                         onLogin={() => setShowAuthModal(true)}
                         onOpenDsr={() => {
                           setWorkspaceActiveTool("dsr");
@@ -10420,7 +10653,7 @@ E-Vedhika Support System`;
               <EditProfileModal
                 onClose={() => {
                   if (showForcedProfileSetup) {
-                    addToast("పోర్టల్ యాక్సెస్ కోసం దయచేసి ముందుగా మీ ప్రొఫైల్ వివరాలను పూర్తి చేయండి.");
+                    addToast(tx(isEn, "Please complete your profile details first to access the portal.", "పోర్టల్ యాక్సెస్ కోసం దయచేసి ముందుగా మీ ప్రొఫైల్ వివరాలను పూర్తి చేయండి."));
                     return;
                   }
                   setShowProfileModal(false);
@@ -10742,13 +10975,22 @@ E-Vedhika Support System`;
 
                   {/* Quick-Reply Buttons */}
                   <div className="px-4 py-2 bg-[#f0f2f5] flex gap-1.5 overflow-x-auto scrollbar-none shrink-0 border-t border-slate-200 w-full min-w-0 max-w-full">
-                    {[
-                      "Okay (సరే)",
-                      "Understood (అర్థమైంది)",
-                      "Please wait (దయచేసి వేచి ఉండండి)",
-                      "Thank you (ధన్యవాదాలు)",
-                      "Call me (కాల్ చేయండి)"
-                    ].map((qr) => (
+                    {(lang === "te"
+                      ? [
+                          "Okay (సరే)",
+                          "Understood (అర్థమైంది)",
+                          "Please wait (దయచేసి వేచి ఉండండి)",
+                          "Thank you (ధన్యవాదాలు)",
+                          "Call me (కాల్ చేయండి)",
+                        ]
+                      : [
+                          "Okay",
+                          "Understood",
+                          "Please wait",
+                          "Thank you",
+                          "Call me",
+                        ]
+                    ).map((qr) => (
                       <button
                         key={qr}
                         type="button"
@@ -10805,7 +11047,7 @@ E-Vedhika Support System`;
           setShowPostForm(true);
         }}
         className={`fixed ${showBackToTop ? 'bottom-[88px]' : 'bottom-6'} right-6 z-[999] p-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-full shadow-2xl hover:bg-blue-700 hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer border border-blue-400 group focus:outline-none focus:ring-4 focus:ring-blue-500/50`}
-        title="పోస్ట్ చేయండి (Create Post)"
+        title={lang === "te" ? "పోస్ట్ చేయండి (Create Post)" : "Create Post"}
       >
         <span className="hidden w-0 overflow-hidden group-hover:w-auto md:group-hover:inline-block font-black text-xs uppercase tracking-wider mr-2 ml-1 transition-all">Create Post</span>
         <Plus size={24} strokeWidth={3} />
@@ -10833,7 +11075,7 @@ E-Vedhika Support System`;
         <button
           onClick={scrollToTop}
           className="fixed bottom-6 right-6 z-[999] p-3.5 bg-[#103052] text-[#fbe947] border-2 border-[#1e40af]/30 rounded-full shadow-2xl hover:bg-[#0c243f] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
-          title="పైకి వెళ్ళండి (Back to Top)"
+          title={lang === "te" ? "పైకి వెళ్ళండి (Back to Top)" : "Back to Top"}
         >
           <ChevronUp size={24} strokeWidth={3} />
         </button>
@@ -10872,10 +11114,12 @@ E-Vedhika Support System`;
               </div>
               <div className="flex-1 min-w-0">
                 <h4 className="text-sm font-black text-white text-left">
-                  కొత్త అప్‌డేట్ సిద్ధంగా ఉంది! 🚀
+                  {lang === "te" ? "కొత్త అప్‌డేట్ సిద్ధంగా ఉంది! 🚀" : "New Update Ready! 🚀"}
                 </h4>
                 <p className="text-[11px] text-blue-200 text-left">
-                  E-Vedhika తాజా వెర్షన్ అప్‌డేట్‌లను లోడ్ చేయడానికి ఇప్పుడే రీలోడ్ చేయండి.
+                  {lang === "te"
+                    ? "E-Vedhika తాజా వెర్షన్ అప్‌డేట్‌లను లోడ్ చేయడానికి ఇప్పుడే రీలోడ్ చేయండి."
+                    : "Reload now to apply the latest E-Vedhika features and improvements."}
                 </p>
               </div>
             </div>
@@ -10884,7 +11128,7 @@ E-Vedhika Support System`;
                 onClick={() => setHasPWAUpdate(false)}
                 className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition-all text-slate-300 cursor-pointer"
               >
-                తర్వాత
+                {lang === "te" ? "తర్వాత" : "Later"}
               </button>
               <button
                 onClick={() => {
@@ -10893,7 +11137,7 @@ E-Vedhika Support System`;
                 className="flex-1 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-xs font-black shadow-md shadow-emerald-500/30 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <RefreshCw size={13} className="animate-spin" />
-                ఇప్పుడే అప్‌డేట్ చేయండి (Update Now)
+                {lang === "te" ? "ఇప్పుడే అప్‌డేట్ చేయండి (Update Now)" : "Update Now"}
               </button>
             </div>
           </motion.div>
@@ -10916,10 +11160,12 @@ E-Vedhika Support System`;
                 </div>
                 <div>
                   <h4 className="text-[14px] font-black tracking-tight text-white text-left">
-                    E-Vedhika యాప్ ఇన్‌స్టాల్ చేసుకోండి 📱
+                    {lang === "te" ? "E-Vedhika యాప్ ఇన్‌స్టాల్ చేసుకోండి 📱" : "Install E-Vedhika Web App 📱"}
                   </h4>
                   <p className="text-[11px] font-medium text-slate-300 mt-0.5 leading-normal text-left">
-                    సులభంగా, వేగంగా ఫిర్యాదులు నమోదు చేయడానికి మొబైల్ యాప్‌ను మీ హోమ్ స్క్రీన్‌కు జోడించండి.
+                    {lang === "te"
+                      ? "సులభంగా, వేగంగా ఫిర్యాదులు నమోదు చేయడానికి మొబైల్ యాప్‌ను మీ హోమ్ స్క్రీన్‌కు జోడించండి."
+                      : "Add E-Vedhika to your home screen for quick, app-like access anytime."}
                   </p>
                 </div>
               </div>
@@ -10935,13 +11181,13 @@ E-Vedhika Support System`;
                 onClick={handleDismissPWA}
                 className="flex-1 bg-white/10 hover:bg-white/15 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition-all active:scale-95 text-center"
               >
-                తర్వాత (Later)
+                {tx(isEn, "Later", "తర్వాత (Later)")}
               </button>
               <button
                 onClick={handlePWAInstall}
                 className="flex-1 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-black py-2.5 rounded-xl text-xs shadow-lg shadow-blue-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5"
               >
-                ఇప్పుడే ఇన్‌స్టాల్ చేయి (Install)
+                {tx(isEn, "Install Now", "ఇప్పుడే ఇన్‌స్టాల్ చేయి (Install)")}
               </button>
             </div>
           </motion.div>
@@ -10978,7 +11224,7 @@ E-Vedhika Support System`;
                   </div>
                   <div>
                     <h3 className="text-[16px] font-black text-slate-800 tracking-tight text-left">
-                      యాప్ ఇన్‌స్టాల్ గైడ్ (Install App)
+                      {tx(isEn, "App Installation Guide", "యాప్ ఇన్‌స్టాల్ గైడ్ (Install App)")}
                     </h3>
                     <p className="text-[11px] font-bold text-slate-400 text-left">
                       {showPWAGuide === "desktop_manual" ? "Desktop & Laptop PWA" : showPWAGuide === "ios" ? "iPhone & iPad PWA" : "Android & Mobile PWA"}
@@ -10996,7 +11242,11 @@ E-Vedhika Support System`;
               {showPWAGuide === "ios" ? (
                 <div className="space-y-4">
                   <p className="text-[13px] font-medium text-slate-600 leading-relaxed text-left">
-                    మీ <span className="font-bold text-slate-800">iPhone / iPad</span> లో ఈ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి క్రింది స్టెప్స్ ఫాలో అవ్వండి:
+                    {tx(isEn, (
+                      <>Follow these steps to install on your <span className="font-bold text-slate-800">iPhone / iPad</span>:</>
+                    ), (
+                      <>మీ <span className="font-bold text-slate-800">iPhone / iPad</span> లో ఈ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి క్రింది స్టెప్స్ ఫాలో అవ్వండి:</>
+                    ))}
                   </p>
                   
                   <div className="space-y-3">
@@ -11005,9 +11255,11 @@ E-Vedhika Support System`;
                         1
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        Safari బ్రౌజర్ క్రింద ఉన్న <span className="text-blue-600 font-extrabold flex inline-flex items-center gap-0.5">Share బటన్ <Share2 size={14} className="inline inline-block" /></span> పై క్లిక్ చేయండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Tap the Share button at the bottom of the screen).</span>
+                        {tx(isEn, (
+                          <>Tap the <span className="text-blue-600 font-extrabold inline-flex items-center gap-0.5">Share button <Share2 size={14} className="inline-block" /></span> at the bottom of Safari.</>
+                        ), (
+                          <>Safari బ్రౌజర్ క్రింద ఉన్న <span className="text-blue-600 font-extrabold flex inline-flex items-center gap-0.5">Share బటన్ <Share2 size={14} className="inline inline-block" /></span> పై క్లిక్ చేయండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Tap the Share button at the bottom of the screen).</span></>
+                        ))}
                       </p>
                     </div>
 
@@ -11016,9 +11268,11 @@ E-Vedhika Support System`;
                         2
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        మెనులో క్రిందికి స్క్రోల్ చేసి <span className="text-indigo-600 font-extrabold">'Add to Home Screen' (హోమ్ స్క్రీన్‌కు చేర్చు)</span> ను ఎంచుకోండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Scroll down the menu and tap 'Add to Home Screen').</span>
+                        {tx(isEn, (
+                          <>Scroll down the menu and select <span className="text-indigo-600 font-extrabold">'Add to Home Screen'</span>.</>
+                        ), (
+                          <>మెనులో క్రిందికి స్క్రోల్ చేసి <span className="text-indigo-600 font-extrabold">'Add to Home Screen' (హోమ్ స్క్రీన్‌కు చేర్చు)</span> ను ఎంచుకోండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Scroll down the menu and tap 'Add to Home Screen').</span></>
+                        ))}
                       </p>
                     </div>
 
@@ -11027,9 +11281,11 @@ E-Vedhika Support System`;
                         3
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        పైన కుడి వైపున ఉన్న <span className="text-green-600 font-extrabold">'Add' (చేర్చు)</span> బటన్ పై క్లిక్ చేయండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Tap 'Add' in the top right corner to complete installation).</span>
+                        {tx(isEn, (
+                          <>Tap <span className="text-green-600 font-extrabold">'Add'</span> in the top-right corner to complete installation.</>
+                        ), (
+                          <>పైన కుడి వైపున ఉన్న <span className="text-green-600 font-extrabold">'Add' (చేర్చు)</span> బటన్ పై క్లిక్ చేయండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Tap 'Add' in the top right corner to complete installation).</span></>
+                        ))}
                       </p>
                     </div>
                   </div>
@@ -11037,7 +11293,11 @@ E-Vedhika Support System`;
               ) : showPWAGuide === "desktop_manual" ? (
                 <div className="space-y-4">
                   <p className="text-[13px] font-medium text-slate-600 leading-relaxed text-left">
-                    మీ <span className="font-bold text-slate-800">Desktop / Laptop (Windows, Mac, ChromeOS)</span> లో యాప్ లాగా ఇన్‌స్టాల్ చేయడానికి:
+                    {tx(isEn, (
+                      <>Install as a standalone app on <span className="font-bold text-slate-800">Desktop / Laptop (Windows, Mac, ChromeOS)</span>:</>
+                    ), (
+                      <>మీ <span className="font-bold text-slate-800">Desktop / Laptop (Windows, Mac, ChromeOS)</span> లో యాప్ లాగా ఇన్‌స్టాల్ చేయడానికి:</>
+                    ))}
                   </p>
 
                   <div className="space-y-3">
@@ -11046,9 +11306,11 @@ E-Vedhika Support System`;
                         1
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        బ్రౌజర్ URL అడ్రస్ బార్ పైన కుడి వైపున ఉండే <span className="text-blue-600 font-extrabold">Install ఐకాన్ (మరియు కంప్యూటర్ సింబల్)</span> పై క్లిక్ చేయండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Click the 'Install app' icon in the browser address bar).</span>
+                        {tx(isEn, (
+                          <>Click the <span className="text-blue-600 font-extrabold">Install icon</span> in the right side of your browser's URL address bar.</>
+                        ), (
+                          <>బ్రౌజర్ URL అడ్రస్ బార్ పైన కుడి వైపున ఉండే <span className="text-blue-600 font-extrabold">Install ఐకాన్ (మరియు కంప్యూటర్ సింబల్)</span> పై క్లిక్ చేయండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Click the 'Install app' icon in the browser address bar).</span></>
+                        ))}
                       </p>
                     </div>
 
@@ -11057,9 +11319,11 @@ E-Vedhika Support System`;
                         2
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        లేదా బ్రౌజర్ మెను (⋮) ఓపెన్ చేసి <span className="text-indigo-600 font-extrabold">'Save and share' ➔ 'Install E-Vedhika'</span> ఎంచుకోండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Or go to Menu ➔ 'Save and share' / 'Apps' ➔ 'Install E-Vedhika').</span>
+                        {tx(isEn, (
+                          <>Or open the browser menu (⋮) and choose <span className="text-indigo-600 font-extrabold">'Save and share' ➔ 'Install E-Vedhika'</span>.</>
+                        ), (
+                          <>లేదా బ్రౌజర్ మెను (⋮) ఓపెన్ చేసి <span className="text-indigo-600 font-extrabold">'Save and share' ➔ 'Install E-Vedhika'</span> ఎంచుకోండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Or go to Menu ➔ 'Save and share' / 'Apps' ➔ 'Install E-Vedhika').</span></>
+                        ))}
                       </p>
                     </div>
 
@@ -11068,9 +11332,11 @@ E-Vedhika Support System`;
                         3
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        పాప్-అప్‌లో <span className="text-green-600 font-extrabold">'Install'</span> క్లిక్ చేస్తే యాప్ విడిగా ఓపెన్ అవుతుంది.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Click 'Install' to launch as a standalone desktop app).</span>
+                        {tx(isEn, (
+                          <>Click <span className="text-green-600 font-extrabold">'Install'</span> in the confirmation dialog to launch the app window.</>
+                        ), (
+                          <>పాప్-అప్‌లో <span className="text-green-600 font-extrabold">'Install'</span> క్లిక్ చేస్తే యాప్ విడిగా ఓపెన్ అవుతుంది.<br/><span className="text-[10px] text-slate-400 font-medium">(Click 'Install' to launch as a standalone desktop app).</span></>
+                        ))}
                       </p>
                     </div>
                   </div>
@@ -11078,7 +11344,11 @@ E-Vedhika Support System`;
               ) : (
                 <div className="space-y-4">
                   <p className="text-[13px] font-medium text-slate-600 leading-relaxed text-left">
-                    మీ <span className="font-bold text-slate-800">Android మొబైల్ లేదా టాబ్లెట్</span> లో ఈ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి క్రింది స్టెప్స్ ఫాలో అవ్వండి:
+                    {tx(isEn, (
+                      <>Follow these steps to install on your <span className="font-bold text-slate-800">Android phone or tablet</span>:</>
+                    ), (
+                      <>మీ <span className="font-bold text-slate-800">Android మొబైల్ లేదా టాబ్లెట్</span> లో ఈ యాప్‌ను ఇన్‌స్టాల్ చేయడానికి క్రింది స్టెప్స్ ఫాలో అవ్వండి:</>
+                    ))}
                   </p>
 
                   <div className="space-y-3">
@@ -11087,9 +11357,11 @@ E-Vedhika Support System`;
                         1
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        బ్రౌజర్ పైన కుడి వైపున ఉన్న <span className="text-blue-600 font-extrabold">త్రీ డాట్స్ (మెను - 3 చుక్కలు)</span> పై క్లిక్ చేయండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Tap the three dots menu icon in the top right corner).</span>
+                        {tx(isEn, (
+                          <>Tap the <span className="text-blue-600 font-extrabold">three dots menu icon (⋮)</span> at the top-right corner of Chrome.</>
+                        ), (
+                          <>బ్రౌజర్ పైన కుడి వైపున ఉన్న <span className="text-blue-600 font-extrabold">త్రీ డాట్స్ (మెను - 3 చుక్కలు)</span> పై క్లిక్ చేయండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Tap the three dots menu icon in the top right corner).</span></>
+                        ))}
                       </p>
                     </div>
 
@@ -11098,9 +11370,11 @@ E-Vedhika Support System`;
                         2
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        అక్కడ ఉన్న <span className="text-indigo-600 font-extrabold">'Install app' (యాప్‌ను ఇన్‌స్టాల్ చేయి)</span> లేదా <span className="text-indigo-600 font-extrabold">'Add to Home Screen'</span> ఎంచుకోండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Tap 'Install app' or 'Add to Home Screen' in the list).</span>
+                        {tx(isEn, (
+                          <>Select <span className="text-indigo-600 font-extrabold">'Install app'</span> or <span className="text-indigo-600 font-extrabold">'Add to Home Screen'</span>.</>
+                        ), (
+                          <>అక్కడ ఉన్న <span className="text-indigo-600 font-extrabold">'Install app' (యాప్‌ను ఇన్‌స్టాల్ చేయి)</span> లేదా <span className="text-indigo-600 font-extrabold">'Add to Home Screen'</span> ఎంచుకోండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Tap 'Install app' or 'Add to Home Screen' in the list).</span></>
+                        ))}
                       </p>
                     </div>
 
@@ -11109,9 +11383,11 @@ E-Vedhika Support System`;
                         3
                       </div>
                       <p className="text-xs font-bold text-slate-700 leading-normal text-left">
-                        వచ్చిన బాక్స్‌లో <span className="text-green-600 font-extrabold">'Install' (ఇన్‌స్టాల్)</span> క్లిక్ చేయండి.
-                        <br/>
-                        <span className="text-[10px] text-slate-400 font-medium">(Confirm by clicking 'Install').</span>
+                        {tx(isEn, (
+                          <>Confirm by tapping <span className="text-green-600 font-extrabold">'Install'</span> in the prompt.</>
+                        ), (
+                          <>వచ్చిన బాక్స్‌లో <span className="text-green-600 font-extrabold">'Install' (ఇన్‌స్టాల్)</span> క్లిక్ చేయండి.<br/><span className="text-[10px] text-slate-400 font-medium">(Confirm by clicking 'Install').</span></>
+                        ))}
                       </p>
                     </div>
                   </div>
@@ -11126,7 +11402,7 @@ E-Vedhika Support System`;
                 }}
                 className="mt-6 w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-2xl font-black text-sm shadow-lg shadow-blue-500/20 active:scale-95 transition-all text-center"
               >
-                సరే (Got It)
+                {tx(isEn, "Got It", "సరే (Got It)")}
               </button>
             </motion.div>
           </div>
@@ -11160,6 +11436,7 @@ function EditProfileModal({
   districtsData: Record<string, string[]>;
   rbacPermissions: any;
 }) {
+  const { isEn } = useSiteLang();
   const cleanInitialName =
     userProfile?.name &&
     userProfile.name !== "System User" &&
@@ -11259,7 +11536,7 @@ function EditProfileModal({
         `uploads/avatars/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
       );
       setPhotoURL(finalUrl);
-      addToast("ప్రొఫైల్ ఫోటో అప్‌లోడ్ చేయబడింది (Profile photo uploaded)!");
+      addToast(tx(isEn, "Profile photo uploaded!", "ప్రొఫైల్ ఫోటో అప్‌లోడ్ చేయబడింది (Profile photo uploaded)!"));
     } catch (err) {
       addToast("Failed to upload avatar");
     } finally {
@@ -11304,7 +11581,7 @@ function EditProfileModal({
       }
 
       setCoverPhotoURL(finalUrl);
-      addToast("కవర్ ఫోటో అప్‌లోడ్ చేయబడింది (Cover photo uploaded)!");
+      addToast(tx(isEn, "Cover photo uploaded!", "కవర్ ఫోటో అప్‌లోడ్ చేయబడింది (Cover photo uploaded)!"));
     } catch (err) {
       addToast("Failed to upload cover photo");
     } finally {
@@ -11416,15 +11693,15 @@ function EditProfileModal({
 
       if (cleanDesignation === "Citizen") {
         Swal.fire({
-          title: "సిటిజన్ గారికి నమస్కారం",
-          text: "ప్రస్తుతం ఈ వేదిక Webportal సిటిజన్ సర్వీస్ ఇంకా అందుబాటులోకి రాలేదు. రాగానే మీ మొబైల్ నెంబర్ కి మెసేజ్ లేదా ఇమెయిల్ ద్వారా మీకు సమాచారం ఇవ్వడం జరుగుతుంది.",
+          title: tx(isEn, "Hello Citizen", "సిటిజన్ గారికి నమస్కారం"),
+          text: tx(isEn, "Citizen self-service portal is not yet live. You will receive an SMS or email once enabled.", "ప్రస్తుతం ఈ వేదిక Webportal సిటిజన్ సర్వీస్ ఇంకా అందుబాటులోకి రాలేదు. రాగానే మీ మొబైల్ నెంబర్ కి మెసేజ్ లేదా ఇమెయిల్ ద్వారా మీకు సమాచారం ఇవ్వడం జరుగుతుంది."),
           icon: "info",
-          confirmButtonText: "సరే (OK)",
+          confirmButtonText: tx(isEn, "OK", "సరే (OK)"),
           confirmButtonColor: "#0d3b66",
         });
       } else {
         addToast(
-          "✅ మీ ప్రొఫైల్ వివరాలు విజయవంతంగా సేవ్ చేయబడ్డాయి! E-Vedhika పోర్టల్‌కు స్వాగతం.",
+          tx(isEn, "✅ Profile saved successfully! Welcome to E-Vedhika.", "✅ మీ ప్రొఫైల్ వివరాలు విజయవంతంగా సేవ్ చేయబడ్డాయి! E-Vedhika పోర్టల్‌కు స్వాగతం."),
         );
       }
 
@@ -11465,13 +11742,13 @@ function EditProfileModal({
         <div className="text-center mb-4">
           <h2 className="text-xl sm:text-2xl font-black text-primary uppercase tracking-tight">
             {isForced
-              ? "ముందుగా మీ ప్రొఫైల్ వివరాలను పూర్తి చేయండి"
-              : "ప్రొఫైల్ వివరాలు (Profile Setup)"}
+              ? tx(isEn, "Complete Your Profile First", "ముందుగా మీ ప్రొఫైల్ వివరాలను పూర్తి చేయండి")
+              : tx(isEn, "Profile Setup", "ప్రొఫైల్ వివరాలు (Profile Setup)")}
           </h2>
           <div className="flex justify-center mt-1.5">
             <p className="bg-amber-400 text-slate-950 px-3.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider shadow-xs">
               {isForced
-                ? "ప్రొఫైల్ పూర్తి చేసిన తర్వాతే E-Vedhika పోర్టల్ యాక్సెస్ లభిస్తుంది"
+                ? tx(isEn, "Complete your profile to unlock E-Vedhika portal access", "ప్రొఫైల్ పూర్తి చేసిన తర్వాతే E-Vedhika పోర్టల్ యాక్సెస్ లభిస్తుంది")
                 : "Update Your Portal Credentials & Workplace Details"}
             </p>
           </div>
@@ -11480,7 +11757,11 @@ function EditProfileModal({
         {isForced && (
           <div className="mb-4 p-3.5 rounded-2xl bg-blue-50 border border-blue-200 text-left">
             <p className="text-xs font-bold text-blue-950 leading-relaxed">
-              🙏 <span className="font-black text-blue-800">గమనిక:</span> కొత్తగా సైన్ అప్ అయిన యూజర్లు మరియు ఇప్పటికే ఉన్న యూజర్లు పోర్టల్‌లోని సేవలను ఉపయోగించుకోవడానికి ముందుగా క్రింది ప్రొఫైల్ వివరాలను (ఇంటి పేరు, పేరు, మొబైల్, జిల్లా, మండలం, గ్రామ పంచాయతీ, హోదా) తప్పనిసరిగా నమోదు చేసి సేవ్ చేయాలి.
+              {tx(isEn, (
+                <>🙏 <span className="font-black text-blue-800">Note:</span> New and existing users must fill and save the profile fields below (Surname, Name, Mobile, District, Mandal, GP, Designation) before accessing portal tools.</>
+              ), (
+                <>🙏 <span className="font-black text-blue-800">గమనిక:</span> కొత్తగా సైన్ అప్ అయిన యూజర్లు మరియు ఇప్పటికే ఉన్న యూజర్లు పోర్టల్‌లోని సేవలను ఉపయోగించుకోవడానికి ముందుగా క్రింది ప్రొఫైల్ వివరాలను (ఇంటి పేరు, పేరు, మొబైల్, జిల్లా, మండలం, గ్రామ పంచాయతీ, హోదా) తప్పనిసరిగా నమోదు చేసి సేవ్ చేయాలి.</>
+              ))}
             </p>
           </div>
         )}
@@ -11522,7 +11803,7 @@ function EditProfileModal({
                 </div>
                 <div>
                   <h4 className="text-[10px] font-black text-amber-900 uppercase tracking-widest leading-none">
-                    మీ లాగిన్ వివరాలు (Login Stats)
+                    {tx(isEn, "Your Login Stats", "మీ లాగిన్ వివరాలు (Login Stats)")}
                   </h4>
                   <p className="text-[9px] font-bold text-amber-700 mt-1">
                     {user?.email || email}
@@ -11531,7 +11812,7 @@ function EditProfileModal({
               </div>
               <div className="text-right">
                 <span className="text-xs font-black text-amber-900 block">
-                  {userProfile?.loginCount || 1} సార్లు
+                  {userProfile?.loginCount || 1} {tx(isEn, "Times", "సార్లు")}
                 </span>
                 <span className="text-[8px] font-bold text-amber-600 uppercase">
                   Total Visits
@@ -11544,7 +11825,7 @@ function EditProfileModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center mb-2">
             <div className="sm:col-span-2">
               <label className="text-[10px] font-black text-slate-600 uppercase mb-1 block ml-1">
-                Cover Photo (కవర్ ఫోటో - ఐచ్ఛికం)
+                {tx(isEn, "Cover Photo (Optional)", "Cover Photo (కవర్ ఫోటో - ఐచ్ఛికం)")}
               </label>
               <div className="w-full h-20 rounded-2xl overflow-hidden border-2 border-slate-100 bg-slate-100 relative group flex items-center justify-center">
                 {coverPhotoURL ? (
@@ -11575,7 +11856,7 @@ function EditProfileModal({
 
             <div className="flex flex-col items-center">
               <label className="text-[10px] font-black text-slate-600 uppercase mb-1 block">
-                ప్రొఫైల్ ఫోటో (Photo)
+                {tx(isEn, "Profile Photo", "ప్రొఫైల్ ఫోటో (Photo)")}
               </label>
               <div className="w-20 h-20 rounded-2xl overflow-hidden border-2 border-slate-200 shadow-inner bg-slate-50 flex items-center justify-center relative group">
                 {photoURL ? (
@@ -11605,33 +11886,33 @@ function EditProfileModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
             <div>
               <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                ఇంటి పేరు (Surname) <span className="text-rose-600">*</span>
+                {tx(isEn, "Surname", "ఇంటి పేరు (Surname)")} <span className="text-rose-600">*</span>
               </label>
               <input
                 value={surname}
                 onChange={(e) => setSurname(e.target.value)}
                 required
                 className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
-                placeholder="మీ ఇంటి పేరు (Surname)"
+                placeholder={tx(isEn, "Your Surname", "మీ ఇంటి పేరు (Surname)")}
               />
             </div>
             <div>
               <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                పేరు (Name) <span className="text-rose-600">*</span>
+                {tx(isEn, "Name", "పేరు (Name)")} <span className="text-rose-600">*</span>
               </label>
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
                 className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
-                placeholder="మీ పూర్తి పేరు (Name)"
+                placeholder={tx(isEn, "Your Full Name", "మీ పూర్తి పేరు (Name)")}
               />
             </div>
           </div>
 
           <div className="text-left">
             <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-              డిస్‌ప్లే పేరు / యూజర్ నేమ్ (Display Name / Username){" "}
+              {tx(isEn, "Display Name / Username", "డిస్‌ప్లే పేరు / యూజర్ నేమ్ (Display Name / Username)")}{" "}
               <span className="text-rose-600">*</span>
             </label>
             <input
@@ -11639,14 +11920,14 @@ function EditProfileModal({
               onChange={(e) => setUsername(e.target.value)}
               required
               className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
-              placeholder="పోర్టల్‌లో కనిపించే పేరు (Username)"
+              placeholder={tx(isEn, "Visible portal username", "పోర్టల్‌లో కనిపించే పేరు (Username)")}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
             <div>
               <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                లింగం (Gender) <span className="text-rose-600">*</span>
+                {tx(isEn, "Gender", "లింగం (Gender)")} <span className="text-rose-600">*</span>
               </label>
               <select
                 value={gender}
@@ -11657,16 +11938,16 @@ function EditProfileModal({
                 }}
                 className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
               >
-                <option value="">ఎంచుకోండి (Select Gender)</option>
-                <option value="Male">పురుషుడు (Male)</option>
-                <option value="Female">స్త్రీ (Female)</option>
-                <option value="Other">ఇతరులు (Other)</option>
+                <option value="">{tx(isEn, "Select Gender", "ఎంచుకోండి (Select Gender)")}</option>
+                <option value="Male">{tx(isEn, "Male", "పురుషుడు (Male)")}</option>
+                <option value="Female">{tx(isEn, "Female", "స్త్రీ (Female)")}</option>
+                <option value="Other">{tx(isEn, "Other", "ఇతరులు (Other)")}</option>
               </select>
             </div>
             {gender !== "Female" && (
               <div>
                 <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                  మొబైల్ నంబర్ (Mobile No) <span className="text-rose-600">*</span>
+                  {tx(isEn, "Mobile No", "మొబైల్ నంబర్ (Mobile No)")} <span className="text-rose-600">*</span>
                 </label>
                 <input
                   value={mobile}
@@ -11674,7 +11955,7 @@ function EditProfileModal({
                   required
                   maxLength={15}
                   className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
-                  placeholder="10 అంకెల మొబైల్ నంబర్"
+                  placeholder={tx(isEn, "10-digit mobile number", "10 అంకెల మొబైల్ నంబర్")}
                 />
               </div>
             )}
@@ -11683,27 +11964,27 @@ function EditProfileModal({
           <div className="mt-4 mb-2 px-1 pb-1 border-b border-slate-200 text-left">
             <h3 className="text-[11px] font-black text-primary uppercase tracking-wider flex items-center gap-1.5">
               <Building size={13} />
-              కార్యాలయ వివరాలు (Office / Workplace Details)
+              {tx(isEn, "Office / Workplace Details", "కార్యాలయ వివరాలు (Office / Workplace Details)")}
             </h3>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
             <div>
               <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                రాష్ట్రం (Office State) <span className="text-rose-600">*</span>
+                {tx(isEn, "Office State", "రాష్ట్రం (Office State)")} <span className="text-rose-600">*</span>
               </label>
               <select
                 value={state}
                 onChange={(e) => setState(e.target.value)}
                 className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
               >
-                <option value="Telangana">తెలంగాణ (Telangana)</option>
-                <option value="Andhra Pradesh">ఆంధ్రప్రదేశ్ (Andhra Pradesh)</option>
+                <option value="Telangana">{tx(isEn, "Telangana", "తెలంగాణ (Telangana)")}</option>
+                <option value="Andhra Pradesh">{tx(isEn, "Andhra Pradesh", "ఆంధ్రప్రదేశ్ (Andhra Pradesh)")}</option>
               </select>
             </div>
             <div>
               <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                జిల్లా (Office District) <span className="text-rose-600">*</span>
+                {tx(isEn, "Office District", "జిల్లా (Office District)")} <span className="text-rose-600">*</span>
               </label>
               <select
                 value={district}
@@ -11714,7 +11995,7 @@ function EditProfileModal({
                 }}
                 className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
               >
-                <option value="">జిల్లా ఎంచుకోండి (Select District)</option>
+                <option value="">{tx(isEn, "Select District", "జిల్లా ఎంచుకోండి (Select District)")}</option>
                 {Object.keys(districtsData)
                   .sort()
                   .map((d) => (
@@ -11729,7 +12010,7 @@ function EditProfileModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
             <div>
               <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                మండలం (Office Mandal) <span className="text-rose-600">*</span>
+                {tx(isEn, "Office Mandal", "మండలం (Office Mandal)")} <span className="text-rose-600">*</span>
               </label>
               {mandals.length > 0 ? (
                 <select
@@ -11739,7 +12020,7 @@ function EditProfileModal({
                   className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
                   disabled={!district}
                 >
-                  <option value="">మండలం ఎంచుకోండి (Select Mandal)</option>
+                  <option value="">{tx(isEn, "Select Mandal", "మండలం ఎంచుకోండి (Select Mandal)")}</option>
                   {mandals.map((m, idx) => (
                     <option key={`${m}_${idx}`} value={m}>
                       {m}
@@ -11751,39 +12032,39 @@ function EditProfileModal({
                   value={mandal}
                   required
                   onChange={(e) => setMandal(e.target.value)}
-                  placeholder="మండలం పేరు నమోదు చేయండి (Mandal)"
+                  placeholder={tx(isEn, "Enter Mandal name", "మండలం పేరు నమోదు చేయండి (Mandal)")}
                   className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
                 />
               )}
             </div>
             <div>
               <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-                గ్రామ పంచాయతీ / గ్రామం (Village / GP){" "}
+                {tx(isEn, "Village / GP", "గ్రామ పంచాయతీ / గ్రామం (Village / GP)")}{" "}
                 <span className="text-slate-400 font-semibold">(Optional)</span>
               </label>
               <input
                 value={village}
                 onChange={(e) => setVillage(e.target.value)}
                 className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
-                placeholder="గ్రామ పంచాయతీ పేరు (ఐచ్ఛికం / Optional)"
+                placeholder={tx(isEn, "Gram Panchayat name (Optional)", "గ్రామ పంచాయతీ పేరు (ఐచ్ఛికం / Optional)")}
               />
             </div>
           </div>
 
           <div className="text-left">
             <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-              హోదా / పదవి (Designation) <span className="text-rose-600">*</span>
+              {tx(isEn, "Designation", "హోదా / పదవి (Designation)")} <span className="text-rose-600">*</span>
             </label>
             <input
               list="evedhika-designations-list"
               value={designation}
               required
               onChange={(e) => setDesignation(e.target.value)}
-              placeholder="ఉదా: Panchayat Secretary, Computer Operator, MPO..."
+              placeholder={tx(isEn, "e.g., Panchayat Secretary, Computer Operator, MPO...", "ఉదా: Panchayat Secretary, Computer Operator, MPO...")}
               className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
             />
             <datalist id="evedhika-designations-list">
-              <option value="Panchayat Secretary (పంచాయతీ కార్యదర్శి)" />
+              <option value={tx(isEn, "Panchayat Secretary", "Panchayat Secretary (పంచాయతీ కార్యదర్శి)")} />
               <option value="Junior Panchayat Secretary (JPS)" />
               <option value="Computer Operator / UBD Operator" />
               <option value="e-Panchayat Computer Operator" />
@@ -11797,12 +12078,12 @@ function EditProfileModal({
 
           <div className="text-left">
             <label className="text-[10px] font-black text-slate-700 uppercase mb-1 block ml-1">
-              కార్యాలయ చిరునామా (Office Address - ఐచ్ఛికం)
+              {tx(isEn, "Office Address (Optional)", "కార్యాలయ చిరునామా (Office Address - ఐచ్ఛికం)")}
             </label>
             <input
               value={office}
               onChange={(e) => setOffice(e.target.value)}
-              placeholder="గ్రామ పంచాయతీ / మండల కార్యాలయం చిరునామా"
+              placeholder={tx(isEn, "Gram Panchayat / Mandal office address", "గ్రామ పంచాయతీ / మండల కార్యాలయం చిరునామా")}
               className="w-full bg-slate-50 border-2 border-slate-200 p-2.5 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-xs text-slate-800"
             />
           </div>
@@ -11852,9 +12133,9 @@ function EditProfileModal({
               {saving ? (
                 <Loader2 className="animate-spin" size={20} />
               ) : isForced ? (
-                "✅ ప్రొఫైల్ సేవ్ చేసి పోర్టల్ యాక్సెస్ చేయండి (Save & Enter)"
+                tx(isEn, "✅ Save Profile & Enter Portal", "✅ ప్రొఫైల్ సేవ్ చేసి పోర్టల్ యాక్సెస్ చేయండి (Save & Enter)")
               ) : (
-                "✅ ప్రొఫైల్ వివరాలు సేవ్ చేయండి (Save Profile)"
+                tx(isEn, "✅ Save Profile", "✅ ప్రొఫైల్ వివరాలు సేవ్ చేయండి (Save Profile)")
               )}
             </button>
 
@@ -11875,7 +12156,7 @@ function EditProfileModal({
                 }}
                 className="flex-1 min-w-[140px] bg-amber-500 hover:bg-amber-600 text-white py-3 rounded-xl font-black uppercase text-xs tracking-wider shadow-md shadow-amber-500/20 transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                ⏭️ Skip for Now (తర్వాత)
+                {tx(isEn, "⏭️ Skip for Now", "⏭️ Skip for Now (తర్వాత)")}
               </button>
 
               {!isForced && (
@@ -11885,7 +12166,7 @@ function EditProfileModal({
                   onClick={onClose}
                   className="px-4 bg-slate-200 hover:bg-slate-300 text-slate-800 py-3 rounded-xl font-black uppercase text-xs tracking-wider transition-all active:scale-95 cursor-pointer"
                 >
-                  రద్దు (Cancel)
+                  {tx(isEn, "Cancel", "రద్దు (Cancel)")}
                 </button>
               )}
 
@@ -12355,20 +12636,20 @@ function MyActivity({ user, userProfile, problems, suggestions, posts, setShowPr
                       if (p.isAdminPost || st === "approved" || st === "active" || st === "published") {
                         return (
                           <span className="px-3 text-[10px] font-black uppercase tracking-widest py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-250 flex items-center gap-1">
-                            <CheckCircle2 size={12} /> ఆమోదించబడింది (Live)
+                            <CheckCircle2 size={12} /> {getSiteLang() === "en" ? "Live" : "ఆమోదించబడింది (Live)"}
                           </span>
                         );
                       }
                       if (st === "rejected") {
                         return (
                           <span className="px-3 text-[10px] font-black uppercase tracking-widest py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 flex items-center gap-1">
-                            <XCircle size={12} /> తిరస్కరించబడింది (Rejected)
+                            <XCircle size={12} /> {getSiteLang() === "en" ? "Rejected" : "తిరస్కరించబడింది (Rejected)"}
                           </span>
                         );
                       }
                       return (
                         <span className="px-3 text-[10px] font-black uppercase tracking-widest py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1 animate-pulse">
-                          <Clock size={12} /> పెండింగ్ (Pending Approval)
+                          <Clock size={12} /> {getSiteLang() === "en" ? "Pending Approval" : "పెండింగ్ (Pending Approval)"}
                         </span>
                       );
                     })()}
@@ -12526,15 +12807,15 @@ export const DEFAULT_HOME_ELEMENTS = [
   {
     id: 1,
     type: "E-Vedhika Core Feed",
-    title: "తాజా సమాచారం & ఉత్తర్వులు (Latest Updates & GOs)",
+    title: "Latest Updates & GOs",
     size: "large",
     hidden: false,
   },
   {
     id: 5,
     type: "Contact Banner",
-    title: "సమస్యల పరిష్కారానికి మీ సలహాలు అందించండి",
-    content: "తెలంగాణ & ఏపీ పంచాయతీ ఆపరేటర్లు, కార్యదర్శుల కోసం నూతన ఫీచర్లు లేదా సాంకేతిక మెరుగుదలలు అవసరమైతే మీ విలువైన సలహాను తెలియజేయండి.",
+    title: "Share Your Suggestions & Feedback",
+    content: "Have ideas for new features or technical improvements for Telangana & AP Panchayat operators and secretaries? Share your suggestions with us.",
     color: "slate",
     hidden: false,
   },
@@ -12649,7 +12930,7 @@ function AdsenseUnit({
       className={`adsense-unit w-full my-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3 flex flex-col justify-center items-center text-center transition-all overflow-hidden ${className || ""}`}
     >
       <span className="text-[9px] font-extrabold tracking-widest text-slate-400 uppercase select-none mb-1">
-        📢 ప్రకటన • ADVERTISEMENT
+        📢 ADVERTISEMENT
       </span>
       {isVisible ? (
         <ins
@@ -12981,7 +13262,7 @@ export function SmartImage({
       <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 text-center flex flex-col items-center justify-center gap-2 my-2 shadow-sm">
         <div className="flex items-center gap-2 text-slate-600 font-bold text-xs">
           <ImageOff size={16} className="text-amber-500 shrink-0" />
-          <span>చిత్రం అందుబాటులో లేదు (Photo Not Displaying)</span>
+          <span>{getSiteLang() === "en" ? "Photo Not Displaying" : "చిత్రం అందుబాటులో లేదు (Photo Not Displaying)"}</span>
         </div>
         {src && (
           <a
@@ -12991,7 +13272,7 @@ export function SmartImage({
             onClick={(e) => e.stopPropagation()}
             className="text-[11px] text-primary font-bold hover:underline flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:bg-slate-50 transition-all"
           >
-            <ExternalLink size={12} /> ఫోటో నేరుగా చూడండి (View Original Photo)
+            <ExternalLink size={12} /> {getSiteLang() === "en" ? "View Original Photo" : "ఫోటో నేరుగా చూడండి (View Original Photo)"}
           </a>
         )}
       </div>
@@ -13139,10 +13420,10 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
         <div>
           <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
             <Globe size={24} className="text-primary" />
-            Landing Page Configuration (ల్యాండింగ్ పేజీ సెట్టింగ్స్)
+            Landing Page Configuration
           </h3>
           <p className="text-xs text-slate-500 font-medium mt-1">
-            ల్యాండింగ్ పేజీ హెడర్, కంటెంట్ మరియు సెర్చ్ ఇంజిన్ మెటా వివరణలను నిర్వహించండి.
+            Manage landing page headers, section content, and search engine meta descriptions.
           </p>
         </div>
         <button
@@ -13165,10 +13446,10 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
               </div>
               <div>
                 <h4 className="font-black text-slate-800 text-lg flex items-center gap-2">
-                  Meta Description (సెర్చ్ ఫలితాల వివరణ)
+                  Meta Description
                 </h4>
                 <p className="text-xs text-slate-500 font-medium">
-                  Google, Bing వంటి సెర్చ్ ఫలితాలు మరియు సోషల్ మీడియా లింక్ ప్రివ్యూలలో కనిపించే వివరణ.
+                  Shown in Google/Bing search results and social media link previews.
                 </p>
               </div>
             </div>
@@ -13178,12 +13459,12 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
               {formData.metaDescription?.trim() ? (
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full border border-emerald-300 shadow-xs">
                   <CheckCircle2 size={14} className="text-emerald-600" />
-                  యాక్టివ్ (Active in Search Results)
+                  Active in Search Results
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-100 text-slate-600 text-xs font-bold rounded-full border border-slate-300 shadow-xs">
                   <EyeOff size={14} className="text-slate-400" />
-                  ఖాళీగా ఉంది - స్వయంచాలకంగా అదృశ్యమవుతుంది (Auto-Disappeared)
+                  Empty — Auto-Hidden (Auto-Disappeared)
                 </span>
               )}
             </div>
@@ -13192,10 +13473,10 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
           <div>
             <div className="flex justify-between items-center mb-2">
               <label className="block text-sm font-bold text-slate-700">
-                Meta Description (బహుళ లైన్ల వివరణ / Multi-line Text Input)
+                Meta Description (Multi-line Text Input)
               </label>
               <span className={`text-xs font-semibold ${(formData.metaDescription?.length || 0) > 160 ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
-                {formData.metaDescription?.length || 0} / 160 అక్షరాలు (సిఫార్సు చేయబడింది)
+                {formData.metaDescription?.length || 0} / 160 characters (recommended)
               </span>
             </div>
 
@@ -13212,7 +13493,7 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
               <p className="text-xs text-slate-500 flex items-start gap-1.5 max-w-xl">
                 <Info size={15} className="text-blue-500 shrink-0 mt-0.5" />
                 <span>
-                  <strong>ఆటోమేటిక్ అదృశ్యం (Auto-Disappearance):</strong> అడ్మిన్ దీన్ని నింపకపోతే లేదా ఖాళీగా ఉంచితే, సెర్చ్ ఇంజిన్లు మరియు ల్యాండింగ్ పేజీ నుండి ఇది స్వయంచాలకంగా అదృశ్యమైపోతుంది.
+                  <strong>Auto-Disappearance:</strong> If left empty by Admin, this section automatically hides from search snippets and the landing page.
                 </span>
               </p>
 
@@ -13222,10 +13503,10 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
                     type="button"
                     onClick={() => setFormData((prev: any) => ({ ...prev, metaDescription: "" }))}
                     className="px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg transition-all flex items-center gap-1.5"
-                    title="వివరణను తీసివేసి స్వయంచాలకంగా అదృశ్యమయ్యేలా చేయండి"
+                    title="Clear description and hide it automatically"
                   >
                     <Trash2 size={13} />
-                    తొలగించు (Clear & Disappear)
+                    Clear &amp; Disappear
                   </button>
                 )}
                 <button
@@ -13237,7 +13518,7 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
                   className="px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50 border border-blue-200 rounded-lg transition-all flex items-center gap-1.5"
                 >
                   <RotateCcw size={13} />
-                  డిఫాల్ట్ సిఫార్సు (Suggest Default)
+                  Suggest Default
                 </button>
               </div>
             </div>
@@ -13247,7 +13528,7 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
           <div className="bg-white rounded-xl p-4 sm:p-5 border border-slate-200 shadow-xs mt-3">
             <div className="text-xs font-black uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
               <Eye size={14} className="text-slate-400" />
-              గూగుల్ సెర్చ్ ప్రివ్యూ (Live Google Search Result Preview)
+              Live Google Search Result Preview
             </div>
             <div className="space-y-1 font-sans">
               <div className="text-xs text-slate-600 flex items-center gap-1.5">
@@ -13262,7 +13543,7 @@ function LandingPageConfigAdmin({ landingPageData, fetchLandingPageData, addToas
                   formData.metaDescription.trim()
                 ) : (
                   <span className="italic text-slate-400">
-                    [మెటా వివరణ ఖాళీగా ఉంది - ఇది స్వయంచాలకంగా అదృశ్యమైంది. సిస్టమ్ డిఫాల్ట్ డైనమిక్ పోస్ట్ నోటిఫికేషన్‌లను ఇక్కడ చూపిస్తుంది.]
+                    [Meta description is empty — hidden automatically. System default dynamic post notifications will display here.]
                   </span>
                 )}
               </p>
@@ -13398,7 +13679,7 @@ function CustomMenuAdmin({ customMenus, customMenuCards, addToast }: any) {
           <LayoutList size={200} />
         </div>
         <div className="relative z-10 max-w-xl">
-          <h2 className="text-3xl font-black mb-2 tracking-tight">Page Builder & Section Folders (ఫోల్డర్ టైపు సెక్షన్లు)</h2>
+          <h2 className="text-3xl font-black mb-2 tracking-tight">Page Builder & Section Folders</h2>
           <p className="text-blue-100 font-medium">Create new section folders and manage cards inside them to organize portal content dynamically.</p>
         </div>
       </div>
@@ -13553,6 +13834,7 @@ function AdminPanel({
   onBroadcastWelcomeDM,
   supportChatUnreadCount = 0,
 }: any) {
+  const { isEn } = useSiteLang();
   const posts =
     hasPostsOnly || isEditorMode
       ? (rawPosts || []).filter((p: any) => p.uid === user?.uid)
@@ -13565,6 +13847,28 @@ function AdminPanel({
   const [selectedRbacRole, setSelectedRbacRole] = useState("editor");
   const [allUserPins, setAllUserPins] = useState<any[]>([]);
   const [expandedRowIds, setExpandedRowIds] = useState<Record<string, boolean>>({});
+  const [adminQuickSearch, setAdminQuickSearch] = useState("");
+  const [adminFavTabs, setAdminFavTabs] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("evedhika_admin_fav_tabs_v1");
+      if (saved) {
+        const arr = JSON.parse(saved);
+        if (Array.isArray(arr) && arr.length > 0) return arr;
+      }
+    } catch {}
+    return ["dash", "dynamic_control", "admin_online_portal", "reports", "users", "live_websites", "settings"];
+  });
+  const toggleAdminFavTab = (tabId: string) => {
+    setAdminFavTabs((prev) => {
+      const next = prev.includes(tabId) ? prev.filter((id) => id !== tabId) : [...prev, tabId];
+      try {
+        localStorage.setItem("evedhika_admin_fav_tabs_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+  const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
+  const [isBulkOperating, setIsBulkOperating] = useState(false);
   const [adMuteRemaining, setAdMuteRemaining] = useState<number>(() => getMuteRemainingSeconds(siteConfig));
 
   useEffect(() => {
@@ -13873,12 +14177,12 @@ function AdminPanel({
                     },
                     {
                       id: "visitor_logs",
-                      label: "Visitor Logs (పబ్లిక్)",
+                      label: tx(isEn, "Visitor Logs (Public)", "Visitor Logs (పబ్లిక్)"),
                       icon: <Globe size={18} />,
                     },
                     {
                       id: "google_auth_report",
-                      label: "గూగుల్ లాగిన్ & Win PC నివేదిక",
+                      label: tx(isEn, "Google Login & Win PC Report", "గూగుల్ లాగిన్ & Win PC నివేదిక"),
                       icon: <KeyRound size={18} />,
                     },
                     {
@@ -13920,6 +14224,11 @@ function AdminPanel({
             items: [
               ...(isEffectiveAdmin
                 ? [
+                    {
+                      id: "dynamic_control",
+                      label: "⚡ Dynamic Site Control",
+                      icon: <Sliders size={18} />,
+                    },
                     {
                       id: "notifications",
                       label: "Notifications",
@@ -14089,16 +14398,15 @@ function AdminPanel({
           2. How to fix it quickly.
           
           LANGUAGE MANDATE:
-          - Always respond in beautiful Telugu, with a brief English summary.
-          - Speak with humble and clean Telugu tone. Be concise, direct and technical. No fluff.`,
+          ${isEn ? "- Respond clearly and concisely in Proper English. Be direct, technical, and actionable." : "- Always respond in beautiful Telugu, with a brief English summary. Speak cleanly and concisely."}`,
         }),
       });
       if (!res.ok) throw new Error("AI diagnostics server error");
       const data = await res.json();
-      setAiDiagnosis(data.text || "విశ్లేషణ విఫలమైంది.");
+      setAiDiagnosis(data.text || tx(isEn, "Analysis failed.", "విశ్లేషణ విఫలమైంది."));
     } catch (err) {
       console.error(err);
-      setAiDiagnosis("క్షమించాలి, డయాగ్నోసిస్ సర్వర్ అందుబాటులో లేదు.");
+      setAiDiagnosis(tx(isEn, "Sorry, diagnostics server is unavailable.", "క్షమించాలి, డయాగ్నోసిస్ సర్వర్ అందుబాటులో లేదు."));
     } finally {
       setIsDiagnosing(false);
     }
@@ -14316,11 +14624,11 @@ function AdminPanel({
 
   const handleDeleteFarmerJob = async (id: string) => {
     const res = await Swal.fire({
-      title: "Delete?",
-      text: "ఈ లాగ్ మరియు రిపోర్ట్ శాశ్వతంగా తొలగించబడుతుంది. మీరు నిశ్చయించుకున్నారా?",
+      title: tx(isEn, "Delete?", "తొలగించాలా?"),
+      text: tx(isEn, "This log and report will be permanently deleted. Are you sure?", "ఈ లాగ్ మరియు రిపోర్ట్ శాశ్వతంగా తొలగించబడుతుంది. మీరు నిశ్చయించుకున్నారా?"),
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Yes, delete it"
+      confirmButtonText: tx(isEn, "Yes, delete it", "అవును, తొలగించు")
     });
     if (!res.isConfirmed) return;
     try {
@@ -14332,11 +14640,11 @@ function AdminPanel({
         },
       });
       if (resp.ok) {
-        addToast("లాగ్ విజయవంతంగా తొలగించబడింది.");
+        addToast(tx(isEn, "Log deleted successfully.", "లాగ్ విజయవంతంగా తొలగించబడింది."));
         fetchFarmerJobs();
       }
     } catch (e) {
-      addToast("తొలగించడం సాధ్యం కాలేదు.");
+      addToast(tx(isEn, "Unable to delete log.", "తొలగించడం సాధ్యం కాలేదు."));
     }
   };
 
@@ -14363,15 +14671,15 @@ function AdminPanel({
           const match = posts.find((p) => p.id === id);
           if (match && match.status !== "Approved") {
             const postAuthor = match.userName || "User";
-            const title = match.title || match.problem || match.content || "కొత్త పోస్ట్";
+            const title = match.title || match.problem || match.content || tx(isEn, "New Post", "కొత్త పోస్ట్");
             
             // Send telegram notification
             sendTelegramNotification(`📢 <b>New Post Approved</b>\n\n<b>Title:</b> ${title}\n<b>Author:</b> ${postAuthor}\n\n<i>#EVedhika #Update</i>`, "post");
 
             await addDoc(collection(db, "notifications"), {
               uid: "all",
-              title: "📢 కొత్త పోస్ట్ (New Post Approved)",
-              message: `${postAuthor} సమర్పించిన పోస్ట్ ఆమోదించబడింది: ${title.substring(0, 50)}`,
+              title: tx(isEn, "📢 New Post Approved", "📢 కొత్త పోస్ట్ (New Post Approved)"),
+              message: tx(isEn, `${postAuthor}'s post was approved: ${title.substring(0, 50)}`, `${postAuthor} సమర్పించిన పోస్ట్ ఆమోదించబడింది: ${title.substring(0, 50)}`),
               type: "post",
               read: false,
               readBy: [],
@@ -14646,10 +14954,10 @@ function AdminPanel({
                   setCurrentTab("online_portal");
                 }}
                 className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-[11px] font-black uppercase tracking-wider shadow-lg shadow-emerald-600/20 hover:scale-[1.03] transition-all flex items-center gap-2 cursor-pointer"
-                title="Admin లాగిన్ తో ఆన్‌లైన్ పోర్టల్ లోకి ఎంట్రీ అవ్వండి"
+                title={tx(isEn, "Enter Online Portal with Admin session", "Admin లాగిన్ తో ఆన్‌లైన్ పోర్టల్ లోకి ఎంట్రీ అవ్వండి")}
               >
                 <Globe size={15} />
-                <span>Online Portal లోకి వెళ్ళండి</span>
+                <span>{tx(isEn, "Open Online Portal", "Online Portal లోకి వెళ్ళండి")}</span>
               </button>
             )}
             {(activeSubTab === "reports" || activeSubTab === "dash") && (
@@ -14688,16 +14996,112 @@ function AdminPanel({
                 <Lock size={32} />
               </div>
               <h3 className="text-2xl font-black text-slate-800 tracking-tight">
-                అనుమతి నిరాకరించబడింది (Access Restricted)
+                {tx(isEn, "Access Restricted", "అనుమతి నిరాకరించబడింది (Access Restricted)")}
               </h3>
               <p className="text-slate-500 font-bold mt-2 text-center max-w-md">
-                ఈ సిస్టమ్ మాడ్యూల్ లేదా విభాగాన్ని వీక్షించడానికి మీకు అనుమతి
-                తగినంత లేదు. దయచేసి ప్రధాన నిర్వాహకుడిని సంప్రదించండి.
+                {tx(
+                  isEn,
+                  "You do not have sufficient permissions to view this system module or section. Please contact the Super Administrator.",
+                  "ఈ సిస్టమ్ మాడ్యూల్ లేదా విభాగాన్ని వీక్షించడానికి మీకు అనుమతి తగినంత లేదు. దయచేసి ప్రధాన నిర్వాహకుడిని సంప్రదించండి.",
+                )}
               </p>
             </div>
           </div>
         ) : (
           <div className="p-6 lg:p-12 max-w-[1600px] mx-auto w-full">
+            {/* Dynamic Admin Quick Finder & Pinned Favorite Tabs */}
+            <div className="mb-6 p-3.5 rounded-3xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-md">
+                  <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={adminQuickSearch}
+                    onChange={(e) => setAdminQuickSearch(e.target.value)}
+                    placeholder={tx(isEn, "Search Admin tools & 30+ modules...", "🔍 అడ్మిన్ టూల్ వెతకండి (Search 30+ modules...)")}
+                    className="w-full pl-9 pr-8 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:bg-white focus:border-indigo-500 transition-all"
+                  />
+                  {adminQuickSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setAdminQuickSearch("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                  {adminQuickSearch.trim().length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white rounded-2xl border border-slate-200 shadow-2xl max-h-64 overflow-y-auto p-1.5 space-y-1">
+                      {menuCategories
+                        .flatMap((c) => (c as any).items || [])
+                        .filter((item: any) =>
+                          String(item.label || "")
+                            .toLowerCase()
+                            .includes(adminQuickSearch.trim().toLowerCase()) ||
+                          String(item.id || "")
+                            .toLowerCase()
+                            .includes(adminQuickSearch.trim().toLowerCase())
+                        )
+                        .slice(0, 10)
+                        .map((item: any) => {
+                          const isFav = adminFavTabs.includes(item.id);
+                          return (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-indigo-50/70 transition-colors"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveSubTab(item.id);
+                                  setAdminQuickSearch("");
+                                }}
+                                className="flex items-center gap-2 text-xs font-bold text-slate-800 flex-1 text-left cursor-pointer"
+                              >
+                                <span className="text-indigo-600">{item.icon}</span>
+                                <span>{item.label}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleAdminFavTab(item.id)}
+                                className={`p-1 rounded-lg cursor-pointer ${isFav ? "text-amber-500" : "text-slate-300 hover:text-amber-500"}`}
+                                title={isFav ? "Unpin" : "Pin to Favorites"}
+                              >
+                                <Star size={14} fill={isFav ? "currentColor" : "none"} />
+                              </button>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Pinned Favorite Admin Tabs Strip */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1 mr-1">
+                    <Star size={11} className="text-amber-500" fill="currentColor" /> Pinned:
+                  </span>
+                  {menuCategories
+                    .flatMap((c) => (c as any).items || [])
+                    .filter((item: any) => adminFavTabs.includes(item.id))
+                    .map((item: any) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setActiveSubTab(item.id)}
+                        className={`px-3 py-1.5 rounded-xl text-[11px] font-black flex items-center gap-1.5 transition-all cursor-pointer border ${
+                          activeSubTab === item.id
+                            ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                            : "bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            </div>
+
             <DynamicSection id="admin_dashboard_html" />
             {["settings", "ads", "code_manager", "ai", "cloud_dns"].includes(activeSubTab) && (
               <div className="mb-10 overflow-x-auto custom-scrollbar pb-2">
@@ -14728,7 +15132,7 @@ function AdminPanel({
             
             
             
-            {["dash", "super_admin", "overview", "adsense", "cms", "live_websites", "ci_cd", "ai_copilot", "seo", "theme", "db_backup", "newsletter", "moderation", "broadcast", "ai_seo", "ssl", "localization", "exe_release", "ubd_monitoring", "health", "ddos", "cdn", "errors", "timeline", "monitoring", "security", "admin_inbox", "chat_mgmt", "support", "notifications", "roles", "staff_management", "google_auth_report"].includes(activeSubTab) && (
+            {["dash", "super_admin", "overview", "dynamic_control", "adsense", "cms", "live_websites", "ci_cd", "ai_copilot", "seo", "theme", "db_backup", "newsletter", "moderation", "broadcast", "ai_seo", "ssl", "localization", "exe_release", "ubd_monitoring", "health", "ddos", "cdn", "errors", "timeline", "monitoring", "security", "admin_inbox", "chat_mgmt", "support", "notifications", "roles", "staff_management", "google_auth_report"].includes(activeSubTab) && (
               <SuperAdminDashboard 
                 user={userProfile || user} 
                 stats={stats} 
@@ -14738,6 +15142,8 @@ function AdminPanel({
                 onEditPost={onEditPost}
                 onBroadcastWelcomeDM={onBroadcastWelcomeDM}
                 supportChatUnreadCount={supportChatUnreadCount}
+                siteConfig={siteConfig}
+                setSiteConfig={setSiteConfig}
                 onOpenSupportChat={() => {
                   window.history.pushState({}, "", "/chat");
                   setCurrentTab("chat");
@@ -14931,6 +15337,108 @@ function AdminPanel({
                   </div>
                 </div>
 
+                {/* Multi-Select Bulk Action Bar for Posts, Issues & Suggestions */}
+                {(() => {
+                  const targetCol =
+                    activeSubTab === "reports"
+                      ? reportsType === "posts"
+                        ? "posts"
+                        : "problems"
+                      : "suggestions";
+                  const rawDs =
+                    activeSubTab === "reports"
+                      ? reportsType === "posts"
+                        ? posts
+                        : allProblems
+                      : suggestions;
+                  const visibleDs = rawDs.filter((item: any) => {
+                    const s = normalizeReportStatus(item.status);
+                    if (reportsFilter === "All") return s !== "deleted";
+                    return s === reportsFilter.toLowerCase();
+                  });
+                  const handleBulkStatus = async (nextStatus: string) => {
+                    if (selectedReportIds.length === 0) return;
+                    if (!hasEditPermission(activeSubTab === "suggestions" ? "suggestions" : "reports")) {
+                      addToast("క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు.");
+                      return;
+                    }
+                    setIsBulkOperating(true);
+                    try {
+                      await Promise.all(
+                        selectedReportIds.map((id) =>
+                          updateDoc(doc(db, targetCol, id), { status: nextStatus })
+                        )
+                      );
+                      addToast(`${selectedReportIds.length} items updated to "${nextStatus}"`);
+                      setSelectedReportIds([]);
+                    } catch (e: any) {
+                      addToast("Bulk update failed: " + (e?.message || "Error"));
+                    } finally {
+                      setIsBulkOperating(false);
+                    }
+                  };
+                  return (
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 mb-4">
+                      <label className="inline-flex items-center gap-2 text-xs font-black text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={
+                            visibleDs.length > 0 &&
+                            visibleDs.every((it: any) => selectedReportIds.includes(it.id))
+                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedReportIds(visibleDs.map((it: any) => it.id));
+                            } else {
+                              setSelectedReportIds([]);
+                            }
+                          }}
+                          className="w-4 h-4 accent-indigo-600 rounded"
+                        />
+                        <span>
+                          Select All Visible ({visibleDs.length})
+                          {selectedReportIds.length > 0 && ` • ${selectedReportIds.length} Selected`}
+                        </span>
+                      </label>
+                      {selectedReportIds.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isBulkOperating}
+                            onClick={() => handleBulkStatus(reportsType === "posts" ? "Approved" : "Resolved")}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer disabled:opacity-50"
+                          >
+                            ✅ Bulk {reportsType === "posts" ? "Approve" : "Resolve"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBulkOperating}
+                            onClick={() => handleBulkStatus("Rejected")}
+                            className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-black cursor-pointer disabled:opacity-50"
+                          >
+                            🚫 Bulk Reject
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBulkOperating}
+                            onClick={() => handleBulkStatus("Deleted")}
+                            className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black cursor-pointer disabled:opacity-50"
+                          >
+                            🗑️ Trash Selected
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedReportIds([])}
+                            className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 <div className="overflow-x-auto min-h-[400px]">
                   <table className="w-full text-left border-separate border-spacing-y-4 block md:table">
                     <thead className="hidden md:table-header-group">
@@ -14965,7 +15473,7 @@ function AdminPanel({
                               <td colSpan={3} className="py-16 text-center text-slate-400">
                                 <div className="flex flex-col items-center justify-center gap-2">
                                   <Filter size={24} className="text-slate-300" />
-                                  <p className="text-sm font-bold text-slate-600">ఈ విభాగంలో ఎటువంటి అంశాలు లేవు</p>
+                                  <p className="text-sm font-bold text-slate-600">{tx(isEn, "No items in this section", "ఈ విభాగంలో ఎటువంటి అంశాలు లేవు")}</p>
                                   <p className="text-xs text-slate-400">No items found under "{reportsFilter}" status</p>
                                 </div>
                               </td>
@@ -14982,7 +15490,20 @@ function AdminPanel({
                             className={`group bg-white rounded-[32px] overflow-hidden shadow-sm hover:shadow-xl hover:scale-[1.01] transition-all border border-slate-100 flex flex-col md:table-row md:space-y-0 ${activeSubTab === "suggestions" ? "border-l-4 border-l-amber-400 bg-amber-50/10" : ""}`}
                           >
                             <td className="p-4 sm:p-6 block md:table-cell md:py-4 md:pl-6">
-                              <div className="flex items-center gap-4 mb-3">
+                              <div className="flex items-center gap-3 sm:gap-4 mb-3">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedReportIds.includes(item.id)}
+                                  onChange={(e) => {
+                                    setSelectedReportIds((prev) =>
+                                      e.target.checked
+                                        ? [...prev, item.id]
+                                        : prev.filter((id) => id !== item.id)
+                                    );
+                                  }}
+                                  aria-label={`Select item ${item.title || item.id}`}
+                                  className="w-4 h-4 accent-indigo-600 rounded shrink-0 cursor-pointer"
+                                />
                                 <div
                                   className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-inner ${
                                     activeSubTab === "suggestions"
@@ -15057,11 +15578,11 @@ function AdminPanel({
                                 >
                                   {expandedRowIds[item.id] ? (
                                     <>
-                                      <ChevronUp size={12} strokeWidth={2.5} /> తక్కువ చూపించండి (Show Less)
+                                      <ChevronUp size={12} strokeWidth={2.5} /> {tx(isEn, "Show Less", "తక్కువ చూపించండి (Show Less)")}
                                     </>
                                   ) : (
                                     <>
-                                      <ChevronDown size={12} strokeWidth={2.5} /> మొత్తం చూడండి (Read More)
+                                      <ChevronDown size={12} strokeWidth={2.5} /> {tx(isEn, "Read More", "మొత్తం చూడండి (Read More)")}
                                     </>
                                   )}
                                 </button>
@@ -15144,21 +15665,21 @@ function AdminPanel({
                                   <>
                                   <button
                                     type="button"
-                                    title="Approve Post (ఆమోదించు)"
+                                    title={tx(isEn, "Approve Post", "Approve Post (ఆమోదించు)")}
                                     onClick={async () => {
                                       const tabId = "reports";
                                       if (!hasEditPermission(tabId)) {
-                                        addToast("క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు.");
+                                        addToast(tx(isEn, "Sorry, you do not have permission to modify this item.", "క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు."));
                                         return;
                                       }
                                       try {
                                         await updateDoc(doc(db, "posts", item.id), { status: "Approved" });
                                         const postAuthor = item.userName || "User";
-                                        const title = item.title || item.problem || item.content || "కొత్త పోస్ట్";
+                                        const title = item.title || item.problem || item.content || tx(isEn, "New Post", "కొత్త పోస్ట్");
                                         await addDoc(collection(db, "notifications"), {
                                           uid: "all",
-                                          title: "📢 కొత్త పోస్ట్ (New Post Approved)",
-                                          message: `${postAuthor} సమర్పించిన పోస్ట్ ఆమోదించబడింది: ${title.substring(0, 50)}`,
+                                          title: tx(isEn, "📢 New Post Approved", "📢 కొత్త పోస్ట్ (New Post Approved)"),
+                                          message: tx(isEn, `${postAuthor}'s post was approved: ${title.substring(0, 50)}`, `${postAuthor} సమర్పించిన పోస్ట్ ఆమోదించబడింది: ${title.substring(0, 50)}`),
                                           type: "post",
                                           read: false,
                                           readBy: [],
@@ -15169,26 +15690,26 @@ function AdminPanel({
                                         if (item.uid) {
                                           await addDoc(collection(db, "notifications"), {
                                             uid: item.uid,
-                                            title: "🎉 మీ పోస్ట్ ఆమోదించబడింది (Post Approved)!",
-                                            message: `మీరు సమర్పించిన '${title.substring(0, 40)}' పోస్ట్‌ను అడ్మిన్ ఆమోదించారు. ఇప్పుడు ఇది అందరికీ అందుబాటులో ఉంది.`,
+                                            title: tx(isEn, "🎉 Your Post Was Approved!", "🎉 మీ పోస్ట్ ఆమోదించబడింది (Post Approved)!"),
+                                            message: tx(isEn, `Your submitted post '${title.substring(0, 40)}' has been approved by Admin and is now live.`, `మీరు సమర్పించిన '${title.substring(0, 40)}' పోస్ట్‌ను అడ్మిన్ ఆమోదించారు. ఇప్పుడు ఇది అందరికీ అందుబాటులో ఉంది.`),
                                             type: "post_approved",
                                             read: false,
                                             time: Date.now(),
                                             postId: item.id
                                           }).catch(() => {});
                                         }
-                                        addToast("పోస్ట్ ఆమోదించబడింది (Post Approved)!");
+                                        addToast(tx(isEn, "Post Approved!", "పోస్ట్ ఆమోదించబడింది (Post Approved)!"));
                                       } catch (err: any) {
                                         addToast(getFriendlyError(err));
                                       }
                                     }}
                                     className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-sm transition-all whitespace-nowrap cursor-pointer shrink-0"
                                   >
-                                    <Check size={13} /> ఆమోదించు
+                                    <Check size={13} /> {tx(isEn, "Approve", "ఆమోదించు")}
                                   </button>
                                   <button
                                     type="button"
-                                    title="Message User (యూజర్‌తో చాట్ చేయండి)"
+                                    title={tx(isEn, "Message User", "Message User (యూజర్‌తో చాట్ చేయండి)")}
                                     onClick={() => {
                                       if (item.uid) {
                                         const u = users.find((user: any) => user.id === item.uid);
@@ -15202,7 +15723,7 @@ function AdminPanel({
                                     }}
                                     className="px-3 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-sm transition-all whitespace-nowrap cursor-pointer shrink-0"
                                   >
-                                    <MessageCircle size={13} /> మెసేజ్ పంపండి
+                                    <MessageCircle size={13} /> {tx(isEn, "Message", "మెసేజ్ పంపండి")}
                                   </button>
                                   </>
                                 )}
@@ -15210,42 +15731,42 @@ function AdminPanel({
                                 {reportsType === "posts" && !item.isAdminPost && item.submissionType !== "complaint" && normalizeReportStatus(item.status) === "pending" && (
                                   <button
                                     type="button"
-                                    title="Reject Post (తిరస్కరించు)"
+                                    title={tx(isEn, "Reject Post", "Reject Post (తిరస్కరించు)")}
                                     onClick={async () => {
                                       const tabId = "reports";
                                       if (!hasEditPermission(tabId)) {
-                                        addToast("క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు.");
+                                        addToast(tx(isEn, "Sorry, you do not have permission to modify this item.", "క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు."));
                                         return;
                                       }
                                       try {
                                         await updateDoc(doc(db, "posts", item.id), { status: "Rejected" });
-                                        const title = item.title || item.problem || item.content || "పోస్ట్";
+                                        const title = item.title || item.problem || item.content || "Post";
                                         if (item.uid) {
                                           await addDoc(collection(db, "notifications"), {
                                             uid: item.uid,
-                                            title: "పోస్ట్ తిరస్కరించబడింది (Post Rejected)",
-                                            message: `మీరు సమర్పించిన '${title.substring(0, 40)}' పోస్ట్‌ను అడ్మిన్ తిరస్కరించారు.`,
+                                            title: "Post Rejected",
+                                            message: `Your submitted post '${title.substring(0, 40)}' was rejected by Admin.`,
                                             type: "post_rejected",
                                             read: false,
                                             time: Date.now(),
                                             postId: item.id
                                           }).catch(() => {});
                                         }
-                                        addToast("పోస్ట్ తిరస్కరించబడింది (Post Rejected)");
+                                        addToast(tx(isEn, "Post Rejected", "పోస్ట్ తిరస్కరించబడింది (Post Rejected)"));
                                       } catch (err: any) {
                                         addToast(getFriendlyError(err));
                                       }
                                     }}
                                     className="px-3 py-2 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-sm transition-all whitespace-nowrap cursor-pointer shrink-0"
                                   >
-                                    <X size={13} /> తిరస్కరించు
+                                    <X size={13} /> {tx(isEn, "Reject", "తిరస్కరించు")}
                                   </button>
                                 )}
 
                                 {reportsType === "posts" && (item.submissionType === "complaint" || normalizeReportStatus(item.status) === "pending") && normalizeReportStatus(item.status) !== "approved" && normalizeReportStatus(item.status) !== "deleted" && (
                                   <button
                                     type="button"
-                                    title="Send to Support System (సపోర్ట్ సిస్టమ్‌కి పంపు)"
+                                    title={tx(isEn, "Send to Support System", "Send to Support System (సపోర్ట్ సిస్టమ్‌కి పంపు)")}
                                     onClick={async () => {
                                       await escalatePostToSupportTicket({
                                         post: item,
@@ -15264,7 +15785,7 @@ function AdminPanel({
                                     }}
                                     className="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-sm transition-all whitespace-nowrap cursor-pointer shrink-0"
                                   >
-                                    <Headphones size={13} /> సపోర్ట్ సిస్టమ్‌కి పంపు
+                                    <Headphones size={13} /> {tx(isEn, "Send to Support", "సపోర్ట్ సిస్టమ్‌కి పంపు")}
                                   </button>
                                 )}
 
@@ -15275,12 +15796,12 @@ function AdminPanel({
                                       activeSubTab === "reports"
                                         ? "reports"
                                         : "suggestions";
-                                    if (!hasEditPermission(tabId)) {
-                                      addToast(
-                                        "క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు.",
-                                      );
-                                      return;
-                                    }
+                                      if (!hasEditPermission(tabId)) {
+                                        addToast(
+                                          tx(isEn, "Sorry, you do not have permission to modify this item.", "క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు."),
+                                        );
+                                        return;
+                                      }
                                     try {
                                       const col =
                                         activeSubTab === "reports"
@@ -15298,15 +15819,15 @@ function AdminPanel({
                                       
                                       if (col === "posts" && newStatus === "Approved" && item.status !== "Approved") {
                                         const postAuthor = item.userName || "User";
-                                        const title = item.title || item.problem || item.content || "కొత్త పోస్ట్";
+                                        const title = item.title || item.problem || item.content || tx(isEn, "New Post", "కొత్త పోస్ట్");
                                         
                                         // Send telegram notification
                                         sendTelegramNotification(`📢 <b>New Post Approved</b>\n\n<b>Title:</b> ${title}\n<b>Author:</b> ${postAuthor}\n\n<i>#EVedhika #Update</i>`, "post");
 
                                         await addDoc(collection(db, "notifications"), {
                                           uid: "all",
-                                          title: " కొత్త పోస్ట్ (New Post Approved)",
-                                          message: `${postAuthor} సమర్పించిన పోస్ట్ ఆమోదించబడింది: ${title.substring(0, 50)}`,
+                                          title: tx(isEn, "New Post Approved", " కొత్త పోస్ట్ (New Post Approved)"),
+                                          message: tx(isEn, `${postAuthor}'s post was approved: ${title.substring(0, 50)}`, `${postAuthor} సమర్పించిన పోస్ట్ ఆమోదించబడింది: ${title.substring(0, 50)}`),
                                           type: "post",
                                           read: false,
                                           time: Date.now(),
@@ -15339,12 +15860,12 @@ function AdminPanel({
                                       activeSubTab === "reports"
                                         ? "reports"
                                         : "suggestions";
-                                    if (!hasEditPermission(tabId)) {
-                                      addToast(
-                                        "క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు.",
-                                      );
-                                      return;
-                                    }
+                                      if (!hasEditPermission(tabId)) {
+                                        addToast(
+                                          tx(isEn, "Sorry, you do not have permission to modify this item.", "క్షమించండి, ఈ సమాచారాన్ని మార్చే అనుమతి మీకు లేదు."),
+                                        );
+                                        return;
+                                      }
                                     if (
                                       activeSubTab === "reports" &&
                                       reportsType === "posts"
@@ -15751,11 +16272,11 @@ function AdminPanel({
                                         collection(db, "notifications"),
                                         {
                                           uid: u.id,
-                                          title: "ఖాతా స్థితి (Account Status)",
+                                          title: tx(isEn, "Account Status", "ఖాతా స్థితి (Account Status)"),
                                           message:
                                             nextRole === "suspended"
-                                              ? "మీ ఖాతా యాక్సెస్ భద్రతా కారణాల దృష్ట్యా పరిమితం చేయబడింది."
-                                              : "మీ ఖాతా యాక్సెస్ పునరుద్ధరించబడింది.",
+                                              ? tx(isEn, "Your account access has been restricted for security reasons.", "మీ ఖాతా యాక్సెస్ భద్రతా కారణాల దృష్ట్యా పరిమితం చేయబడింది.")
+                                              : tx(isEn, "Your account access has been restored.", "మీ ఖాతా యాక్సెస్ పునరుద్ధరించబడింది."),
                                           type: "system",
                                           read: false,
                                           time: Date.now(),
@@ -15890,7 +16411,7 @@ function AdminPanel({
                             <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400">
                               <span>Visit Count</span>
                               <span className="text-amber-600 font-bold">
-                                {u.loginCount || 1} Times (సార్లు)
+                                {u.loginCount || 1} {tx(isEn, "Times", "Times (సార్లు)")}
                               </span>
                             </div>
                             <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-400">
@@ -15934,8 +16455,8 @@ function AdminPanel({
                                     collection(db, "notifications"),
                                     {
                                       uid: u.id,
-                                      title: "హోదా మార్పు (Role Updated)",
-                                      message: `మీ ఖాతా హోదా ${newRole.toUpperCase()} కు మార్చబడింది.`,
+                                      title: tx(isEn, "Role Updated", "హోదా మార్పు (Role Updated)"),
+                                      message: tx(isEn, `Your account role has been updated to ${newRole.toUpperCase()}.`, `మీ ఖాతా హోదా ${newRole.toUpperCase()} కు మార్చబడింది.`),
                                       type: "system",
                                       read: false,
                                       time: Date.now(),
@@ -16102,7 +16623,7 @@ function AdminPanel({
                         onClick={() => setVisibleUsersCount((prev) => prev + 30)}
                         className="px-6 py-3 bg-white text-blue-600 rounded-2xl font-black text-[10px] uppercase tracking-widest border border-slate-100 shadow-[0_8px_16px_rgba(0,0,0,0.05)] hover:scale-105 hover:border-blue-200 hover:bg-blue-50 transition-all flex items-center gap-2"
                       >
-                        Load More ( మరింత లోడ్ చేయండి)
+                        {tx(isEn, "Load More", "Load More ( మరింత లోడ్ చేయండి)")}
                       </button>
                     </div>
                   )}
@@ -16641,7 +17162,7 @@ function AdminPanel({
                                           >
                                             <div className="flex justify-between items-center w-full text-left">
                                               <h4 className="text-[11px] font-bold text-slate-800">
-                                                ఎలా దరఖాస్తు చేయాలి {i}?
+                                                {tx(isEn, `How to apply ${i}?`, `ఎలా దరఖాస్తు చేయాలి ${i}?`)}
                                               </h4>
                                               <ChevronDown
                                                 className="text-slate-400 shrink-0"
@@ -16667,12 +17188,12 @@ function AdminPanel({
                                         <h4
                                           className={`text-xs font-black text-${el.color || "amber"}-800 mb-1`}
                                         >
-                                          {el.title || "ముఖ్య గమనిక"}
+                                          {el.title || tx(isEn, "Important Notice", "ముఖ్య గమనిక")}
                                         </h4>
                                         <p
                                           className={`text-[10px] text-${el.color || "amber"}-700/80 font-bold whitespace-pre-wrap leading-relaxed`}
                                         >
-                                          {el.content || "దయచేసి గమనించగలరు..."}
+                                          {el.content || tx(isEn, "Please take note...", "దయచేసి గమనించగలరు...")}
                                         </p>
                                       </div>
                                     </div>
@@ -16696,7 +17217,7 @@ function AdminPanel({
                                   {el.type === "Upcoming Events" && (
                                     <div className="p-6 bg-white border border-slate-100 shadow-sm rounded-[24px]">
                                       <h3 className="text-lg font-black text-slate-800 mb-4">
-                                        {el.title || "రాబోయే కార్యక్రమాలు"}
+                                        {el.title || tx(isEn, "Upcoming Events", "రాబోయే కార్యక్రమాలు")}
                                       </h3>
                                       <div className="space-y-3">
                                         {[1, 2].map((i) => (
@@ -16716,7 +17237,7 @@ function AdminPanel({
                                               <h4 className="text-sm font-bold text-slate-800">
                                                 {el.content
                                                   ? el.content.split("|")[0]
-                                                  : "గ్రామ సభ"}
+                                                  : tx(isEn, "Gram Sabha", "గ్రామ సభ")}
                                               </h4>
                                             </div>
                                           </div>
@@ -16728,7 +17249,7 @@ function AdminPanel({
                                   {el.type === "Gallery Grid" && (
                                     <div className="p-6 bg-white border border-slate-100 shadow-sm rounded-[24px]">
                                       <h3 className="text-lg font-black text-slate-800 mb-2">
-                                        {el.title || "గ్యాలరీ"}
+                                        {el.title || tx(isEn, "Gallery", "గ్యాలరీ")}
                                       </h3>
                                       <div className="grid grid-cols-3 gap-2">
                                         {[1, 2, 3].map((i) => (
@@ -16746,7 +17267,7 @@ function AdminPanel({
                                       className={`p-6 bg-${el.color || "blue"}-50 border border-slate-100 shadow-sm rounded-[24px]`}
                                     >
                                       <h3 className="text-lg font-black text-slate-800 mb-4">
-                                        {el.title || "సేవలు"}
+                                        {el.title || tx(isEn, "Services", "సేవలు")}
                                       </h3>
                                       <div className="grid grid-cols-2 gap-3">
                                         {[1, 2, 3, 4].map((i) => (
@@ -16772,7 +17293,7 @@ function AdminPanel({
                                   {el.type === "Profiles / Staff" && (
                                     <div className="p-6 bg-slate-50 border border-slate-100 shadow-sm rounded-[24px]">
                                       <h3 className="text-lg font-black text-slate-800 text-center mb-4">
-                                        {el.title || "నాయకులు / అధికారులు"}
+                                        {el.title || tx(isEn, "Officials / Leaders", "నాయకులు / అధికారులు")}
                                       </h3>
                                       <div className="grid grid-cols-3 gap-2">
                                         {[1, 2, 3].map((i) => (
@@ -16792,7 +17313,7 @@ function AdminPanel({
                                   {el.type === "Video Showcase" && (
                                     <div className="p-6 bg-slate-900 border border-slate-800 shadow-sm rounded-[24px]">
                                       <h3 className="text-lg font-black text-white mb-2">
-                                        {el.title || "వీడియోలు"}
+                                        {el.title || tx(isEn, "Videos", "వీడియోలు")}
                                       </h3>
                                       <div className="aspect-video bg-slate-800 rounded-xl flex items-center justify-center">
                                         <Play
@@ -16808,7 +17329,7 @@ function AdminPanel({
                                       className={`p-6 bg-white border border-${el.color || "blue"}-100 shadow-sm rounded-[24px]`}
                                     >
                                       <h3 className="text-lg font-black text-slate-800 mb-2">
-                                        {el.title || "ముఖ్యమైన పత్రాలు"}
+                                        {el.title || tx(isEn, "Important Documents", "ముఖ్యమైన పత్రాలు")}
                                       </h3>
                                       <div className="space-y-2">
                                         {[1, 2].map((i) => (
@@ -17771,7 +18292,7 @@ function AdminPanel({
                       </div>
                       <div>
                         <h4 className="text-xl lg:text-2xl font-black text-white tracking-tight">
-                          అడ్మిన్ ఏఐ & సిస్టమ్ రోగనిర్ధారణ కేంద్రం
+                          {tx(isEn, "Admin AI & System Diagnostics Center", "అడ్మిన్ ఏఐ & సిస్టమ్ రోగనిర్ధారణ కేంద్రం")}
                         </h4>
                         <p className="text-[9px] font-black text-indigo-300 uppercase tracking-[0.2em] mt-0.5">
                           Admin AI & Automated Diagnostics Center • Powered by
@@ -17780,17 +18301,18 @@ function AdminPanel({
                       </div>
                     </div>
                     <p className="text-xs font-bold text-slate-400 max-w-2xl leading-relaxed">
-                      ఈ భాగంలో మీరు E-VEDHIKA వెబ్సైట్ యొక్క లైవ్ లోపాలను
-                      స్వయంచాలకంగా పర్యవేక్షించవచ్చు. ఏవైనా లోపాలు సంభవిస్తే ఏఐ
-                      బాట్ స్వయంగా విశ్లేషించి మీకు వాటి పరిష్కారాన్ని
-                      అందిస్తుంది.
+                      {tx(
+                        isEn,
+                        "Monitor live runtime errors and system anomalies across E-Vedhika automatically. When an issue is captured, AI Diagnostics analyzes the root cause and recommends a fix.",
+                        "ఈ భాగంలో మీరు E-VEDHIKA వెబ్సైట్ యొక్క లైవ్ లోపాలను స్వయంచాలకంగా పర్యవేక్షించవచ్చు. ఏవైనా లోపాలు సంభవిస్తే ఏఐ బాట్ స్వయంగా విశ్లేషించి మీకు వాటి పరిష్కారాన్ని అందిస్తుంది.",
+                      )}
                     </p>
                   </div>
                   <button
                     onClick={handleRunDiagnostics}
                     className="px-5 py-3 hover:scale-105 transition-all text-[11px] font-black uppercase tracking-wider bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-lg shadow-indigo-650/30 shrink-0"
                   >
-                    పూర్తి తనిఖీని ప్రారంభించండి (Run Check)
+                    {tx(isEn, "Run Full System Check", "పూర్తి తనిఖీని ప్రారంభించండి (Run Check)")}
                   </button>
                 </div>
 
@@ -17801,29 +18323,29 @@ function AdminPanel({
                     <div className="bg-white p-6 rounded-[28px] border border-slate-100 shadow-md text-left">
                       <h4 className="text-[12px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
                         <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
-                        లైవ్ కనెక్టివిటీ తనిఖీ (System Service Health)
+                        {tx(isEn, "System Service Health", "లైవ్ కనెక్టివిటీ తనిఖీ (System Service Health)")}
                       </h4>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                         {[
                           {
-                            name: "డేటాబేస్ (Firestore)",
+                            name: tx(isEn, "Database (Firestore)", "డేటాబేస్ (Firestore)"),
                             status: "ACTIVE",
-                            desc: "డేటా నిల్వ ఇంజిన్",
+                            desc: tx(isEn, "Cloud Storage Engine", "డేటా నిల్వ ఇంజిన్"),
                           },
                           {
-                            name: "సాప్ట్వేర్ ఫైల్స్",
+                            name: tx(isEn, "Software Files", "సాప్ట్వేర్ ఫైల్స్"),
                             status: "ONLINE",
-                            desc: "ఫైల్ క్లౌడ్ డౌน์โหลดర్",
+                            desc: tx(isEn, "Cloud File Downloader", "ఫైల్ క్లౌడ్ డౌన్లోడర్"),
                           },
                           {
                             name: "Gemini API Proxy",
                             status: "READY",
-                            desc: "ఏఐ కమ్యూనికేషన్",
+                            desc: tx(isEn, "AI Communication", "ఏఐ కమ్యూనికేషన్"),
                           },
                           {
-                            name: "యూజర్ సెషన్లు",
+                            name: tx(isEn, "User Sessions", "యూజర్ సెషన్లు"),
                             status: "SECURE",
-                            desc: "భద్రత ధ్రువీకరణ",
+                            desc: tx(isEn, "Auth Verification", "భద్రత ధ్రువీకరణ"),
                           },
                         ].map((srv, idx) => (
                           <div
@@ -17849,11 +18371,14 @@ function AdminPanel({
                       <div className="flex items-center justify-between mb-4 shrink-0">
                         <div>
                           <h4 className="text-[12px] font-black text-slate-400 uppercase tracking-widest">
-                            లోపాలు & హెచ్చరికల లాగ్ (Real-time Diagnostic Logs)
+                            {tx(isEn, "Real-time Diagnostic Logs", "లోపాలు & హెచ్చరికల లాగ్ (Real-time Diagnostic Logs)")}
                           </h4>
                           <p className="text-[9px] font-black text-slate-400 mt-0.5">
-                            మొత్తం వెబ్సైట్ లో ఏదైనా ఎర్రర్ వస్తే ఇక్కడ రికార్డ్
-                            చేయబడుతుంది
+                            {tx(
+                              isEn,
+                              "Any runtime error detected across the platform is automatically recorded here.",
+                              "మొత్తం వెబ్సైట్ లో ఏదైనా ఎర్రర్ వస్తే ఇక్కడ రికార్డ్ చేయబడుతుంది",
+                            )}
                           </p>
                         </div>
                         <span className="text-[10px] font-black font-mono text-indigo-600 bg-indigo-50 border border-indigo-100/50 px-2.5 py-1 rounded-full uppercase tracking-wider">
@@ -17917,7 +18442,7 @@ function AdminPanel({
                                 <div className="space-y-4">
                                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-100 text-left">
                                     <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest font-mono">
-                                      ఎంచుకున్న లోపం సమాచారం
+                                      {tx(isEn, "Selected Error Details", "ఎంచుకున్న లోపం సమాచారం")}
                                     </p>
                                     <p className="text-xs font-bold font-mono mt-1 text-slate-700">
                                       {activeLog.text}
@@ -17939,13 +18464,11 @@ function AdminPanel({
                                           className="animate-spin"
                                           size={16}
                                         />
-                                        ఏఐ శోధిస్తోంది... కాస్త వేచి ఉండండి
-                                        (Analyzing Check...)
+                                        {tx(isEn, "AI Analyzing... Please wait", "ఏఐ శోధిస్తోంది... కాస్త వేచి ఉండండి (Analyzing Check...)")}
                                       </>
                                     ) : (
                                       <>
-                                        ఏఐ డయాగ్నోసిస్ ప్రారంభించు (Begin AI
-                                        Diagnosis)
+                                        {tx(isEn, "Begin AI Diagnosis", "ఏఐ డయాగ్నోసిస్ ప్రారంభించు (Begin AI Diagnosis)")}
                                       </>
                                     )}
                                   </button>
@@ -17955,11 +18478,10 @@ function AdminPanel({
                           </div>
                         ) : (
                           <div className="text-center py-6 text-xs font-bold text-slate-400 uppercase tracking-wider leading-relaxed">
-                            విశ్లేషించడానికి పైన ఉన్న ఏదైనా ఎర్రర్ పై క్లిక్
-                            చేయండి
+                            {tx(isEn, "Select any log entry above to inspect", "విశ్లేషించడానికి పైన ఉన్న ఏదైనా ఎర్రర్ పై క్లిక్ చేయండి")}
                             <br />
                             <span className="text-[10px] font-black text-slate-350">
-                              (Select any log above to begin AI troubleshooting)
+                              {tx(isEn, "(Click a log item to start AI troubleshooting)", "(Select any log above to begin AI troubleshooting)")}
                             </span>
                           </div>
                         )}
@@ -17980,7 +18502,7 @@ function AdminPanel({
                           <Bot size={120} className="text-emerald-900" />
                         </div>
                         <h4 className="text-emerald-800 text-sm font-black uppercase tracking-wider mb-2 flex items-center gap-2 font-mono">
-                           డయాగ్నోసిస్ ఫలితం (AI Diagnosis Report)
+                          {tx(isEn, "AI Diagnosis Report", "డయాగ్నోసిస్ ఫలితం (AI Diagnosis Report)")}
                         </h4>
                         <div className="text-xs text-slate-700 leading-relaxed max-w-none prose prose-slate">
                           <ReactMarkdown>{aiDiagnosis}</ReactMarkdown>
@@ -17989,7 +18511,7 @@ function AdminPanel({
                           onClick={() => setAiDiagnosis("")}
                           className="mt-4 text-[10px] font-black uppercase tracking-widest text-emerald-700 bg-emerald-100 hover:bg-emerald-200/60 px-4 py-2 rounded-lg transition-colors border border-emerald-200"
                         >
-                          ఫలితాన్ని దాచు (Clear Diagnostic)
+                          {tx(isEn, "Clear Diagnostic", "ఫలితాన్ని దాచు (Clear Diagnostic)")}
                         </button>
                       </motion.div>
                     )}
@@ -17997,16 +18519,18 @@ function AdminPanel({
                     <div className="bg-white p-8 rounded-[28px] border border-slate-100 shadow-md">
                       <h4 className="text-[12px] font-black text-slate-400 uppercase tracking-widest pl-2 mb-2 flex items-center gap-2">
                         <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
-                        అడ్మిన్ జనరల్ అసిస్టెంట్ (Admin General AI Assistant)
+                        {tx(isEn, "Admin General AI Assistant", "అడ్మిన్ జనరల్ అసిస్టెంట్ (Admin General AI Assistant)")}
                       </h4>
                       <p className="text-xs font-bold text-slate-500 pl-2 leading-relaxed mb-6">
-                        సిస్టమ్ డేటా, రిపోర్టులు, మరియు అధికారిక విభాగాల నిర్వహణ
-                        నియమాలను శోధించడానికి ఈ క్రింది ఏఐ అసిస్టెంట్ సహాయం
-                        తీసుకోండి.
+                        {tx(
+                          isEn,
+                          "Query system telemetry, reports, and platform administration workflows using the AI Assistant below.",
+                          "సిస్టమ్ డేటా, రిపోర్టులు, మరియు అధికారిక విభాగాల నిర్వహణ నియమాలను శోధించడానికి ఈ క్రింది ఏఐ అసిస్టెంట్ సహాయం తీసుకోండి.",
+                        )}
                       </p>
                       <SmartAssistant
                         title="E-Vedhika Super-Admin Assistant"
-                        placeholder="సమస్యల సత్వర క్లియరెన్స్ ఎలా చేయాలి? (e.g. How to manage suggestions)"
+                        placeholder={tx(isEn, "Ask anything about system status, reports, or settings...", "సమస్యల సత్వర క్లియరెన్స్ ఎలా చేయాలి? (e.g. How to manage suggestions)")}
                         icon={Bot}
                         systemInstruction={`You are the specialized AI Systems Diagnostics & Admin Assistant for the E-VEDHIKA platform.
 You are fully aware that this is a Production Ready Enterprise Application.
@@ -18071,7 +18595,7 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                     <div className="space-y-3 bg-amber-50/60 p-5 rounded-3xl border border-amber-200/80">
                       <div>
                         <label className="text-[10px] font-black text-amber-900 uppercase tracking-widest pl-1 block mb-1">
-                          Website Maintenance Mode (వెబ్‌సైట్ మెయింటెనెన్స్ మోడ్)
+                          {tx(isEn, "Website Maintenance Mode", "Website Maintenance Mode (వెబ్‌సైట్ మెయింటెనెన్స్ మోడ్)")}
                         </label>
                         <select
                           value={siteConfig?.isMaintenanceMode || siteConfig?.governanceMode === "MAINTENANCE" ? "MAINTENANCE" : "LIVE"}
@@ -18097,15 +18621,23 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                             try {
                               await setDoc(doc(db, "site_settings", "home_page"), updatedPayload, { merge: true }).catch(() => {});
                               await setDoc(doc(db, "settings", "site_config"), updatedPayload, { merge: true }).catch(() => {});
-                              addToast(isMaintenance ? "🔴 వెబ్‌సైట్ మెయింటెనెన్స్ మోడ్ ఆన్ చేయబడింది (Admin Only Access)" : "🟢 వెబ్‌సైట్ లైవ్ లో ఉంది (Public Access)");
+                              addToast(
+                                isMaintenance
+                                  ? tx(isEn, "Website Maintenance Mode enabled (Admin Only Access)", "🔴 వెబ్‌సైట్ మెయింటెనెన్స్ మోడ్ ఆన్ చేయబడింది (Admin Only Access)")
+                                  : tx(isEn, "Website is now LIVE (Public Access)", "🟢 వెబ్‌సైట్ లైవ్ లో ఉంది (Public Access)"),
+                              );
                             } catch(err: any) {
-                              addToast(isMaintenance ? "🔴 వెబ్‌సైట్ మెయింటెనెన్స్ మోడ్ నవీకరించబడింది (Local Active)" : "🟢 వెబ్‌సైట్ లైవ్ లో ఉంది");
+                              addToast(
+                                isMaintenance
+                                  ? tx(isEn, "Website Maintenance Mode updated (Local Active)", "🔴 వెబ్‌సైట్ మెయింటెనెన్స్ మోడ్ నవీకరించబడింది (Local Active)")
+                                  : tx(isEn, "Website is LIVE", "🟢 వెబ్‌సైట్ లైవ్ లో ఉంది"),
+                              );
                             }
                           }}
                           className="w-full bg-white border-amber-200 rounded-2xl p-4 font-black text-sm outline-none focus:border-amber-500 shadow-xs text-slate-800"
                         >
-                          <option value="LIVE">🟢 LIVE (సాధారణ వినియోగం - Public Access)</option>
-                          <option value="MAINTENANCE">🔴 MAINTENANCE MODE (మెయింటెనెన్స్ మోడ్ - Admin Only)</option>
+                          <option value="LIVE">{tx(isEn, "LIVE (Normal Public Access)", "🟢 LIVE (సాధారణ వినియోగం - Public Access)")}</option>
+                          <option value="MAINTENANCE">{tx(isEn, "MAINTENANCE MODE (Admin Only)", "🔴 MAINTENANCE MODE (మెయింటెనెన్స్ మోడ్ - Admin Only)")}</option>
                         </select>
                       </div>
 
@@ -18113,12 +18645,12 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                         <div className="space-y-3 pt-2 animate-in fade-in slide-in-from-top-2 duration-300">
                           <div>
                             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">
-                              మరమ్మతు సందేశం (Maintenance Banner Message)
+                              {tx(isEn, "Maintenance Banner Message", "మరమ్మతు సందేశం (Maintenance Banner Message)")}
                             </label>
                             <input
                               type="text"
                               id="maintenance-msg-field"
-                              defaultValue={siteConfig?.maintenanceMessage || "ఈ-వేదిక డిజిటల్ పరిపాలనా పోర్టల్ మెరుగైన ప్రదర్శన మరియు రక్షణ కొరకు షెడ్యూల్డ్ నిర్వహణలో ఉంది."}
+                              defaultValue={siteConfig?.maintenanceMessage || "E-Vedhika Digital Platform is undergoing scheduled maintenance for performance and security upgrades."}
                               placeholder="We are upgrading the platform..."
                               className="w-full bg-white border-slate-200 rounded-2xl p-3.5 font-bold text-xs outline-none focus:border-amber-500 mt-1"
                             />
@@ -18127,24 +18659,24 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
                               <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">
-                                అంచనా సమయం (Estimated Time)
+                                {tx(isEn, "Estimated Duration", "అంచనా సమయం (Estimated Time)")}
                               </label>
                               <input
                                 type="text"
                                 id="maintenance-time-field"
-                                defaultValue={siteConfig?.maintenanceEstimatedTime || "దాదాపు 2 గంటలు (Approx. 2 Hours)"}
+                                defaultValue={siteConfig?.maintenanceEstimatedTime || "Approx. 2 Hours"}
                                 placeholder="e.g. 2 Hours"
                                 className="w-full bg-white border-slate-200 rounded-2xl p-3 font-bold text-xs outline-none focus:border-amber-500 mt-1"
                               />
                             </div>
                             <div>
                               <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1">
-                                కారణం (Reason)
+                                {tx(isEn, "Reason", "కారణం (Reason)")}
                               </label>
                               <input
                                 type="text"
                                 id="maintenance-reason-field"
-                                defaultValue={siteConfig?.maintenanceReason || "షెడ్యూల్డ్ సిస్టమ్ అప్‌గ్రేడ్ & సెక్యూరిటీ అప్‌డేట్"}
+                                defaultValue={siteConfig?.maintenanceReason || "Scheduled System Upgrade & Security Update"}
                                 placeholder="Upgrade reason"
                                 className="w-full bg-white border-slate-200 rounded-2xl p-3 font-bold text-xs outline-none focus:border-amber-500 mt-1"
                               />
@@ -18167,14 +18699,14 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                                 setSiteConfig((prev: any) => ({ ...prev, ...detailsPayload }));
                                 await setDoc(doc(db, "site_settings", "home_page"), detailsPayload, { merge: true }).catch(() => {});
                                 await setDoc(doc(db, "settings", "site_config"), detailsPayload, { merge: true }).catch(() => {});
-                                addToast("మెయింటెనెన్స్ వివరాలు సేవ్ చేయబడ్డాయి!");
+                                addToast(tx(isEn, "Maintenance details saved!", "మెయింటెనెన్స్ వివరాలు సేవ్ చేయబడ్డాయి!"));
                               } catch(e: any) {
-                                addToast("మెయింటెనెన్స్ వివరాలు నవీకరించబడ్డాయి!");
+                                addToast(tx(isEn, "Maintenance details updated!", "మెయింటెనెన్స్ వివరాలు నవీకరించబడ్డాయి!"));
                               }
                             }}
                             className="w-full bg-amber-600 text-white py-3 rounded-2xl text-xs font-bold hover:bg-amber-700 transition-colors shadow-sm"
                           >
-                            వివరాలు సేవ్ చేయి (Save Details)
+                            {tx(isEn, "Save Details", "వివరాలు సేవ్ చేయి (Save Details)")}
                           </button>
                         </div>
                       )}
@@ -18182,16 +18714,16 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
 
                     <div className="space-y-2">
                       <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-1">
-                        Security PIN (Level 1)
+                        Master Admin Security PIN (4–8 Characters)
                       </label>
                       <div className="relative">
                         <input
                           id="pin-config-field"
                           type={showPin ? "text" : "password"}
                           placeholder="••••"
-                          className="w-full !mb-0 bg-white border-slate-200 rounded-2xl p-4 font-black text-xl text-center tracking-[1em]"
+                          className="w-full !mb-0 bg-white border-slate-200 rounded-2xl p-4 font-black text-xl text-center tracking-[0.6em]"
                           defaultValue={currentAdminPin}
-                          maxLength={4}
+                          maxLength={8}
                         />
                         <button
                           aria-label="Toggle PIN visibility"
@@ -18211,14 +18743,15 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                           document.getElementById(
                             "pin-config-field",
                           ) as HTMLInputElement
-                        )?.value;
-                        if (pin && pin.length === 4) {
+                        )?.value?.trim();
+                        if (pin && pin.length >= 4 && pin.length <= 8) {
                           try {
                             await setDoc(
                               doc(db, "settings", "admin_config"),
                               {
                                 pin,
                                 updatedAt: Date.now(),
+                                updatedBy: auth.currentUser?.email || "System Admin",
                               },
                               { merge: true },
                             );
@@ -18230,12 +18763,12 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                             });
 
                             setCurrentAdminPin(pin);
-                            addToast("System Configuration Encoded");
+                            addToast(tx(isEn, "Master Admin PIN updated successfully!", "Master Admin PIN విజయవంతంగా మార్చబడింది!"));
                           } catch (e: any) {
                             addToast(e.message);
                           }
                         } else {
-                          addToast("PIN must be 4 digits");
+                          addToast(tx(isEn, "PIN must be between 4 and 8 characters.", "PIN కనీసం 4 నుండి గరిష్టంగా 8 అంకెలు/అక్షరాలు ఉండాలి"));
                         }
                       }}
                       className="w-full py-5 bg-primary text-white font-black rounded-2xl text-[11px] uppercase tracking-[0.2em] shadow-xl shadow-primary/20 hover:opacity-90 transition-all active:scale-95"
@@ -18285,15 +18818,15 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                           Notification Sound Triggers
                         </h5>
                         <p className="text-[10px] font-bold text-slate-400 uppercase mt-1">
-                          నోటిఫికేషన్లు ఏ వాటికి సౌండ్ రావాలో ఇక్కడ నిర్ణయించండి
+                          {tx(isEn, "Choose which notification events trigger an alert sound", "నోటిఫికేషన్లు ఏ వాటికి సౌండ్ రావాలో ఇక్కడ నిర్ణయించండి")}
                         </p>
                       </div>
                       
                       <div className="space-y-4 pt-3 border-t border-slate-100">
                         {[
-                          { key: 'updates', label: 'Flash Updates (ఫ్లాష్ అప్‌డేట్స్)' },
-                          { key: 'posts', label: 'New Posts (కొత్త పోస్ట్‌లు)' },
-                          { key: 'general', label: 'Alerts / Comments (లైక్‌లు / కామెంట్లు)' }
+                          { key: 'updates', label: tx(isEn, 'Flash Updates', 'Flash Updates (ఫ్లాష్ అప్‌డేట్స్)') },
+                          { key: 'posts', label: tx(isEn, 'New Posts', 'New Posts (కొత్త పోస్ట్‌లు)') },
+                          { key: 'general', label: tx(isEn, 'Alerts / Comments', 'Alerts / Comments (లైక్‌లు / కామెంట్లు)') }
                         ].map((item) => (
                           <div key={item.key} className="flex items-center justify-between gap-4">
                             <span className="text-[13px] font-bold text-slate-600">{item.label}</span>
@@ -18309,7 +18842,7 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                                   addToast(`Sound saved for ${item.label}`);
                                 }}
                               >
-                                <option value="false">Mute (మ్యూట్)</option>
+                                <option value="false">{tx(isEn, "Mute", "Mute (మ్యూట్)")}</option>
                                 {NOTIFICATION_SOUNDS.map(sc => (
                                   <option key={sc.id} value={sc.id}>{sc.name}</option>
                                 ))}
@@ -18456,7 +18989,7 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                     <div className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                          రోజువారీ యాడ్స్ పరిమితి (Daily Ad Limit Per User)
+                          {tx(isEn, "Daily Ad Limit Per User", "రోజువారీ యాడ్స్ పరిమితి (Daily Ad Limit Per User)")}
                         </label>
                         <select
                           className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-700 focus:border-indigo-500 outline-none"
@@ -18467,13 +19000,13 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                             try { localStorage.setItem("e_vedhika_ad_config", JSON.stringify(updatedAds)); } catch (err) {}
                             await setDoc(doc(db, "site_settings", "home_page"), { ads: updatedAds }, { merge: true }).catch(() => {});
                             await setDoc(doc(db, "settings", "site_config"), { ads: updatedAds }, { merge: true }).catch(() => {});
-                            addToast(`రోజువారీ యాడ్స్ పరిమితి ${e.target.value} కి మార్చబడింది`);
+                            addToast(tx(isEn, `Daily ad limit updated to ${e.target.value}`, `రోజువారీ యాడ్స్ పరిమితి ${e.target.value} కి మార్చబడింది`));
                           }}
                         >
-                          <option value={2}>2 Ads / Day (చాలా తక్కువ)</option>
-                          <option value={3}>3 Ads / Day (తక్కువ - Recommended)</option>
-                          <option value={5}>5 Ads / Day (సాధారణం)</option>
-                          <option value={8}>8 Ads / Day (అధికం)</option>
+                          <option value={2}>{tx(isEn, "2 Ads / Day (Very Low)", "2 Ads / Day (చాలా తక్కువ)")}</option>
+                          <option value={3}>{tx(isEn, "3 Ads / Day (Low - Recommended)", "3 Ads / Day (తక్కువ - Recommended)")}</option>
+                          <option value={5}>{tx(isEn, "5 Ads / Day (Normal)", "5 Ads / Day (సాధారణం)")}</option>
+                          <option value={8}>{tx(isEn, "8 Ads / Day (High)", "8 Ads / Day (అధికం)")}</option>
                         </select>
                       </div>
 
@@ -18492,7 +19025,7 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                               addToast(
                                 e.target.checked
                                   ? "Third-Party MultiTag Enabled (12h Cooldown)"
-                                  : "Third-Party Pop/MultiTag Ads Disabled (పాప్-అప్ యాడ్స్ ఆపివేయబడ్డాయి)"
+                                  : tx(isEn, "Third-Party Pop/MultiTag Ads Disabled", "Third-Party Pop/MultiTag Ads Disabled (పాప్-అప్ యాడ్స్ ఆపివేయబడ్డాయి)")
                               );
                             }}
                           />
@@ -18501,29 +19034,29 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                           </span>
                         </label>
                         <p className="text-[10px] text-slate-500 mt-1 pl-6">
-                          ఆఫ్‌లో ఉంటే పాప్-అప్ / విగ్నెట్ యాడ్స్ రావు (Google AdSense మాత్రమే సురక్షితంగా పనిచేస్తుంది).
+                          {tx(isEn, "When off, pop-up/vignette ads are disabled (only Google AdSense stays active).", "ఆఫ్‌లో ఉంటే పాప్-అప్ / విగ్నెట్ యాడ్స్ రావు (Google AdSense మాత్రమే సురక్షితంగా పనిచేస్తుంది).")}
                         </p>
                       </div>
                     </div>
 
                     <div className="pt-4 border-t border-slate-100">
                       <div className="flex items-center justify-between mb-2">
-                        <label className="block text-xs font-bold text-slate-700">Mute Ads Temporarily (తాత్కాలికంగా యాడ్స్ నిలిపివేత)</label>
+                        <label className="block text-xs font-bold text-slate-700">{tx(isEn, "Mute Ads Temporarily", "Mute Ads Temporarily (తాత్కాలికంగా యాడ్స్ నిలిపివేత)")}</label>
                         {adMuteRemaining > 0 && (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 text-amber-600 border border-amber-500/20 text-[11px] font-extrabold rounded-full animate-pulse">
                             <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                            మ్యూట్ యాక్టివ్: {Math.floor(adMuteRemaining / 60)}m {adMuteRemaining % 60}s
+                            {tx(isEn, "Mute Active", "మ్యూట్ యాక్టివ్")}: {Math.floor(adMuteRemaining / 60)}m {adMuteRemaining % 60}s
                           </span>
                         )}
                       </div>
                       <p className="text-[11px] text-slate-500 mb-3">
-                        ఎంచుకున్న సమయం వరకు వెబ్‌సైట్‌లో ఎటువంటి ప్రకటనలు (Google AdSense / Custom Ads) కనిపించవు.
+                        {tx(isEn, "All ads (Google AdSense / Custom Ads) will be hidden across the website for the selected duration.", "ఎంచుకున్న సమయం వరకు వెబ్‌సైట్‌లో ఎటువంటి ప్రకటనలు (Google AdSense / Custom Ads) కనిపించవు.")}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {[
-                          { label: '5 Minutes (5 నిమి)', minutes: 5, ms: 5 * 60 * 1000 },
+                          { label: '5 Minutes', minutes: 5, ms: 5 * 60 * 1000 },
                           { label: '15 Minutes', minutes: 15, ms: 15 * 60 * 1000 },
-                          { label: '1 Hour (1 గంట)', minutes: 60, ms: 60 * 60 * 1000 },
+                          { label: '1 Hour', minutes: 60, ms: 60 * 60 * 1000 },
                           { label: 'Half Day (12h)', minutes: 720, ms: 12 * 60 * 60 * 1000 },
                           { label: '1 Day (24h)', minutes: 1440, ms: 24 * 60 * 60 * 1000 },
                         ].map(duration => (
@@ -18538,7 +19071,7 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                               try { localStorage.setItem("e_vedhika_ad_config", JSON.stringify(updatedAds)); } catch (err) {}
                               await setDoc(doc(db, "site_settings", "home_page"), { ads: updatedAds }, { merge: true }).catch(() => {});
                               await setDoc(doc(db, "settings", "site_config"), { ads: updatedAds }, { merge: true }).catch(() => {});
-                              addToast(`యాడ్స్ ${duration.label} పాటు నిలిపివేయబడ్డాయి (Ads muted for ${duration.label})`);
+                              addToast(tx(isEn, `Ads muted for ${duration.label}`, `యాడ్స్ ${duration.label} పాటు నిలిపివేయబడ్డాయి`));
                             }}
                             className="px-3 py-2 bg-slate-100 hover:bg-amber-100 hover:text-amber-800 text-slate-700 text-xs font-bold rounded-xl transition-all shadow-xs active:scale-95"
                           >
@@ -18554,21 +19087,25 @@ Respond dynamically, constructively, and concisely in Telugu or English dependin
                             try { localStorage.setItem("e_vedhika_ad_config", JSON.stringify(updatedAds)); } catch (err) {}
                             await setDoc(doc(db, "site_settings", "home_page"), { ads: updatedAds }, { merge: true }).catch(() => {});
                             await setDoc(doc(db, "settings", "site_config"), { ads: updatedAds }, { merge: true }).catch(() => {});
-                            addToast("మ్యూట్ రద్దు చేయబడింది, యాడ్స్ ప్రారంభమయ్యాయి (Mute cancelled)");
+                            addToast(tx(isEn, "Mute cancelled; ads resumed.", "మ్యూట్ రద్దు చేయబడింది, యాడ్స్ ప్రారంభమయ్యాయి (Mute cancelled)"));
                           }}
                           className="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold rounded-xl transition-all shadow-xs active:scale-95 flex items-center gap-1.5"
                         >
-                          Cancel Mute (మ్యూట్ రద్దు)
+                          {tx(isEn, "Cancel Mute", "Cancel Mute (మ్యూట్ రద్దు)")}
                         </button>
                       </div>
                       {adMuteRemaining > 0 && siteConfig?.ads?.globalAdsMutedUntil && (
                         <div className="mt-3 p-3 bg-amber-50/80 border border-amber-200 rounded-xl text-xs font-medium text-amber-900 flex items-center justify-between">
                           <div>
-                            <span className="font-black text-amber-800">🛑 యాడ్స్ నిలిపివేయబడ్డాయి:</span>{" "}
-                            ఇంకా <strong>{Math.floor(adMuteRemaining / 60)} నిమిషాల {adMuteRemaining % 60} సెకన్లు</strong> మిగిలి ఉన్నాయి.
+                            <span className="font-black text-amber-800">{tx(isEn, "Ads Muted:", "🛑 యాడ్స్ నిలిపివేయబడ్డాయి:")}</span>{" "}
+                            {tx(
+                              isEn,
+                              `${Math.floor(adMuteRemaining / 60)}m ${adMuteRemaining % 60}s remaining.`,
+                              `ఇంకా ${Math.floor(adMuteRemaining / 60)} నిమిషాల ${adMuteRemaining % 60} సెకన్లు మిగిలి ఉన్నాయి.`,
+                            )}
                           </div>
                           <span className="text-[10px] text-amber-700 font-mono">
-                            ముగిసే సమయం: {new Date(siteConfig.ads.globalAdsMutedUntil).toLocaleTimeString('en-IN')}
+                            {tx(isEn, "Ends at", "ముగిసే సమయం")}: {new Date(siteConfig.ads.globalAdsMutedUntil).toLocaleTimeString('en-IN')}
                           </span>
                         </div>
                       )}
@@ -19336,7 +19873,7 @@ function SmartAssistant({
               <Loader2 className="animate-spin" size={18} />
             ) : (
               <>
-                <span>అడుగు</span>
+                <span>{getSiteLang() === "en" ? "Ask" : "అడుగు"}</span>
                 <Send size={16} />
               </>
             )}
@@ -19354,12 +19891,12 @@ function SmartAssistant({
 }
 
 const POST_REACTIONS = [
-  { emoji: "❤️", label: "ఇష్టం", color: "text-rose-500", bg: "hover:bg-rose-50", fill: "fill-rose-500" },
-  { emoji: "👍", label: "లైక్", color: "text-blue-600", bg: "hover:bg-blue-50", fill: "fill-blue-600" },
-  { emoji: "👏", label: "అభినందనలు", color: "text-amber-500", bg: "hover:bg-amber-50", fill: "fill-amber-500" },
-  { emoji: "🔥", label: "సూపర్", color: "text-orange-500", bg: "hover:bg-orange-50", fill: "fill-orange-500" },
-  { emoji: "💡", label: "ఉపయోగకరం", color: "text-yellow-600", bg: "hover:bg-yellow-50", fill: "fill-yellow-600" },
-  { emoji: "🙏", label: "ధన్యవాదాలు", color: "text-emerald-600", bg: "hover:bg-emerald-50", fill: "fill-emerald-600" },
+  { emoji: "❤️", label: "Love", labelTe: "ఇష్టం", color: "text-rose-500", bg: "hover:bg-rose-50", fill: "fill-rose-500" },
+  { emoji: "👍", label: "Like", labelTe: "లైక్", color: "text-blue-600", bg: "hover:bg-blue-50", fill: "fill-blue-600" },
+  { emoji: "👏", label: "Congrats", labelTe: "అభినందనలు", color: "text-amber-500", bg: "hover:bg-amber-50", fill: "fill-amber-500" },
+  { emoji: "🔥", label: "Super", labelTe: "సూపర్", color: "text-orange-500", bg: "hover:bg-orange-50", fill: "fill-orange-500" },
+  { emoji: "💡", label: "Helpful", labelTe: "ఉపయోగకరం", color: "text-yellow-600", bg: "hover:bg-yellow-50", fill: "fill-yellow-600" },
+  { emoji: "🙏", label: "Thanks", labelTe: "ధన్యవాదాలు", color: "text-emerald-600", bg: "hover:bg-emerald-50", fill: "fill-emerald-600" },
 ];
 
 function playInteractionSound(type: "like" | "comment" | "pop" | "reaction" = "like") {
@@ -19514,7 +20051,7 @@ function UsersListPopover({
       <div className="overflow-y-auto p-2 space-y-1.5 custom-scrollbar flex-1 max-h-[240px]">
         {usersList.length === 0 && anonymousCount === 0 && (
           <p className="text-slate-400 text-xs font-bold text-center py-5">
-            ఎవరూ లేరు (No users found)
+            {getSiteLang() === "en" ? "No users found" : "ఎవరూ లేరు (No users found)"}
           </p>
         )}
         {anonymousCount > 0 && (
@@ -19636,7 +20173,7 @@ function UsersListModal({
         <div className="overflow-y-auto p-2.5 space-y-1.5 custom-scrollbar flex-1">
           {usersList.length === 0 && anonymousCount === 0 && (
             <p className="text-slate-400 text-xs font-bold text-center py-6">
-              ఎవరూ లేరు (No users found)
+              {getSiteLang() === "en" ? "No users found" : "ఎవరూ లేరు (No users found)"}
             </p>
           )}
           {anonymousCount > 0 && (
@@ -19715,17 +20252,22 @@ function ToolLoginGateCard({
   onLogin: () => void;
   onOpenDsr: () => void;
 }) {
+  const { isEn } = useSiteLang();
   return (
     <div className="max-w-xl mx-auto my-10 bg-white rounded-[32px] p-8 sm:p-12 border border-slate-200 shadow-xl text-center flex flex-col items-center">
       <div className="w-16 h-16 rounded-2xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center mb-5 shadow-sm">
         <Lock size={32} />
       </div>
       <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-2">
-        {title} ఉపయోగించడానికి లాగిన్ అవ్వండి
+        {tx(isEn, `Sign in to use ${title}`, `${title} ఉపయోగించడానికి లాగిన్ అవ్వండి`)}
       </h3>
       <p className="text-slate-500 font-medium text-xs sm:text-sm mb-6 max-w-md leading-relaxed">
         {description ||
-          "ఈ డిజిటల్ టూల్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. DSR Analyzer టూల్ లాగిన్ లేకుండానే ఉచితంగా అందుబాటులో ఉంది."}
+          tx(
+            isEn,
+            "Please sign in with your account to access this digital tool. The DSR Analyzer tool remains free to use without signing in.",
+            "ఈ డిజిటల్ టూల్ ఉపయోగించడానికి దయచేసి మీ ఖాతాతో సైన్ ఇన్ అవ్వండి. DSR Analyzer టూల్ లాగిన్ లేకుండానే ఉచితంగా అందుబాటులో ఉంది.",
+          )}
       </p>
       <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
         <button
@@ -19733,14 +20275,14 @@ function ToolLoginGateCard({
           onClick={onLogin}
           className="w-full sm:w-auto px-6 py-3 bg-[#0d3b66] hover:bg-[#082440] text-white font-black text-xs sm:text-sm rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Key size={16} /> లాగిన్ / సైన్ ఇన్ అవ్వండి
+          <Key size={16} /> {tx(isEn, "Login / Sign In", "లాగిన్ / సైన్ ఇన్ అవ్వండి")}
         </button>
         <button
           type="button"
           onClick={onOpenDsr}
           className="w-full sm:w-auto px-5 py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
-          ✓ DSR Analyzer (Free) కి వెళ్లండి
+          {tx(isEn, "Open DSR Analyzer (Free)", "✓ DSR Analyzer (Free) కి వెళ్లండి")}
         </button>
       </div>
     </div>
@@ -20193,7 +20735,9 @@ function DigitalWorkspaceSection({
                 Comprehensive Tool Documentation & Reference
               </span>
               <h3 className="text-base sm:text-lg font-black text-slate-900 mt-1.5">
-                మన పంచాయతీ ఆన్‌లైన్ టూల్స్ - సంపూర్ణ వినియోగ మార్గదర్శిని (Workspace Tools Documentation)
+                {lang === "en"
+                  ? "Mana Panchayath Online Tools — Complete User Guide"
+                  : "మన పంచాయతీ ఆన్‌లైన్ టూల్స్ - సంపూర్ణ వినియోగ మార్గదర్శిని (Workspace Tools Documentation)"}
               </h3>
             </div>
             <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200">
@@ -20201,31 +20745,49 @@ function DigitalWorkspaceSection({
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
-            గ్రామ పంచాయతీ కార్యదర్శులు, ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు, టెక్నికల్ అసిస్టెంట్లు, సర్పంచులు మరియు గ్రామ పంచాయతీ సిబ్బంది తమ రోజువారీ పరిపాలనా నివేదికలను వేగంగా, ఎలాంటి మాన్యువల్ క్యాలిక్యులేషన్ తప్పులు లేకుండా రూపొందించుకోవడానికి ఈ-వేదిక (E-Vedhika) ఈ క్రింది ఆటోమేషన్ టూల్స్‌ను అందిస్తోంది:
+            {lang === "en"
+              ? "E-Vedhika provides the following automation tools so Gram Panchayat Secretaries, e-Panchayat Computer Operators, Technical Assistants, and Sarpanches can prepare administrative reports quickly with zero manual calculation errors:"
+              : "గ్రామ పంచాయతీ కార్యదర్శులు, ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు, టెక్నికల్ అసిస్టెంట్లు, సర్పంచులు మరియు గ్రామ పంచాయతీ సిబ్బంది తమ రోజువారీ పరిపాలనా నివేదికలను వేగంగా, ఎలాంటి మాన్యువల్ క్యాలిక్యులేషన్ తప్పులు లేకుండా రూపొందించుకోవడానికి ఈ-వేదిక (E-Vedhika) ఈ క్రింది ఆటోమేషన్ టూల్స్‌ను అందిస్తోంది:"}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
-              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">1. డైలీ DSR & అటెండెన్స్ అనలైజర్ (Daily DSR Analyzer)</h4>
+              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">
+                {lang === "en" ? "1. Daily DSR & Attendance Analyzer" : "1. డైలీ DSR & అటెండెన్స్ అనలైజర్ (Daily DSR Analyzer)"}
+              </h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                మన పంచాయతీ పోర్టల్ నుండి డౌన్‌లోడ్ చేసిన DSR/Attendance ఎక్సెల్ లేదా HTML ఫైల్‌ను అప్‌లోడ్ చేయగానే మండలాల వారీగా 6-7 AM, 7-8 AM, 8-9 AM, Before 9 AM %, After 11 AM %, Leave, Meeting, Not Reported మరియు DSR Status గణాంకాలను విశ్లేషించి Master Excel & A4 PDF రిపోర్టులను అందిస్తుంది.
+                {lang === "en"
+                  ? "Upload the DSR/Attendance Excel or HTML file downloaded from the Mana Panchayath portal to instantly analyze mandal-wise 6-7 AM, 7-8 AM, 8-9 AM, Before 9 AM %, After 11 AM %, Leave, Meeting, Not Reported, and DSR Status stats with Master Excel & A4 PDF exports."
+                  : "మన పంచాయతీ పోర్టల్ నుండి డౌన్‌లోడ్ చేసిన DSR/Attendance ఎక్సెల్ లేదా HTML ఫైల్‌ను అప్‌లోడ్ చేయగానే మండలాల వారీగా 6-7 AM, 7-8 AM, 8-9 AM, Before 9 AM %, After 11 AM %, Leave, Meeting, Not Reported మరియు DSR Status గణాంకాలను విశ్లేషించి Master Excel & A4 PDF రిపోర్టులను అందిస్తుంది."}
               </p>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
-              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">2. మల్టీ-డే హాజరు విశ్లేషణ (Multi-Day Attendance Consolidator)</h4>
+              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">
+                {lang === "en" ? "2. Multi-Day Attendance Consolidator" : "2. మల్టీ-డే హాజరు విశ్లేషణ (Multi-Day Attendance Consolidator)"}
+              </h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                వారం లేదా నెల రోజుల (30 రోజుల వరకు) డైలీ అటెండెన్స్ ఎక్సెల్ ఫైళ్లను ఒకేసారి అప్‌లోడ్ చేస్తే, ప్రతి గ్రామ పంచాయతీ వారీగా మొత్తం హాజరైన రోజులు, సెలవులు, మీటింగ్‌లు మరియు నెలవారీ హాజరు శాతాన్ని (Attendance %) కన్సాలిడేట్ చేస్తుంది.
+                {lang === "en"
+                  ? "Upload multiple daily attendance Excel files (weekly or up to 30 days) at once to consolidate total present days, leaves, meetings, and monthly Attendance % for every Gram Panchayat."
+                  : "వారం లేదా నెల రోజుల (30 రోజుల వరకు) డైలీ అటెండెన్స్ ఎక్సెల్ ఫైళ్లను ఒకేసారి అప్‌లోడ్ చేస్తే, ప్రతి గ్రామ పంచాయతీ వారీగా మొత్తం హాజరైన రోజులు, సెలవులు, మీటింగ్‌లు మరియు నెలవారీ హాజరు శాతాన్ని (Attendance %) కన్సాలిడేట్ చేస్తుంది."}
               </p>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
-              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">3. మాసాంతపు యాక్టివిటీ రిపోర్ట్ (MAS GP Matrix Formatter)</h4>
+              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">
+                {lang === "en" ? "3. Monthly Activity Report (MAS GP Matrix Formatter)" : "3. మాసాంతపు యాక్టివిటీ రిపోర్ట్ (MAS GP Matrix Formatter)"}
+              </h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                మండల మరియు గ్రామ పంచాయతీ స్థాయిలో మాసాంతపు ఈ-పంచాయతీ కార్యకలాపాల (Monthly Activity Status) పురోగతిని విశ్లేషించి, జీరో ఎంట్రీ లేదా పెండింగ్ ఉన్న గ్రామ పంచాయతీలను తక్షణమే గుర్తిస్తుంది.
+                {lang === "en"
+                  ? "Analyze Mandal and GP level Monthly Activity Status (MAS) progress and immediately identify zero-entry or pending Gram Panchayats."
+                  : "మండల మరియు గ్రామ పంచాయతీ స్థాయిలో మాసాంతపు ఈ-పంచాయతీ కార్యకలాపాల (Monthly Activity Status) పురోగతిని విశ్లేషించి, జీరో ఎంట్రీ లేదా పెండింగ్ ఉన్న గ్రామ పంచాయతీలను తక్షణమే గుర్తిస్తుంది."}
               </p>
             </div>
             <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-1.5">
-              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">4. GPDP బడ్జెట్ కేటాయింపు & ఎక్సెల్ మెర్జర్ (GPDP & Excel Merger)</h4>
+              <h4 className="text-xs sm:text-sm font-black text-[#0d3b66]">
+                {lang === "en" ? "4. GPDP Budget Allocation & Excel Merger" : "4. GPDP బడ్జెట్ కేటాయింపు & ఎక్సెల్ మెర్జర్ (GPDP & Excel Merger)"}
+              </h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                15వ ఆర్థిక సంఘం Tied (60% - పారిశుద్ధ్యం 30% & తాగునీరు 30%) మరియు Untied (40%) నిబంధనల ప్రకారం GPDP వార్షిక బడ్జెట్ ప్రణాళికను రూపొందించడానికి, అలాగే పదుల సంఖ్యలోని GP ఎక్సెల్ ఫైళ్లను ఒకే మాస్టర్ షీట్‌గా కలపడానికి ఉపయోగపడతాయి.
+                {lang === "en"
+                  ? "Prepare annual GPDP budget plans per 15th Finance Commission Tied (60%: Sanitation 30% & Drinking Water 30%) and Untied (40%) norms, and merge dozens of GP Excel workbooks into a single master file."
+                  : "15వ ఆర్థిక సంఘం Tied (60% - పారిశుద్ధ్యం 30% & తాగునీరు 30%) మరియు Untied (40%) నిబంధనల ప్రకారం GPDP వార్షిక బడ్జెట్ ప్రణాళికను రూపొందించడానికి, అలాగే పదుల సంఖ్యలోని GP ఎక్సెల్ ఫైళ్లను ఒకే మాస్టర్ షీట్‌గా కలపడానికి ఉపయోగపడతాయి."}
               </p>
             </div>
           </div>
@@ -20254,10 +20816,10 @@ function DigitalWorkspaceSection({
                       triggerYouTubeTutorial(activeTool, currentToolObj?.title);
                     }}
                     className="flex items-center gap-1.5 px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors font-bold text-xs sm:text-sm shadow-sm cursor-pointer"
-                    title="యూట్యూబ్ ట్యుటోరియల్ వీడియో చూడండి"
+                    title={lang === "en" ? "Watch YouTube Tutorial Video" : "యూట్యూబ్ ట్యుటోరియల్ వీడియో చూడండి"}
                   >
                     <Youtube size={16} />
-                    <span>వాచ్ ట్యుటోరియల్</span>
+                    <span>{lang === "en" ? "Watch Tutorial" : "వాచ్ ట్యుటోరియల్"}</span>
                   </button>
                   <button
                     onClick={() => {
@@ -20290,7 +20852,7 @@ function DigitalWorkspaceSection({
             <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-24 relative">
               {(!user || user.isAnonymous) && activeTool !== "dsr" ? (
                 <ToolLoginGateCard
-                  title={tools.find((t) => t.id === activeTool)?.title || "ఈ టూల్"}
+                  title={tools.find((t) => t.id === activeTool)?.title || (lang === "en" ? "This Tool" : "ఈ టూల్")}
                   onLogin={() => window.dispatchEvent(new Event("open-login-modal"))}
                   onOpenDsr={() => setActiveTool("dsr")}
                 />
@@ -20568,6 +21130,7 @@ function FormsHub({
 }
 
 function DirectorySection({ allUsers }: { allUsers: UserProfile[] }) {
+  const { isEn } = useSiteLang();
   const [q, setQ] = useState("");
   const [distFilter, setDistFilter] = useState("");
   const [mandalFilter, setMandalFilter] = useState("");
@@ -20606,13 +21169,15 @@ function DirectorySection({ allUsers }: { allUsers: UserProfile[] }) {
           <Users size={100} />
         </div>
         <h2 className="text-3xl font-black text-primary mb-2 flex items-center gap-3">
-           సభ్యుల డైరెక్టరీ{" "}
-          <span className="text-slate-400 text-sm font-bold">
-            (Member Directory)
-          </span>
+          {tx(isEn, "Member Directory", "సభ్యుల డైరెక్టరీ")}{" "}
+          {!isEn && (
+            <span className="text-slate-400 text-sm font-bold">
+              (Member Directory)
+            </span>
+          )}
         </h2>
         <p className="text-sm font-bold text-slate-500">
-          పంచాయతీ రాజ్ మరియు గ్రామీణాభివృద్ధి అధికారుల వివరాలు.
+          {tx(isEn, "Directory of Panchayat Raj & Rural Development officials and staff.", "పంచాయతీ రాజ్ మరియు గ్రామీణాభివృద్ధి అధికారుల వివరాలు.")}
         </p>
 
         <div className="mt-8 flex flex-col md:flex-row items-center gap-4">
@@ -20620,7 +21185,7 @@ function DirectorySection({ allUsers }: { allUsers: UserProfile[] }) {
             <Search size={20} className="text-slate-400" />
             <input
               type="text"
-              placeholder="పేరు లేదా పోస్ట్ ద్వారా వెతకండి (Search by name or post...)"
+              placeholder={tx(isEn, "Search by name or designation...", "పేరు లేదా పోస్ట్ ద్వారా వెతకండి (Search by name or post...)")}
               className="!bg-transparent !border-none !p-0 !m-0 focus:!ring-0 text-sm w-full font-bold text-primary placeholder:text-slate-400"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -20636,7 +21201,7 @@ function DirectorySection({ allUsers }: { allUsers: UserProfile[] }) {
               }}
               className="bg-white px-4 py-3 rounded-2xl border border-slate-200 text-[11px] font-black uppercase tracking-wider outline-none focus:ring-2 focus:ring-primary/20 transition-all min-w-[140px]"
             >
-              <option value="">అన్ని జిల్లాలు (All Districts)</option>
+              <option value="">{tx(isEn, "All Districts", "అన్ని జిల్లాలు (All Districts)")}</option>
               {districts.map((d) => (
                 <option key={d} value={d}>
                   {d}
@@ -20649,7 +21214,7 @@ function DirectorySection({ allUsers }: { allUsers: UserProfile[] }) {
               disabled={!distFilter}
               className="bg-white px-4 py-3 rounded-2xl border border-slate-200 text-[11px] font-black uppercase tracking-wider outline-none focus:ring-2 focus:ring-primary/20 transition-all min-w-[140px] disabled:opacity-50"
             >
-              <option value="">మండలం వారీగా (Mandal Wise)</option>
+              <option value="">{tx(isEn, "Mandal Wise (All)", "మండలం వారీగా (Mandal Wise)")}</option>
               {mandals.map((m) => (
                 <option key={m} value={m}>
                   {m}
@@ -20910,7 +21475,7 @@ function MultiDayAnalyzer({
     const files = Array.from(e.target.files) as File[];
     if (files.length === 0) return;
 
-    if (requireLoginAlert(user, "Multi-Day Attendance Analyzer ఉపయోగించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.")) return;
+    if (requireLoginAlert(user, getSiteLang() === "en" ? "Please sign in with your account to use the Multi-Day Attendance Analyzer." : "Multi-Day Attendance Analyzer ఉపయోగించడానికి దయచేసి మీ ఖాతాతో లాగిన్ అవ్వండి.")) return;
 
     setIsAnalyzing(true);
     await loadHeavyModules();
@@ -21265,7 +21830,7 @@ function MultiDayAnalyzer({
       wb,
       `MultiDay_Combined_Raw_${new Date().toLocaleDateString()}.xlsx`,
     );
-    addToast("మొత్తం కలిపిన Raw డేటా డౌన్లోడ్ అవుతోంది...");
+    addToast(tx(getSiteLang() === "en", "Downloading combined raw data...", "మొత్తం కలిపిన Raw డేటా డౌన్లోడ్ అవుతోంది..."));
   };
 
   const downloadRawPdf = async () => {
@@ -21313,7 +21878,7 @@ function MultiDayAnalyzer({
       wb,
       `MultiDay_Mandal_Summary_${new Date().toLocaleDateString()}.xlsx`,
     );
-    addToast("మండల్ అటెండెన్స్ సమ్మరీ డౌన్లోడ్ అవుతోంది...");
+    addToast(tx(getSiteLang() === "en", "Downloading mandal attendance summary...", "మండల్ అటెండెన్స్ సమ్మరీ డౌన్లోడ్ అవుతోంది..."));
   };
 
   const downloadGPSummary = async () => {
@@ -21414,7 +21979,7 @@ function MultiDayAnalyzer({
       wb,
       `MultiDay_GP_Comparative_${new Date().toLocaleDateString()}.xlsx`,
     );
-    addToast("GP వైజ్ కంపారిటివ్ రిపోర్ట్ డౌన్లోడ్ అవుతోంది...");
+    addToast(tx(getSiteLang() === "en", "Downloading GP-wise comparative report...", "GP వైజ్ కంపారిటివ్ రిపోర్ట్ డౌన్లోడ్ అవుతోంది..."));
   };
 
   const downloadMultiPdf = async () => {
@@ -22131,7 +22696,7 @@ function DSRAnalyzer({
         if (allRows.length === 0) {
           setIsProcessing(false);
           setUploadProgress(0);
-          addToast("క్షమించండి! ఫైల్ ఖాళీగా ఉంది లేదా చదవడం కుదరలేదు.");
+          addToast(tx(getSiteLang() === "en", "Sorry! The file is empty or could not be read.", "క్షమించండి! ఫైల్ ఖాళీగా ఉంది లేదా చదవడం కుదరలేదు."));
           return;
         }
         setUploadProgress(70);
@@ -22189,7 +22754,7 @@ function DSRAnalyzer({
           setIsProcessing(false);
           setUploadProgress(0);
           addToast(
-            "క్షమించండి! మీ ఫైల్‌లో 'Mandal Name' మరియు 'Panchayat Name' కాలమ్స్ దొరకలేదు.",
+            tx(getSiteLang() === "en", "Sorry! Could not find 'Mandal Name' and 'Panchayat Name' columns in your file.", "క్షమించండి! మీ ఫైల్‌లో 'Mandal Name' మరియు 'Panchayat Name' కాలమ్స్ దొరకలేదు."),
           );
           return;
         }
@@ -22586,7 +23151,7 @@ function DSRAnalyzer({
           setIsProcessing(false);
           setUploadProgress(0);
           addToast(
-            "ప్రాసెస్ చేయబడింది, కానీ డేటా ఏమీ దొరకలేదు. ఫైల్ ఫార్మార్ట్ ఒకసారి చూడండి.",
+            tx(getSiteLang() === "en", "Processed, but no matching data was found. Please check the file format.", "ప్రాసెస్ చేయబడింది, కానీ డేటా ఏమీ దొరకలేదు. ఫైల్ ఫార్మార్ట్ ఒకసారి చూడండి."),
           );
           return;
         }
@@ -22659,21 +23224,21 @@ function DSRAnalyzer({
           setUploadProgress(0);
         }, 500);
         addToast(
-          `విజయవంతంగా ప్రాసెస్ చేయబడింది! ${processed.length} గ్రామ పంచాయతీలు దొరికాయి.`,
+          tx(getSiteLang() === "en", `Processed successfully! Found ${processed.length} Grama Panchayats.`, `విజయవంతంగా ప్రాసెస్ చేయబడింది! ${processed.length} గ్రామ పంచాయతీలు దొరికాయి.`),
         );
       } catch (err) {
         console.error("DSR Processing Error:", err);
         setIsProcessing(false);
         setUploadProgress(0);
         addToast(
-          "ఫైల్ ప్రాసెస్ చేయడంలో లోపం సంభవించింది. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+          tx(getSiteLang() === "en", "An error occurred while processing the file. Please try again.", "ఫైల్ ప్రాసెస్ చేయడంలో లోపం సంభవించింది. దయచేసి మళ్ళీ ప్రయత్నించండి."),
         );
       }
     };
     reader.onerror = () => {
       setIsProcessing(false);
       setUploadProgress(0);
-      addToast("ఫైల్ చదవడంలో లోపం సంభవించింది.");
+      addToast(tx(getSiteLang() === "en", "Error reading the file.", "ఫైల్ చదవడంలో లోపం సంభవించింది."));
     };
     reader.readAsArrayBuffer(file);
   };
@@ -22752,7 +23317,7 @@ function DSRAnalyzer({
       wb,
       `Report_Mandal_wise_Status_PS_Attendance_${reportDate.replace(/\./g, "-")}.xlsx`,
     );
-    addToast("మండల్ వారీ అటెండెన్స్ ఎక్సెల్ రిపోర్ట్ డౌన్లోడ్ అవుతోంది...");
+    addToast(tx(getSiteLang() === "en", "Downloading mandal-wise attendance Excel report...", "మండల్ వారీ అటెండెన్స్ ఎక్సెల్ రిపోర్ట్ డౌన్లోడ్ అవుతోంది..."));
   };
 
   const downloadFullReport = async () => {
@@ -22822,7 +23387,7 @@ function DSRAnalyzer({
       wb,
       `Report_GP_wise_Status_PS_Attendance_${reportDate.replace(/\./g, "-")}.xlsx`,
     );
-    addToast("గ్రామ పంచాయతీల వారీ ఎక్సెల్ రిపోర్ట్ డౌన్లోడ్ అవుతోంది...");
+    addToast(tx(getSiteLang() === "en", "Downloading Grama Panchayat-wise Excel report...", "గ్రామ పంచాయతీల వారీ ఎక్సెల్ రిపోర్ట్ డౌన్లోడ్ అవుతోంది..."));
   };
 
   const downloadRawExcel = async () => {
@@ -22835,7 +23400,7 @@ function DSRAnalyzer({
       wb,
       `Original_Raw_File_${new Date().toLocaleDateString()}.xlsx`,
     );
-    addToast("ఒరిజినల్ Raw ఫైల్ (Excel) డౌన్లోడ్ అవుతోంది...");
+    addToast(tx(getSiteLang() === "en", "Downloading original raw Excel file...", "ఒరిజినల్ Raw ఫైల్ (Excel) డౌన్లోడ్ అవుతోంది..."));
   };
 
   const downloadRawPdf = async () => {
@@ -22845,7 +23410,7 @@ function DSRAnalyzer({
   const exportMandalSummaryPDF = async () => {
     await loadHeavyModules();
     if (mandalSummaries.length === 0 && data.length === 0) {
-      addToast("PDF జనరేట్ చేయడానికి ఎలాంటి డేటా అందుబాటులో లేదు!");
+      addToast(tx(getSiteLang() === "en", "No data available to generate PDF!", "PDF జనరేట్ చేయడానికి ఎలాంటి డేటా అందుబాటులో లేదు!"));
       return;
     }
 
@@ -23022,7 +23587,7 @@ function DSRAnalyzer({
     });
 
     doc.save(`Mandal_Summary_Report_${reportDate.replace(/\./g, "-")}.pdf`);
-    addToast("మండల్ సమ్మరీ PDF రిపోర్ట్ విజయవంతంగా డౌన్‌లోడ్ అయింది!");
+    addToast(tx(getSiteLang() === "en", "Mandal Summary PDF report downloaded successfully!", "మండల్ సమ్మరీ PDF రిపోర్ట్ విజయవంతంగా డౌన్‌లోడ్ అయింది!"));
   };
 
   const exportSingleMandalPDF = async (mandalObj: any) => {
@@ -23098,7 +23663,7 @@ function DSRAnalyzer({
     });
 
     doc.save(`${mandalObj.mandal}_Mandal_GP_Report_${reportDate.replace(/\./g, "-")}.pdf`);
-    addToast(`${mandalObj.mandal} మండ్ల GP సమ్మరీ PDF ప్రింట్ అయింది!`);
+    addToast(tx(getSiteLang() === "en", `${mandalObj.mandal} Mandal GP Summary PDF downloaded!`, `${mandalObj.mandal} మండ్ల GP సమ్మరీ PDF ప్రింట్ అయింది!`));
   };
 
   const copyTableToClipboard = () => {
@@ -23448,28 +24013,28 @@ function DSRAnalyzer({
                 <button
                   onClick={downloadMandalReport}
                   className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-md hover:shadow-lg active:scale-95 transition-all"
-                  title="మండలాల వారీ 20 కాలమ్ల ఎక్సెల్ రిపోర్ట్ డౌన్‌లోడ్ చేయండి"
+                  title={getSiteLang() === "en" ? "Download 20-Column Mandal Excel Report" : "మండలాల వారీ 20 కాలమ్ల ఎక్సెల్ రిపోర్ట్ డౌన్‌లోడ్ చేయండి"}
                 >
                   <Download size={14} /> Mandal Excel
                 </button>
                 <button
                   onClick={downloadFullReport}
                   className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-md hover:shadow-lg active:scale-95 transition-all"
-                  title="గ్రామ పంచాయతీల వారీ 20 కాలమ్ల పూర్తి ఎక్సెల్ రిపోర్ట్ డౌన్‌లోడ్ చేయండి"
+                  title={getSiteLang() === "en" ? "Download Complete 20-Column GP Excel Report" : "గ్రామ పంచాయతీల వారీ 20 కాలమ్ల పూర్తి ఎక్సెల్ రిపోర్ట్ డౌన్‌లోడ్ చేయండి"}
                 >
                   <Download size={14} /> GP Excel
                 </button>
                 <button
                   onClick={downloadRawPdf}
                   className="flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-md hover:shadow-lg active:scale-95 transition-all"
-                  title="అధికారిక PDF రిపోర్ట్ డౌన్‌లోడ్ చేయండి"
+                  title={getSiteLang() === "en" ? "Download Official PDF Report" : "అధికారిక PDF రిపోర్ట్ డౌన్‌లోడ్ చేయండి"}
                 >
-                  <Download size={14} /> PDF రిపోర్ట్
+                  <Download size={14} /> {getSiteLang() === "en" ? "PDF Report" : "PDF రిపోర్ట్"}
                 </button>
                 <button
                   onClick={copyTableToClipboard}
                   className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider shadow-md hover:shadow-lg active:scale-95 transition-all"
-                  title="వాట్సాప్ లేదా ఎక్సెల్ కోసం టేబుల్‌ను క్లిప్‌బోర్డ్‌కి కాపీ చేయండి"
+                  title={getSiteLang() === "en" ? "Copy table to clipboard for WhatsApp or Excel" : "వాట్సాప్ లేదా ఎక్సెల్ కోసం టేబుల్‌ను క్లిప్‌బోర్డ్‌కి కాపీ చేయండి"}
                 >
                   <Copy size={14} /> Copy Table
                 </button>
@@ -23488,7 +24053,7 @@ function DSRAnalyzer({
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  అధికారిక క్లియర్ రిపోర్ట్‌లు (Visual Reports)
+                  {getSiteLang() === "en" ? "Visual Reports" : "అధికారిక క్లియర్ రిపోర్ట్‌లు (Visual Reports)"}
                 </button>
                 <button
                   onClick={() => setViewMode("mandal")}
@@ -24015,8 +24580,9 @@ function toDatetimeLocalString(val: any): string {
 }
 
 async function handleEditPostTimings(post: Post, addToast: (s: string) => void, isAdmin?: boolean) {
+  const isEn = getSiteLang() === "en";
   if (isAdmin === false) {
-    addToast("ఈ ఆప్షన్ కేవలం అడ్మిన్‌కు మాత్రమే అందుబాటులో ఉంది (Admin Only).");
+    addToast(tx(isEn, "This option is available for Admins only.", "ఈ ఆప్షన్ కేవలం అడ్మిన్‌కు మాత్రమే అందుబాటులో ఉంది (Admin Only)."));
     return;
   }
   const currentCreatedMs = getValidTime(post);
@@ -24028,9 +24594,57 @@ async function handleEditPostTimings(post: Post, addToast: (s: string) => void, 
 
   const result = await Swal.fire({
     title: `<div style="font-size: 16px; font-weight: 800; color: #1e293b; display: flex; align-items: center; gap: 8px; justify-content: center;">
-      <span style="color: #d97706;">🕒</span> పోస్ట్ సమయాలు సవరణ (Edit Post Timings)
+      <span style="color: #d97706;">🕒</span> ${tx(isEn, "Edit Post Timings", "పోస్ట్ సమయాలు సవరణ (Edit Post Timings)")}
     </div>`,
-    html: `
+    html: isEn ? `
+      <div style="text-align: left; font-size: 12px; color: #334155; line-height: 1.5; font-family: inherit;">
+        <p style="margin-bottom: 12px; font-size: 11px; color: #64748b;">
+          Admins can override the original publication date and last update timestamps below:
+        </p>
+
+        <div style="margin-bottom: 14px; padding: 12px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px;">
+          <label style="display: block; font-weight: 800; font-size: 11px; text-transform: uppercase; color: #92400e; margin-bottom: 6px;">
+            1. Created / Published Time:
+          </label>
+          <input 
+            id="swal-edit-created-time" 
+            type="datetime-local" 
+            value="${currentCreatedStr}" 
+            style="width: 100%; padding: 8px 10px; border: 1.5px solid #d97706; border-radius: 8px; font-size: 13px; font-weight: 600; color: #0f172a; background: #ffffff; outline: none; box-sizing: border-box;" 
+          />
+          <span style="display: block; font-size: 10px; color: #b45309; margin-top: 4px;">
+            * Primary timestamp shown in the post header (e.g. 05 MAY 2026, 01:37 AM)
+          </span>
+        </div>
+
+        <div style="padding: 12px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px;">
+          <label style="display: block; font-weight: 800; font-size: 11px; text-transform: uppercase; color: #065f46; margin-bottom: 6px;">
+            2. Last Update Time:
+          </label>
+          <input 
+            id="swal-edit-update-time" 
+            type="datetime-local" 
+            value="${currentUpdateStr}" 
+            style="width: 100%; padding: 8px 10px; border: 1.5px solid #059669; border-radius: 8px; font-size: 13px; font-weight: 600; color: #0f172a; background: #ffffff; outline: none; box-sizing: border-box;" 
+          />
+          
+          <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 7px; font-size: 11px; font-weight: 600; color: #1e293b;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="radio" name="swal-update-choice" value="custom" ${hasExistingUpdate ? 'checked' : ''} style="cursor: pointer;" />
+              <span>📅 Use Custom Date Above</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="radio" name="swal-update-choice" value="now" style="cursor: pointer;" />
+              <span>⚡ Set to Now</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <input type="radio" name="swal-update-choice" value="remove" ${!hasExistingUpdate ? 'checked' : ''} style="cursor: pointer;" />
+              <span style="color: #b91c1c;">🚫 Hide / Remove Last Update Badge</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    ` : `
       <div style="text-align: left; font-size: 12px; color: #334155; line-height: 1.5; font-family: inherit;">
         <p style="margin-bottom: 12px; font-size: 11px; color: #64748b;">
           అడ్మిన్ ద్వారా పోస్ట్ ప్రచురణ తేదీ మరియు చివరి అప్‌డేట్ సమయాలను ఇక్కడే మార్చవచ్చు:
@@ -24081,8 +24695,8 @@ async function handleEditPostTimings(post: Post, addToast: (s: string) => void, 
     `,
     focusConfirm: false,
     showCancelButton: true,
-    confirmButtonText: "సేవ్ చేయండి (Save Timings)",
-    cancelButtonText: "రద్దు (Cancel)",
+    confirmButtonText: tx(isEn, "Save Timings", "సేవ్ చేయండి (Save Timings)"),
+    cancelButtonText: tx(isEn, "Cancel", "రద్దు (Cancel)"),
     confirmButtonColor: "#0284c7",
     cancelButtonColor: "#94a3b8",
     preConfirm: () => {
@@ -24120,7 +24734,7 @@ async function handleEditPostTimings(post: Post, addToast: (s: string) => void, 
 
     try {
       await updateDoc(doc(db, "posts", post.id), updates);
-      addToast("పోస్ట్ సమయాలు విజయవంతంగా అప్‌డేట్ చేయబడ్డాయి! (Timings Updated)");
+      addToast(tx(isEn, "Post timings updated successfully!", "పోస్ట్ సమయాలు విజయవంతంగా అప్‌డేట్ చేయబడ్డాయి! (Timings Updated)"));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `posts/${post.id}`);
     }
@@ -24155,6 +24769,7 @@ function PostCard({
   setPosts?: React.Dispatch<React.SetStateAction<Post[]>>;
 }) {
   const navigate = useNavigate();
+  const { isEn } = useSiteLang();
   const [searchParams, setSearchParams] = useSearchParams();
   const [localExpanded, setLocalExpanded] = useState(false);
   const [isVideoTheaterMode, setIsVideoTheaterMode] = useState(false);
@@ -24231,10 +24846,11 @@ function PostCard({
   );
 
   const handleQuickAddAttachmentLink = async () => {
+    const en = getSiteLang() === "en";
     if (!isUserAdmin) {
       Swal.fire({
-        title: "అడ్మిన్ యాక్సెస్ మాత్రమే",
-        text: "ఈ ఆప్షన్ కేవలం అడ్మిన్‌లకు మాత్రమే అనుమతించబడింది.",
+        title: tx(en, "Admin Access Only", "అడ్మిన్ యాక్సెస్ మాత్రమే"),
+        text: tx(en, "This option is restricted to administrators only.", "ఈ ఆప్షన్ కేవలం అడ్మిన్‌లకు మాత్రమే అనుమతించబడింది."),
         icon: "warning",
         confirmButtonColor: "#2563eb",
       });
@@ -24242,54 +24858,54 @@ function PostCard({
     }
 
     const result = await Swal.fire({
-      title: "⚡ ఫైల్ లింక్ జోడించండి (Add File Link)",
+      title: tx(en, "⚡ Add File Link", "⚡ ఫైల్ లింక్ జోడించండి (Add File Link)"),
       html: `
         <div class="text-left mb-1.5 text-xs font-bold text-slate-700">
-          డౌన్‌లోడ్ లింక్ (Cloudflare R2 / GitHub / Google Drive / Direct URL) పేస్ట్ చేయండి:
+          ${tx(en, "Paste Download Link (Cloudflare R2 / GitHub / Google Drive / Direct URL):", "డౌన్‌లోడ్ లింక్ (Cloudflare R2 / GitHub / Google Drive / Direct URL) పేస్ట్ చేయండి:")}
         </div>
-        <input id="swal-quick-url" class="swal2-input !mt-0 !mb-2.5 !text-sm !w-full" placeholder="https://github.com/... లేదా pub-xxx.r2.dev/... లేదా Drive లింక్">
+        <input id="swal-quick-url" class="swal2-input !mt-0 !mb-2.5 !text-sm !w-full" placeholder="${tx(en, "https://github.com/... or pub-xxx.r2.dev/... or Drive link", "https://github.com/... లేదా pub-xxx.r2.dev/... లేదా Drive లింక్")}">
 
         <!-- Live Auto-Detection Badge / Status Box -->
         <div id="swal-live-preview" class="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs transition-all">
           <div class="flex items-center gap-1.5 text-blue-700 font-bold mb-0.5">
             <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-            <span>ఆటోమేటిక్ డిటెక్షన్ ప్రివ్యూ (Live Auto-Detect):</span>
+            <span>${tx(en, "Live Auto-Detect Preview:", "ఆటోమేటిక్ డిటెక్షన్ ప్రివ్యూ (Live Auto-Detect):")}</span>
           </div>
           <div id="swal-live-preview-content" class="text-slate-500 text-[11px] font-medium">
-            పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.
+            ${tx(en, "Paste a link above and the file name, version, and type will auto-populate here.", "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.")}
           </div>
         </div>
         
-        <div class="text-left mb-1 text-xs font-bold text-slate-700">ఫైల్ పేరు (వదిలేస్తే లింక్ నుండి ఆటోమేటిక్‌గా తీసుకుంటుంది):</div>
-        <input id="swal-quick-name" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" placeholder="ఉదా: E-Vedhika_UBD_Deployment_Tool_V9.0.zip (ఆటో డిటెక్షన్)">
+        <div class="text-left mb-1 text-xs font-bold text-slate-700">${tx(en, "File Name (leave blank to auto-detect from link):", "ఫైల్ పేరు (వదిలేస్తే లింక్ నుండి ఆటోమేటిక్‌గా తీసుకుంటుంది):")}</div>
+        <input id="swal-quick-name" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" placeholder="${tx(en, "e.g. E-Vedhika_UBD_Deployment_Tool_V9.0.zip (auto-detect)", "ఉదా: E-Vedhika_UBD_Deployment_Tool_V9.0.zip (ఆటో డిటెక్షన్)")}">
         
         <div class="grid grid-cols-2 gap-2 text-left mb-2">
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">వెర్షన్ (Version):</div>
-            <input id="swal-quick-ver" class="swal2-input !mt-0 !mb-0 !text-sm !w-full" placeholder="ఉదా: 9.0 లేదా 1.0.4">
+            <div class="text-xs font-bold text-slate-700 mb-1">Version:</div>
+            <input id="swal-quick-ver" class="swal2-input !mt-0 !mb-0 !text-sm !w-full" placeholder="${tx(en, "e.g. 9.0 or 1.0.4", "ఉదా: 9.0 లేదా 1.0.4")}">
           </div>
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">స్టేటస్ బ్యాడ్జ్ (Status):</div>
+            <div class="text-xs font-bold text-slate-700 mb-1">Status Badge:</div>
             <select id="swal-quick-status" class="swal2-select !mt-0 !mb-0 !text-sm !w-full !h-[45px] font-bold">
-              <option value="New" selected>NEW (తాజా వెర్షన్ - ఆకుపచ్చ)</option>
-              <option value="Old">OLD (పాత వెర్షన్ - ఎరుపు)</option>
-              <option value="Committee">COMMITTEE (కమిటీ - నీలం)</option>
+              <option value="New" selected>${tx(en, "NEW (Latest Version - Green)", "NEW (తాజా వెర్షన్ - ఆకుపచ్చ)")}</option>
+              <option value="Old">${tx(en, "OLD (Previous Version - Red)", "OLD (పాత వెర్షన్ - ఎరుపు)")}</option>
+              <option value="Committee">${tx(en, "COMMITTEE (Committee - Blue)", "COMMITTEE (కమిటీ - నీలం)")}</option>
             </select>
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2 text-left mb-2">
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">బ్యాడ్జ్ ప్రిఫిక్స్ (Prefix):</div>
+            <div class="text-xs font-bold text-slate-700 mb-1">Badge Prefix:</div>
             <select id="swal-quick-prefix" class="swal2-select !mt-0 !mb-0 !text-sm !w-full !h-[45px] font-bold">
-              <option value="Tool" selected>Tool (ఉదా: Tool 8.0)</option>
-              <option value="EXE">EXE (ఉదా: EXE 1.0.4)</option>
-              <option value="v">v (ఉదా: v1.0.4)</option>
+              <option value="Tool" selected>${tx(en, "Tool (e.g. Tool 8.0)", "Tool (ఉదా: Tool 8.0)")}</option>
+              <option value="EXE">${tx(en, "EXE (e.g. EXE 1.0.4)", "EXE (ఉదా: EXE 1.0.4)")}</option>
+              <option value="v">${tx(en, "v (e.g. v1.0.4)", "v (ఉదా: v1.0.4)")}</option>
             </select>
           </div>
           <div class="flex items-center pt-5">
             <input type="checkbox" id="swal-quick-direct" class="w-4 h-4 text-blue-600 rounded cursor-pointer" checked>
-            <label for="swal-quick-direct" class="text-xs font-bold text-slate-700 ml-2 cursor-pointer">డైరెక్ట్ డౌన్‌లోడ్</label>
+            <label for="swal-quick-direct" class="text-xs font-bold text-slate-700 ml-2 cursor-pointer">${tx(en, "Direct Download", "డైరెక్ట్ డౌన్‌లోడ్")}</label>
           </div>
         </div>
       `,
@@ -24327,7 +24943,7 @@ function PostCard({
           if (!val) {
             if (previewBox && previewContent) {
               previewBox.className = "mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs transition-all";
-              previewContent.innerHTML = "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.";
+              previewContent.innerHTML = tx(en, "Paste a link above and the file name, version, and type will auto-populate here.", "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.");
             }
             return;
           }
@@ -24355,7 +24971,7 @@ function PostCard({
           if (previewBox && previewContent) {
             if (!currentUrl) {
               previewBox.className = "mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs transition-all";
-              previewContent.innerHTML = "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.";
+              previewContent.innerHTML = tx(en, "Paste a link above and the file name, version, and type will auto-populate here.", "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.");
             } else {
               previewBox.className = "mb-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-left text-xs transition-all shadow-xs";
               let statusColor = "bg-[#00c853]";
@@ -24370,7 +24986,7 @@ function PostCard({
                   <span class="${statusColor} text-white text-[9px] px-2 py-0.5 rounded font-black uppercase">${escapeHtmlText(activeStatus)}</span>
                 </div>
                 <div class="text-[10px] text-emerald-700 font-bold">
-                  ⚡ ఆటోమేటిక్‌గా గుర్తించబడింది! కింద "ఫైల్ యాడ్ చేయండి" బటన్ నొక్కండి.
+                  ${tx(en, '⚡ Auto-detected! Click the "Add File" button below.', '⚡ ఆటోమేటిక్‌గా గుర్తించబడింది! కింద "ఫైల్ యాడ్ చేయండి" బటన్ నొక్కండి.')}
                 </div>
               `;
             }
@@ -24388,8 +25004,8 @@ function PostCard({
       },
       focusConfirm: false,
       showCancelButton: true,
-      confirmButtonText: "✅ ఫైల్ యాడ్ చేయండి",
-      cancelButtonText: "రద్దు చేయండి",
+      confirmButtonText: tx(en, "✅ Add File", "✅ ఫైల్ యాడ్ చేయండి"),
+      cancelButtonText: tx(en, "Cancel", "రద్దు చేయండి"),
       confirmButtonColor: "#2563eb",
       preConfirm: () => {
         const url = (document.getElementById("swal-quick-url") as HTMLInputElement)?.value?.trim();
@@ -24399,7 +25015,7 @@ function PostCard({
         const prefix = (document.getElementById("swal-quick-prefix") as HTMLSelectElement)?.value || "Tool";
         const isDirect = (document.getElementById("swal-quick-direct") as HTMLInputElement)?.checked;
         if (!url) {
-          Swal.showValidationMessage("దయచేసి ఫైల్ డౌన్‌లోడ్ లింక్ (URL) నమోదు చేయండి");
+          Swal.showValidationMessage(tx(en, "Please enter the file download link (URL)", "దయచేసి ఫైల్ డౌన్‌లోడ్ లింక్ (URL) నమోదు చేయండి"));
           return null;
         }
         const parsed = parseFileAttachmentFromUrl(url, rawName, rawVer);
@@ -24453,10 +25069,10 @@ function PostCard({
           setPosts((prev: any) => prev.map((p: any) => p.id === post.id ? { ...p, attachments: updatedAttachments } : p));
         }
 
-        addToast(`✅ ఫైల్ "${newAttachment.name}" (${newAttachment.status}) డౌన్‌లోడ్ లిస్ట్‌లో విజయవంతంగా యాడ్ అయ్యింది!`);
+        addToast(tx(en, `✅ File "${newAttachment.name}" (${newAttachment.status}) added to the download list!`, `✅ ఫైల్ "${newAttachment.name}" (${newAttachment.status}) డౌన్‌లోడ్ లిస్ట్‌లో విజయవంతంగా యాడ్ అయ్యింది!`));
       } catch (err: any) {
         console.error("Error adding quick file link:", err);
-        Swal.fire("ఎర్రర్", "ఫైల్ లింక్ యాడ్ చేయడంలో సమస్య: " + (err.message || String(err)), "error");
+        Swal.fire(tx(en, "Error", "ఎర్రర్"), tx(en, "Failed to add file link: ", "ఫైల్ లింక్ యాడ్ చేయడంలో సమస్య: ") + (err.message || String(err)), "error");
       }
     }
   };
@@ -24547,15 +25163,15 @@ function PostCard({
             const snapLike = await getDocs(qLike);
             if (!snapLike.empty) {
               await updateDoc(snapLike.docs[0].ref, {
-                message: `${likerName} మరియు ఇతరులు ఒక పోస్ట్‌ను స్పందించారు (${emoji}).`,
+                message: tx(getSiteLang() === "en", `${likerName} and others reacted (${emoji}) to a post.`, `${likerName} మరియు ఇతరులు ఒక పోస్ట్‌ను స్పందించారు (${emoji}).`),
                 time: Date.now(),
                 read: false
               }).catch(() => {});
             } else {
               await addDoc(collection(db, "notifications"), {
                 uid: "all",
-                title: "కొత్త స్పందన (New Reaction)",
-                message: `${likerName} వారు ఒక పోస్ట్‌కు ${emoji} తో స్పందించారు.`,
+                title: tx(getSiteLang() === "en", "New Reaction", "కొత్త స్పందన (New Reaction)"),
+                message: tx(getSiteLang() === "en", `${likerName} reacted ${emoji} to a post.`, `${likerName} వారు ఒక పోస్ట్‌కు ${emoji} తో స్పందించారు.`),
                 type: "like",
                 read: false,
                 time: Date.now(),
@@ -24565,8 +25181,8 @@ function PostCard({
             if (post.uid && post.uid !== userId) {
               await addDoc(collection(db, "notifications"), {
                 uid: post.uid,
-                title: "మీ పోస్ట్‌కి స్పందన (Reaction on your Post)",
-                message: `${likerName} మీ పోస్ట్‌కి ${emoji} తో స్పందించారు.`,
+                title: tx(getSiteLang() === "en", "Reaction on your Post", "మీ పోస్ట్‌కి స్పందన (Reaction on your Post)"),
+                message: tx(getSiteLang() === "en", `${likerName} reacted ${emoji} to your post.`, `${likerName} మీ పోస్ట్‌కి ${emoji} తో స్పందించారు.`),
                 type: "like",
                 read: false,
                 time: Date.now(),
@@ -24676,7 +25292,7 @@ function PostCard({
                 </div>
                 <div>
                   <div className="text-xs font-black uppercase tracking-wider text-indigo-900 flex items-center gap-2">
-                    <span>{post.submissionType === 'complaint' ? 'ఫిర్యాదు రివ్యూ (Complaint Review)' : 'అడ్మిన్ రివ్యూ (Admin Review)'}</span>
+                    <span>{post.submissionType === 'complaint' ? tx(isEn, 'Complaint Review', 'ఫిర్యాదు రివ్యూ (Complaint Review)') : tx(isEn, 'Admin Review', 'అడ్మిన్ రివ్యూ (Admin Review)')}</span>
                     <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded-md text-[10px] font-black border border-amber-200">
                       {post.status || "Pending"}
                     </span>
@@ -24688,8 +25304,8 @@ function PostCard({
                   </div>
                   <p className="text-[11px] text-indigo-700 font-medium leading-tight mt-0.5">
                     {post.submissionType === 'complaint' 
-                      ? 'ఈ ఫిర్యాదును పరిశీలించి సపోర్ట్ సిస్టమ్‌కి పంపండి లేదా సవరించండి.'
-                      : 'ఈ పోస్ట్ ఇంకా పబ్లిక్‌కి విడుదల కాలేదు. మీరు ఆమోదిస్తేనే అందరికీ కనిపిస్తుంది.'}
+                      ? tx(isEn, 'Review this complaint and escalate to Support System or edit.', 'ఈ ఫిర్యాదును పరిశీలించి సపోర్ట్ సిస్టమ్‌కి పంపండి లేదా సవరించండి.')
+                      : tx(isEn, 'This post is not public yet. Approve it to make it visible to everyone.', 'ఈ పోస్ట్ ఇంకా పబ్లిక్‌కి విడుదల కాలేదు. మీరు ఆమోదిస్తేనే అందరికీ కనిపిస్తుంది.')}
                   </p>
                 </div>
               </div>
@@ -24704,14 +25320,14 @@ function PostCard({
                           await updateDoc(doc(db, "posts", post.id), { status: "Approved" });
                           
                           // Send Telegram notification
-                          const postTitle = post.title || post.content || "కొత్త పోస్ట్";
+                          const postTitle = post.title || post.content || tx(isEn, "New Post", "కొత్త పోస్ట్");
                           const postAuthor = post.userName || "User";
                           sendTelegramNotification(`📢 <b>New Post Approved</b>\n\n<b>Title:</b> ${postTitle}\n<b>Author:</b> ${postAuthor}\n\n<i>#EVedhika #Update</i>`, "post");
 
                           await addDoc(collection(db, "notifications"), {
                             uid: "all",
-                            title: "📢 కొత్త పోస్ట్ (New Post Approved)",
-                            message: `${postAuthor} వారి పోస్ట్ ఆమోదించబడింది: ${postTitle.substring(0, 50)}`,
+                            title: tx(isEn, "📢 New Post Approved", "📢 కొత్త పోస్ట్ (New Post Approved)"),
+                            message: tx(isEn, `${postAuthor}'s post was approved: ${postTitle.substring(0, 50)}`, `${postAuthor} వారి పోస్ట్ ఆమోదించబడింది: ${postTitle.substring(0, 50)}`),
                             type: "post",
                             read: false,
                             time: Date.now(),
@@ -24720,15 +25336,15 @@ function PostCard({
                           if (post.uid) {
                             await addDoc(collection(db, "notifications"), {
                               uid: post.uid,
-                              title: "🎉 మీ పోస్ట్ ఆమోదించబడింది (Post Approved)!",
-                              message: `మీరు సమర్పించిన '${(post.title || "").substring(0, 40)}' పోస్ట్‌ను అడ్మిన్ ఆమోదించారు. ఇప్పుడు ఇది అందరికీ కనిపిస్తుంది.`,
+                              title: tx(isEn, "🎉 Your Post Was Approved!", "🎉 మీ పోస్ట్ ఆమోదించబడింది (Post Approved)!"),
+                              message: tx(isEn, `Your submitted post '${(post.title || "").substring(0, 40)}' has been approved by Admin and is now live.`, `మీరు సమర్పించిన '${(post.title || "").substring(0, 40)}' పోస్ట్‌ను అడ్మిన్ ఆమోదించారు. ఇప్పుడు ఇది అందరికీ కనిపిస్తుంది.`),
                               type: "post_approved",
                               read: false,
                               time: Date.now(),
                               postId: post.id
                             }).catch(() => {});
                           }
-                          addToast("పోస్ట్ ఆమోదించబడింది (Post Approved)!");
+                          addToast(tx(isEn, "Post Approved!", "పోస్ట్ ఆమోదించబడింది (Post Approved)!"));
                         } catch (err) {
                           console.error("Approval error:", err);
                           addToast("Approval failed");
@@ -24736,7 +25352,7 @@ function PostCard({
                       }}
                       className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                     >
-                      <Check size={14} /> ఆమోదించు
+                      <Check size={14} /> {tx(isEn, "Approve", "ఆమోదించు")}
                     </button>
                     <button
                       type="button"
@@ -24747,15 +25363,15 @@ function PostCard({
                           if (post.uid) {
                             await addDoc(collection(db, "notifications"), {
                               uid: post.uid,
-                              title: "పోస్ట్ తిరస్కరించబడింది (Post Rejected)",
-                              message: `మీ పోస్ట్ "${(post.title || "").substring(0, 40)}" అడ్మిన్ ద్వారా తిరస్కరించబడింది.`,
+                              title: tx(isEn, "Post Rejected", "పోస్ట్ తిరస్కరించబడింది (Post Rejected)"),
+                              message: tx(isEn, `Your post "${(post.title || "").substring(0, 40)}" was rejected by Admin.`, `మీ పోస్ట్ "${(post.title || "").substring(0, 40)}" అడ్మిన్ ద్వారా తిరస్కరించబడింది.`),
                               type: "post_rejected",
                               read: false,
                               time: Date.now(),
                               postId: post.id
                             }).catch(() => {});
                           }
-                          addToast("పోస్ట్ తిరస్కరించబడింది (Post Rejected)");
+                          addToast(tx(isEn, "Post Rejected", "పోస్ట్ తిరస్కరించబడింది (Post Rejected)"));
                         } catch (err) {
                           console.error("Reject error:", err);
                           addToast("Reject failed");
@@ -24763,7 +25379,7 @@ function PostCard({
                       }}
                       className="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                     >
-                      <X size={14} /> తిరస్కరించు
+                      <X size={14} /> {tx(isEn, "Reject", "తిరస్కరించు")}
                     </button>
                   </>
                 )}
@@ -24790,9 +25406,9 @@ function PostCard({
                       });
                     }}
                     className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                    title="ఈ పోస్ట్‌ను సపోర్ట్ టికెట్‌గా మార్చి సపోర్ట్ సిస్టమ్‌కి పంపు"
+                    title={tx(isEn, "Convert this post into a Support Ticket", "ఈ పోస్ట్‌ను సపోర్ట్ టికెట్‌గా మార్చి సపోర్ట్ సిస్టమ్‌కి పంపు")}
                   >
-                    <Headphones size={14} /> {post.submissionType === 'complaint' ? 'సపోర్ట్ టీమ్‌కి పంపు' : 'సపోర్ట్ సిస్టమ్‌కి పంపు'}
+                    <Headphones size={14} /> {post.submissionType === 'complaint' ? tx(isEn, 'Send to Support Team', 'సపోర్ట్ టీమ్‌కి పంపు') : tx(isEn, 'Send to Support', 'సపోర్ట్ సిస్టమ్‌కి పంపు')}
                   </button>
                 )}
               </div>
@@ -24804,10 +25420,10 @@ function PostCard({
               </div>
               <div>
                 <div className="text-xs font-black uppercase tracking-wider text-rose-800">
-                  ❌ తిరస్కరించబడింది (Rejected by Admin)
+                  {tx(isEn, "❌ Rejected by Admin", "❌ తిరస్కరించబడింది (Rejected by Admin)")}
                 </div>
                 <p className="text-[11px] text-rose-700 font-medium leading-tight mt-0.5">
-                  ఈ పోస్ట్‌ను అడ్మిన్ తిరస్కరించారు. ఇది ఇతరులకు కనిపించదు.
+                  {tx(isEn, "This post was rejected by Admin and is hidden from others.", "ఈ పోస్ట్‌ను అడ్మిన్ తిరస్కరించారు. ఇది ఇతరులకు కనిపించదు.")}
                 </p>
               </div>
             </div>
@@ -24819,7 +25435,7 @@ function PostCard({
                 </div>
                 <div>
                   <div className="text-xs font-black uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
-                    <span>🎧 సపోర్ట్ సిస్టమ్‌కి పంపబడింది (Sent to Support System)</span>
+                    <span>{tx(isEn, "🎧 Sent to Support System", "🎧 సపోర్ట్ సిస్టమ్‌కి పంపబడింది (Sent to Support System)")}</span>
                     {post.supportTicketId && (
                       <span className="px-2 py-0.5 bg-blue-200/80 text-blue-900 rounded-md text-[10px] font-black">
                         #{post.supportTicketId.substring(0, 6).toUpperCase()}
@@ -24827,12 +25443,12 @@ function PostCard({
                     )}
                   </div>
                   <p className="text-[11px] text-blue-700 font-medium leading-tight mt-0.5">
-                    మీ పోస్ట్‌ను అడ్మిన్ సపోర్ట్ సిస్టమ్‌కి పంపించారు. సపోర్ట్ టీమ్ త్వరలోనే మీ సమస్యను పరిశీలించి పరిష్కరిస్తుంది.
+                    {tx(isEn, "Your post has been forwarded to the Support System. Our support team will review and resolve it soon.", "మీ పోస్ట్‌ను అడ్మిన్ సపోర్ట్ సిస్టమ్‌కి పంపించారు. సపోర్ట్ టీమ్ త్వరలోనే మీ సమస్యను పరిశీలించి పరిష్కరిస్తుంది.")}
                   </p>
                 </div>
               </div>
               <span className="hidden sm:inline-block px-2.5 py-1 bg-blue-200/70 border border-blue-300 text-blue-900 rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
-                🔒 ఇన్ రివ్యూ (Under Review)
+                {tx(isEn, "🔒 Under Review", "🔒 ఇన్ రివ్యూ (Under Review)")}
               </span>
             </div>
           ) : (
@@ -24843,15 +25459,15 @@ function PostCard({
                 </div>
                 <div>
                   <div className="text-xs font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-                    <span>⏳ అడ్మిన్ ఆమోదం కోసం వేచి ఉంది (Pending Admin Approval)</span>
+                    <span>{tx(isEn, "⏳ Pending Admin Approval", "⏳ అడ్మిన్ ఆమోదం కోసం వేచి ఉంది (Pending Admin Approval)")}</span>
                   </div>
                   <p className="text-[11px] text-amber-700 font-medium leading-tight mt-0.5">
-                    మీ పోస్ట్ సమర్పించబడింది. అడ్మిన్ ఆమోదించిన తర్వాత మాత్రమే అందరికీ కనిపిస్తుంది. ప్రస్తుతానికి మీకు మాత్రమే కనిపిస్తోంది.
+                    {tx(isEn, "Your post has been submitted and is currently visible only to you until Admin approves it.", "మీ పోస్ట్ సమర్పించబడింది. అడ్మిన్ ఆమోదించిన తర్వాత మాత్రమే అందరికీ కనిపిస్తుంది. ప్రస్తుతానికి మీకు మాత్రమే కనిపిస్తోంది.")}
                   </p>
                 </div>
               </div>
               <span className="hidden sm:inline-block px-2.5 py-1 bg-amber-200/70 border border-amber-300 text-amber-900 rounded-lg text-[10px] font-black uppercase tracking-wider whitespace-nowrap">
-                🔒 మీకు మాత్రమే (Only You)
+                {tx(isEn, "🔒 Only You", "🔒 మీకు మాత్రమే (Only You)")}
               </span>
             </div>
           )}
@@ -24960,7 +25576,7 @@ function PostCard({
                   type="button"
                   onClick={() => handleEditPostTimings(post, addToast, isAdmin)}
                   className="p-1.5 hover:bg-amber-50 text-slate-400 hover:text-amber-600 transition-all rounded-lg"
-                  title="సమయాలు మార్చండి (Edit Post Timings)"
+                  title={tx(getSiteLang() === "en", "Edit Post Timings", "సమయాలు మార్చండి (Edit Post Timings)")}
                 >
                   <Clock size={16} />
                 </button>
@@ -25165,7 +25781,7 @@ function PostCard({
                   ),
                 }}
               >
-                {remoteLoading ? "పెద్ద పోస్ట్ లోడ్ అవుతోంది (Loading large post)..." : (remoteContent || "")}
+                {remoteLoading ? tx(getSiteLang() === "en", "Loading large post...", "పెద్ద పోస్ట్ లోడ్ అవుతోంది (Loading large post)...") : (remoteContent || "")}
               </ReactMarkdown>
               {!isActualExpanded && ((remoteContent || post.content) && ((remoteContent || post.content).length > 120 || (remoteContent || post.content).includes("\n"))) && (
                 <div className="absolute bottom-0 left-0 right-0 h-10 bg-gradient-to-t from-white to-transparent pointer-events-none" />
@@ -25177,7 +25793,7 @@ function PostCard({
                 onClick={openPostDetail}
                 className="text-red-600 hover:text-red-700 font-bold text-[12px] uppercase tracking-wider flex items-center gap-1.5 mt-1 mb-4 cursor-pointer hover:underline bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg border border-red-100 transition-colors w-fit"
               >
-                <ChevronRight size={14} strokeWidth={2.5} /> మొత్తం చదవండి (Read More)
+                <ChevronRight size={14} strokeWidth={2.5} /> {tx(isEn, "Read More", "మొత్తం చదవండి (Read More)")}
               </button>
             )}
 
@@ -25459,7 +26075,7 @@ function PostCard({
                       </span>
                       {att.isDirect && (
                         <span className="text-[10px] font-semibold text-blue-600 flex items-center gap-1 mt-0.5">
-                          <Download size={10} strokeWidth={2.75} /> డైరెక్ట్ డౌన్‌లోడ్
+                          <Download size={10} strokeWidth={2.75} /> {tx(getSiteLang() === "en", "Direct Download", "డైరెక్ట్ డౌన్‌లోడ్")}
                         </span>
                       )}
                     </div>
@@ -25531,13 +26147,13 @@ function PostCard({
                     handleQuickAddAttachmentLink();
                   }}
                   className="w-full flex items-center justify-center gap-2 bg-white hover:bg-blue-50 border border-dashed border-blue-300 hover:border-blue-500 rounded-xl px-3 py-2.5 transition-all text-blue-700 hover:text-blue-900 group mt-1 cursor-pointer"
-                  title="ఈ పోస్ట్‌కి నేరుగా కొత్త డౌన్‌లోడ్ లింక్ ఇవ్వండి - ఫైల్ ఆటోమేటిక్‌గా కింద యాడ్ అవుతుంది (అడ్మిన్‌లకు మాత్రమే)"
+                  title={tx(isEn, "Directly attach a new download link to this post (Admins Only)", "ఈ పోస్ట్‌కి నేరుగా కొత్త డౌన్‌లోడ్ లింక్ ఇవ్వండి - ఫైల్ ఆటోమేటిక్‌గా కింద యాడ్ అవుతుంది (అడ్మిన్‌లకు మాత్రమే)")}
                 >
                   <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
                     <Plus size={12} strokeWidth={3} />
                   </div>
                   <span className="text-[11px] font-bold tracking-wide">
-                    లింక్ ఇవ్వండి (ఆటోమేటిక్ ఫైల్ యాడ్)
+                    {tx(isEn, "Add Direct Link (Auto Attach)", "లింక్ ఇవ్వండి (ఆటోమేటిక్ ఫైల్ యాడ్)")}
                   </span>
                 </button>
               )}
@@ -25651,7 +26267,7 @@ function PostCard({
           onClick={openPostDetail}
           className="text-red-600 hover:text-red-700 font-bold text-[12px] uppercase tracking-wider flex items-center gap-1.5 mt-1 mb-4 cursor-pointer hover:underline bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg border border-red-100 transition-colors w-fit"
         >
-          <ChevronRight size={14} strokeWidth={2.5} /> మొత్తం చదవండి (Read More)
+          <ChevronRight size={14} strokeWidth={2.5} /> {tx(isEn, "Read More", "మొత్తం చదవండి (Read More)")}
         </button>
       )}
 
@@ -25809,7 +26425,7 @@ function PostCard({
             e.stopPropagation();
             setShowReactionsBar(!showReactionsBar);
           }}
-          title="ఎమోజి స్పందనలు (Emoji Reactions)"
+          title={tx(getSiteLang() === "en", "Emoji Reactions", "ఎమోజి స్పందనలు (Emoji Reactions)")}
           className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer text-xs"
         >
           <Smile size={14} />
@@ -25818,7 +26434,7 @@ function PostCard({
         <AnimatePresence>
           {showLikesModal && (
             <UsersListPopover
-              title="స్పందించిన వారు (Liked / Reacted By)"
+              title={tx(getSiteLang() === "en", "Liked / Reacted By", "స్పందించిన వారు (Liked / Reacted By)")}
               uids={post.likedBy || []}
               allUsers={allUsers}
               onClose={() => setShowLikesModal(false)}
@@ -25837,7 +26453,7 @@ function PostCard({
             setShowLikesModal(true);
           }}
           className="hidden sm:flex items-center -space-x-1.5 cursor-pointer hover:opacity-80 transition-opacity pl-0.5"
-          title="లైక్ చేసిన వారి జాబితా (View Likers)"
+          title={tx(getSiteLang() === "en", "View Likers", "లైక్ చేసిన వారి జాబితా (View Likers)")}
         >
           {likedBy.slice(0, 3).map((uid, idx) => {
             const u = allUsers.find((usr) => usr.id === uid);
@@ -25900,7 +26516,7 @@ function PostCard({
             <AnimatePresence>
               {showViewsModal && (
                 <UsersListPopover
-                  title="వీక్షించిన వారు (Viewed By)"
+                  title={tx(getSiteLang() === "en", "Viewed By", "వీక్షించిన వారు (Viewed By)")}
                   uids={post.viewedBy || []}
                   allUsers={allUsers}
                   onClose={() => setShowViewsModal(false)}
@@ -25941,15 +26557,15 @@ function PostCard({
                       const snapShare = await getDocs(qShare);
                       if (!snapShare.empty) {
                         await updateDoc(snapShare.docs[0].ref, {
-                          message: `${sharerName} మరియు ఇతరులు ఒక పోస్ట్‌ను షేర్ చేశారు.`,
+                          message: tx(isEn, `${sharerName} and others shared a post.`, `${sharerName} మరియు ఇతరులు ఒక పోస్ట్‌ను షేర్ చేశారు.`),
                           time: Date.now(),
                           read: false
                         }).catch(()=>console.error("Failed to update share notif"));
                       } else {
                         await addDoc(collection(db, "notifications"), {
                           uid: "all",
-                          title: "పోస్ట్ షేర్ చేయబడింది (Post Shared)",
-                          message: `${sharerName} వారు ఒక పోస్ట్‌ను ఇతరులతో షేర్ చేశారు.`,
+                          title: tx(isEn, "Post Shared", "పోస్ట్ షేర్ చేయబడింది (Post Shared)"),
+                          message: tx(isEn, `${sharerName} shared a post with others.`, `${sharerName} వారు ఒక పోస్ట్‌ను ఇతరులతో షేర్ చేశారు.`),
                           type: "share",
                           read: false,
                           time: Date.now(),
@@ -25996,7 +26612,7 @@ function PostCard({
             className="flex items-center gap-2 p-2 px-4 rounded-xl text-emerald-600 font-black text-xs uppercase bg-emerald-50 hover:bg-emerald-600 hover:text-white transition-all border border-emerald-100 cursor-pointer"
           >
             <Smartphone size={16} strokeWidth={2.5} />
-            <span>వాట్సాప్ కార్డ్</span>
+            <span>{tx(isEn, "WhatsApp Card", "వాట్సాప్ కార్డ్")}</span>
           </button>
 
           <button
@@ -26023,7 +26639,7 @@ function PostCard({
 
               const url = getShortenedPostUrl(post);
               navigator.clipboard.writeText(url);
-              addToast("పోస్ట్ లింక్ కాపీ చేయబడింది! (URL Copied!)");
+              addToast(tx(isEn, "Post link copied!", "పోస్ట్ లింక్ కాపీ చేయబడింది! (URL Copied!)"));
             }}
             className="flex items-center gap-2 p-2 px-4 rounded-xl text-slate-500 font-black text-xs uppercase bg-slate-50 hover:bg-slate-200 hover:text-slate-800 transition-all cursor-pointer"
           >
@@ -26064,7 +26680,7 @@ function PostCard({
                     ? "bg-rose-50 border-rose-200 text-rose-700 shadow-2xs scale-105"
                     : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                 }`}
-                title={`${uids.length} మంది స్పందించారు`}
+                title={tx(isEn, `${uids.length} people reacted`, `${uids.length} మంది స్పందించారు`)}
               >
                 <span>{emoji}</span>
                 <span className="text-[11px]">{uids.length}</span>
@@ -26098,6 +26714,7 @@ function PostForm({
   setShowDirectMessages?: (show: boolean) => void;
   setActiveDmUser?: (user: any) => void;
 }) {
+  const { isEn } = useSiteLang();
   const [loading, setLoading] = useState(false);
   const [draftStatus, setDraftStatus] = useState<"draft" | "published">(editingPost?.status === "draft" ? "draft" : "published");
   const [showAddCategory, setShowAddCategory] = useState(false);
@@ -26129,21 +26746,21 @@ function PostForm({
     const initialUrl = (urlToProcess || quickFileUrl || "").trim();
 
     const result = await Swal.fire({
-      title: "⚡ ఫైల్ లింక్ జోడించండి (Add File Link)",
+      title: tx(isEn, "⚡ Add File Link", "⚡ ఫైల్ లింక్ జోడించండి (Add File Link)"),
       html: `
-        <div class="text-left mb-1.5 text-xs font-bold text-slate-700">డౌన్‌లోడ్ లింక్:</div>
-        <input id="swal-form-url" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" value="${initialUrl}" placeholder="URL పేస్ట్ చేయండి">
+        <div class="text-left mb-1.5 text-xs font-bold text-slate-700">${tx(isEn, "Download Link:", "డౌన్‌లోడ్ లింక్:")}</div>
+        <input id="swal-form-url" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" value="${initialUrl}" placeholder="${tx(isEn, "Paste URL", "URL పేస్ట్ చేయండి")}">
 
-        <div class="text-left mb-1 text-xs font-bold text-slate-700">ఫైల్ పేరు (Auto-detected):</div>
-        <input id="swal-form-name" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" placeholder="ఫైల్ పేరు">
+        <div class="text-left mb-1 text-xs font-bold text-slate-700">${tx(isEn, "File Name (Auto-detected):", "ఫైల్ పేరు (Auto-detected):")}</div>
+        <input id="swal-form-name" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" placeholder="${tx(isEn, "File name", "ఫైల్ పేరు")}">
         
         <div class="grid grid-cols-2 gap-2 text-left mb-2">
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">వెర్షన్ (Version):</div>
+            <div class="text-xs font-bold text-slate-700 mb-1">Version:</div>
             <input id="swal-form-ver" class="swal2-input !mt-0 !mb-0 !text-sm !w-full" placeholder="Ver">
           </div>
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">స్టేటస్ (Status):</div>
+            <div class="text-xs font-bold text-slate-700 mb-1">Status:</div>
             <select id="swal-form-status" class="swal2-select !mt-0 !mb-0 !text-sm !w-full !h-[45px] font-bold">
               <option value="New" selected>NEW</option>
               <option value="Old">OLD</option>
@@ -26177,7 +26794,7 @@ function PostForm({
         const status = (document.getElementById("swal-form-status") as HTMLSelectElement).value as "New" | "Old" | "Committee";
         
         if (!url) {
-          Swal.showValidationMessage("లింక్ అవసరం");
+          Swal.showValidationMessage(tx(isEn, "Link URL is required", "లింక్ అవసరం"));
           return false;
         }
         
@@ -26198,7 +26815,7 @@ function PostForm({
         return [...updated, parsed];
       });
       setQuickFileUrl("");
-      addToast(`✅ ఫైల్ యాడ్ అయ్యింది: ${parsed.name}`);
+      addToast(tx(isEn, `✅ File added: ${parsed.name}`, `✅ ఫైల్ యాడ్ అయ్యింది: ${parsed.name}`));
     }
   };
   const [updateTimeOption, setUpdateTimeOption] = useState<"now" | "custom" | "keep" | "none">(
@@ -26326,7 +26943,7 @@ function PostForm({
             }
 
             // No more Base64 or Firebase/Supabase fallback!
-            reject(new Error("Cloudflare R2 upload failed. (క్లౌడ్ ఫ్లేర్ R2 అప్‌లోడ్ విఫలమైంది)"));
+            reject(new Error(tx(isEn, "Cloudflare R2 upload failed.", "Cloudflare R2 upload failed. (క్లౌడ్ ఫ్లేర్ R2 అప్‌లోడ్ విఫలమైంది)")));
           } catch (error) {
             reject(error);
           }
@@ -26478,7 +27095,7 @@ function PostForm({
     if (!files || files.length === 0) return;
 
     setIsUploadingImage(true);
-    addToast("చిత్రాలను ప్రాసెస్ చేస్తోంది... (Processing images...)");
+    addToast(tx(isEn, "Processing images...", "చిత్రాలను ప్రాసెస్ చేస్తోంది... (Processing images...)"));
 
     try {
       let firstUrl = media?.url || "";
@@ -26487,7 +27104,7 @@ function PostForm({
         let file = files[i];
         if (!file) continue;
 
-        addToast(`అప్‌లోడ్ అవుతోంది (Uploading): ${i + 1}/${totalFiles} - ${file.name}`);
+        addToast(tx(isEn, `Uploading ${i + 1}/${totalFiles} - ${file.name}`, `అప్‌లోడ్ అవుతోంది (Uploading): ${i + 1}/${totalFiles} - ${file.name}`));
 
         if (file.type.startsWith("image/")) {
           try {
@@ -26524,10 +27141,10 @@ function PostForm({
           setContent((prev) => prev + `\n\n![${file.name || 'Image'}](${downloadURL})\n\n`);
         }
       }
-      addToast("ఫోటోలు క్లౌడ్ ఫ్లేర్ R2 లో విజయవంతంగా సేవ్ అయ్యాయి!");
+      addToast(tx(isEn, "Images saved to Cloudflare R2 successfully!", "ఫోటోలు క్లౌడ్ ఫ్లేర్ R2 లో విజయవంతంగా సేవ్ అయ్యాయి!"));
     } catch (err: any) {
       console.error("Primary image upload error:", err);
-      addToast(`ఫోటో అప్‌లోడ్ విఫలమైంది: ${err.message || "Error"}`);
+      addToast(tx(isEn, `Photo upload failed: ${err.message || "Error"}`, `ఫోటో అప్‌లోడ్ విఫలమైంది: ${err.message || "Error"}`));
     } finally {
       setIsUploadingImage(false);
       if (primaryImageInputRef.current) primaryImageInputRef.current.value = "";
@@ -26539,7 +27156,7 @@ function PostForm({
     if (!files || files.length === 0) return;
 
     setIsUploadingImage(true);
-    addToast("కంటెంట్ చిత్రాలను ప్రాసెస్ చేస్తోంది... (Processing content images...)");
+    addToast(tx(isEn, "Processing content images...", "కంటెంట్ చిత్రాలను ప్రాసెస్ చేస్తోంది... (Processing content images...)"));
 
     try {
       const totalFiles = files.length;
@@ -26547,7 +27164,7 @@ function PostForm({
         let file = files[i];
         if (!file) continue;
 
-        addToast(`అప్‌లోడ్ అవుతోంది (Uploading content image): ${i + 1}/${totalFiles} - ${file.name}`);
+        addToast(tx(isEn, `Uploading content image ${i + 1}/${totalFiles} - ${file.name}`, `అప్‌లోడ్ అవుతోంది (Uploading content image): ${i + 1}/${totalFiles} - ${file.name}`));
 
         if (file.type.startsWith("image/")) {
           try {
@@ -26575,10 +27192,10 @@ function PostForm({
         const imageMarkdown = `\n\n![${file.name || 'Image'}](${downloadURL})\n\n`;
         setContent((prev) => prev + imageMarkdown);
       }
-      addToast("ఫోటోలు క్లౌడ్ ఫ్లేర్ R2 లో సేవ్ అయి కంటెంట్‌లో జోడించబడ్డాయి!");
+      addToast(tx(isEn, "Images saved to Cloudflare R2 and inserted into content!", "ఫోటోలు క్లౌడ్ ఫ్లేర్ R2 లో సేవ్ అయి కంటెంట్‌లో జోడించబడ్డాయి!"));
     } catch (err: any) {
       console.error("Content image upload error:", err);
-      addToast(`ఇమేజ్ అప్‌లోడ్ విఫలమైంది: ${err.message || "Error"}`);
+      addToast(tx(isEn, `Image upload failed: ${err.message || "Error"}`, `ఇమేజ్ అప్‌లోడ్ విఫలమైంది: ${err.message || "Error"}`));
     } finally {
       setIsUploadingImage(false);
       if (contentImageInputRef.current) contentImageInputRef.current.value = "";
@@ -26639,7 +27256,7 @@ function PostForm({
       return;
     }
     if (submissionType === "complaint" && (!userPhone || userPhone.trim().length < 10)) {
-      addToast("దయచేసి మీ సరైన మొబైల్ నంబర్ ఇవ్వండి (Please enter your valid mobile number for complaints).");
+      addToast(tx(isEn, "Please enter a valid 10-digit mobile number for complaints.", "దయచేసి మీ సరైన మొబైల్ నంబర్ ఇవ్వండి (Please enter your valid mobile number for complaints)."));
       return;
     }
     setLoading(true);
@@ -26657,7 +27274,7 @@ function PostForm({
       let finalMediaUrl = media?.url || "";
       if (finalMediaUrl.startsWith('data:')) {
         try {
-          addToast("బేస్‌64 మీడియాను క్లౌడ్‌కు తరలిస్తోంది... (Offloading base64 media...)");
+          addToast(tx(isEn, "Offloading base64 media to cloud storage...", "బేస్‌64 మీడియాను క్లౌడ్‌కు తరలిస్తోంది... (Offloading base64 media...)"));
           const res = await fetch(finalMediaUrl);
           const blob = await res.blob();
           const file = new File([blob], `media_${Date.now()}.jpg`, { type: blob.type || 'image/jpeg' });
@@ -26677,7 +27294,7 @@ function PostForm({
           }
         } catch (e: any) {
           console.error("Auto-upload base64 media to R2 failed:", e);
-          addToast("మీడియా అప్‌లోడ్ విఫలమైంది. దయచేసి క్లౌడ్ కనెక్షన్ తనిఖీ చేయండి. (Media R2 upload failed.)");
+          addToast(tx(isEn, "Media upload failed. Please check cloud storage connection.", "మీడియా అప్‌లోడ్ విఫలమైంది. దయచేసి క్లౌడ్ కనెక్షన్ తనిఖీ చేయండి. (Media R2 upload failed.)"));
           setLoading(false);
           return;
         }
@@ -26688,7 +27305,7 @@ function PostForm({
         let attUrl = att.url || att.fallbackUrl || "";
         if (attUrl.startsWith('data:')) {
           try {
-            addToast(`అటాచ్‌మెంట్‌ను క్లౌడ్‌కు తరలిస్తోంది: ${att.name || 'File'}`);
+            addToast(tx(isEn, `Offloading attachment to cloud storage: ${att.name || 'File'}`, `అటాచ్‌మెంట్‌ను క్లౌడ్‌కు తరలిస్తోంది: ${att.name || 'File'}`));
             const res = await fetch(attUrl);
             const blob = await res.blob();
             const file = new File([blob], att.name || `att_${Date.now()}.bin`, { type: blob.type || 'application/octet-stream' });
@@ -26708,7 +27325,7 @@ function PostForm({
             }
           } catch (e: any) {
             console.error("Auto-upload base64 attachment to R2 failed:", e);
-            addToast("అటాచ్‌మెంట్ అప్‌లోడ్ విఫలమైంది. (Attachment R2 upload failed.)");
+            addToast(tx(isEn, "Attachment upload failed.", "అటాచ్‌మెంట్ అప్‌లోడ్ విఫలమైంది. (Attachment R2 upload failed.)"));
             setLoading(false);
             return;
           }
@@ -26725,7 +27342,7 @@ function PostForm({
       const base64Matches = finalContent.match(dataUrlRegex);
       
       if (base64Matches && base64Matches.length > 0) {
-        addToast(`${base64Matches.length} బేస్‌64 చిత్రాలను క్లౌడ్ ఫ్లేర్ R2 లోకి అప్‌లోడ్ చేస్తోంది... (Auto-uploading embedded images to R2...)`);
+        addToast(tx(isEn, `Auto-uploading ${base64Matches.length} embedded images to R2...`, `${base64Matches.length} బేస్‌64 చిత్రాలను క్లౌడ్ ఫ్లేర్ R2 లోకి అప్‌లోడ్ చేస్తోంది... (Auto-uploading embedded images to R2...)`));
         for (const base64 of base64Matches) {
           try {
             const res = await fetch(base64);
@@ -26767,14 +27384,14 @@ function PostForm({
 
       const estimatedSize = JSON.stringify(postData).length;
       if (estimatedSize > 150 * 1024 * 1024) {
-        addToast("పోస్ట్ కంటెంట్ చాలా పెద్దదిగా ఉంది (150 MB కంటే ఎక్కువ).");
+        addToast(tx(isEn, "Post content is too large (exceeds 150 MB).", "పోస్ట్ కంటెంట్ చాలా పెద్దదిగా ఉంది (150 MB కంటే ఎక్కువ)."));
         setLoading(false);
         return;
       }
 
       if (estimatedSize > 200 * 1024) {
         try {
-          addToast("పెద్ద కంటెంట్‌ను క్లౌడ్ ఫ్లేర్ R2 కు తరలిస్తోంది (Optimizing large content to R2)...");
+          addToast(tx(isEn, "Optimizing large content to Cloudflare R2...", "పెద్ద కంటెంట్‌ను క్లౌడ్ ఫ్లేర్ R2 కు తరలిస్తోంది (Optimizing large content to R2)..."));
           const contentBlob = new Blob([finalContent], { type: 'text/markdown' });
           const contentFile = new File([contentBlob], `content_${Date.now()}.md`, { type: 'text/markdown' });
           const token = await auth.currentUser?.getIdToken().catch(() => null);
@@ -26797,7 +27414,7 @@ function PostForm({
           }
         } catch (e: any) {
           console.error("Offload failed:", e);
-          addToast("పెద్ద కంటెంట్‌ను సేవ్ చేయడం విఫలమైంది. (Large content save failed.)");
+          addToast(tx(isEn, "Failed to save large content.", "పెద్ద కంటెంట్‌ను సేవ్ చేయడం విఫలమైంది. (Large content save failed.)"));
           setLoading(false);
           return;
         }
@@ -26811,7 +27428,7 @@ function PostForm({
         // Final Size Guard - Firestore has a 1MB limit. 
         const finalCheckSize = JSON.stringify(updatePayload).length;
         if (finalCheckSize > 1024 * 1024) {
-          addToast("లోపం: పోస్ట్ సైజు 1 MB పరిమితిని దాటింది. దయచేసి అటాచ్‌మెంట్లను తగ్గించండి. (Error: Post document size exceeds 1MB Firestore limit.)");
+          addToast(tx(isEn, "Error: Post document size exceeds the 1 MB limit. Please reduce attachments.", "లోపం: పోస్ట్ సైజు 1 MB పరిమితిని దాటింది. దయచేసి అటాచ్‌మెంట్లను తగ్గించండి. (Error: Post document size exceeds 1MB Firestore limit.)"));
           setLoading(false);
           return;
         }
@@ -26872,8 +27489,8 @@ function PostForm({
           await addDoc(collection(db, "notifications"), {
             uid: "all",
             type: "post_update",
-            title: "📢 పోస్ట్ అప్డేట్ చేయబడింది (Post Updated)",
-            message: `${postAuthor} వారు ఒక పోస్ట్‌ను అప్డేట్ చేశారు: ${title.substring(0, 50)}`,
+            title: tx(isEn, "📢 Post Updated", "📢 పోస్ట్ అప్డేట్ చేయబడింది (Post Updated)"),
+            message: tx(isEn, `${postAuthor} updated a post: ${title.substring(0, 50)}`, `${postAuthor} వారు ఒక పోస్ట్‌ను అప్డేట్ చేశారు: ${title.substring(0, 50)}`),
             time: Date.now(),
             read: false,
             readBy: [],
@@ -26914,7 +27531,7 @@ function PostForm({
         // Final Size Guard
         const finalCheckSize = JSON.stringify(postPayload).length;
         if (finalCheckSize > 1024 * 1024) {
-          addToast("లోపం: పోస్ట్ సైజు 1 MB పరిమితిని దాటింది. దయచేసి అటాచ్‌మెంట్లను తగ్గించండి. (Error: Post document size exceeds 1MB Firestore limit.)");
+          addToast(tx(isEn, "Error: Post document size exceeds the 1 MB limit. Please reduce attachments.", "లోపం: పోస్ట్ సైజు 1 MB పరిమితిని దాటింది. దయచేసి అటాచ్‌మెంట్లను తగ్గించండి. (Error: Post document size exceeds 1MB Firestore limit.)"));
           setLoading(false);
           return;
         }
@@ -26947,8 +27564,8 @@ function PostForm({
             await addDoc(collection(db, "notifications"), {
               uid: "all",
               type: "post",
-              title: "📢 కొత్త అప్డేట్ (New Update)",
-              message: `పోర్టల్ లో కొత్త అప్డేట్: ${title}`,
+              title: tx(isEn, "📢 New Update", "📢 కొత్త అప్డేట్ (New Update)"),
+              message: tx(isEn, `New portal update: ${title}`, `పోర్టల్ లో కొత్త అప్డేట్: ${title}`),
               time: Date.now(),
               read: false,
               readBy: [],
@@ -26959,8 +27576,8 @@ function PostForm({
             await addDoc(collection(db, "notifications"), {
               uid: "all",
               type: "post",
-              title: "📢 కొత్త పోస్ట్ (New Post)",
-              message: `${postAuthor} కొత్త పోస్ట్ ని డిజిటల్ బోర్డ్ లో ఉంచారు: ${title.substring(0, 50)}`,
+              title: tx(isEn, "📢 New Post", "📢 కొత్త పోస్ట్ (New Post)"),
+              message: tx(isEn, `${postAuthor} posted on the digital board: ${title.substring(0, 50)}`, `${postAuthor} కొత్త పోస్ట్ ని డిజిటల్ బోర్డ్ లో ఉంచారు: ${title.substring(0, 50)}`),
               time: Date.now(),
               read: false,
               readBy: [],
@@ -26968,7 +27585,7 @@ function PostForm({
               senderUid: auth.currentUser.uid,
             }).catch(() => {});
           }
-          addToast("పోస్ట్ ప్రచురించబడింది (Post Published)!");
+          addToast(tx(isEn, "Post Published!", "పోస్ట్ ప్రచురించబడింది (Post Published)!"));
         } else {
           // Regular user post: Send notification for Admin Review only
           notifyPostUpdate({
@@ -26981,8 +27598,8 @@ function PostForm({
           }).catch(() => {});
           await addDoc(collection(db, "notifications"), {
             uid: "admin_only",
-            title: "📢 కొత్త పోస్ట్ ఆమోదం కోసం వచ్చింది (Post Pending Approval)",
-            message: `${postAuthor} వారు కొత్త పోస్ట్ సమర్పించారు: ${title.substring(0, 50)}. దయచేసి అడ్మిన్ ప్యానెల్‌లో పరిశీలించి ఆమోదించండి.`,
+            title: tx(isEn, "📢 Post Pending Approval", "📢 కొత్త పోస్ట్ ఆమోదం కోసం వచ్చింది (Post Pending Approval)"),
+            message: tx(isEn, `${postAuthor} submitted a new post: ${title.substring(0, 50)}. Please review and approve it in the Admin Panel.`, `${postAuthor} వారు కొత్త పోస్ట్ సమర్పించారు: ${title.substring(0, 50)}. దయచేసి అడ్మిన్ ప్యానెల్‌లో పరిశీలించి ఆమోదించండి.`),
             type: "admin_alert",
             read: false,
             time: Date.now(),
@@ -26992,9 +27609,9 @@ function PostForm({
 
           await Swal.fire({
             icon: "info",
-            title: "పోస్ట్ సమర్పించబడింది!",
-            html: `మీ పోస్ట్ విజయవంతంగా సమర్పించబడింది.<br/><br/><strong>గమనిక:</strong> అడ్మిన్ పరిశీలించి ఆమోదించిన (Approve) తర్వాత మాత్రమే ఇది పబ్లిక్‌గా అందరికీ కనిపిస్తుంది. ప్రస్తుతానికి ఈ పోస్ట్ 'పెండింగ్' స్థితిలో మీకు మాత్రమే కనిపిస్తుంది.`,
-            confirmButtonText: "సరే (OK)",
+            title: tx(isEn, "Post Submitted!", "పోస్ట్ సమర్పించబడింది!"),
+            html: tx(isEn, `Your post has been submitted successfully.<br/><br/><strong>Note:</strong> It will become publicly visible after an Admin reviews and approves it. Until then, it appears in 'Pending' status visible only to you.`, `మీ పోస్ట్ విజయవంతంగా సమర్పించబడింది.<br/><br/><strong>గమనిక:</strong> అడ్మిన్ పరిశీలించి ఆమోదించిన (Approve) తర్వాత మాత్రమే ఇది పబ్లిక్‌గా అందరికీ కనిపిస్తుంది. ప్రస్తుతానికి ఈ పోస్ట్ 'పెండింగ్' స్థితిలో మీకు మాత్రమే కనిపిస్తుంది.`),
+            confirmButtonText: tx(isEn, "OK", "సరే (OK)"),
             confirmButtonColor: "#2563eb"
           });
         }
@@ -27014,10 +27631,10 @@ function PostForm({
 
   const handleAiRewrite = async () => {
     if (!content) {
-      addToast("AI సాయం పొందడానికి ముందుగా కొంత టెక్స్ట్ రాయండి. (Please write some text first)");
+      addToast(tx(isEn, "Please write some text first to get AI assistance.", "AI సాయం పొందడానికి ముందుగా కొంత టెక్స్ట్ రాయండి. (Please write some text first)"));
       return;
     }
-    setIsAiLoading("మెరుగుపరుస్తోంది (Enhancing)...");
+    setIsAiLoading(tx(isEn, "Enhancing...", "మెరుగుపరుస్తోంది (Enhancing)..."));
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
@@ -27029,10 +27646,10 @@ function PostForm({
       const data = await res.json();
       if (data.response) {
         setContent(data.response);
-        addToast("AI ద్వారా మెరుగుపరచబడింది! (Enhanced successfully)");
+        addToast(tx(isEn, "Enhanced with AI successfully!", "AI ద్వారా మెరుగుపరచబడింది! (Enhanced successfully)"));
       }
     } catch (e) {
-      addToast("AI మెరుగుదల సమయంలో లోపం ఏర్పడింది. (Error occurred!)");
+      addToast(tx(isEn, "An error occurred while enhancing with AI.", "AI మెరుగుదల సమయంలో లోపం ఏర్పడింది. (Error occurred!)"));
     } finally {
       setIsAiLoading("");
     }
@@ -27117,18 +27734,18 @@ function PostForm({
                     <div className="w-6 h-6 rounded bg-red-600 text-white flex items-center justify-center shadow-xs">
                       <Youtube size={15} />
                     </div>
-                    <span>🎬 YouTube Video Link (యూట్యూబ్ వీడియో లింక్ - Optional):</span>
+                    <span>{tx(isEn, "🎬 YouTube Video Link (Optional):", "🎬 YouTube Video Link (యూట్యూబ్ వీడియో లింక్ - Optional):")}</span>
                   </label>
                   {youtubeUrl && (
                     <button
                       type="button"
                       onClick={() => {
                         setYoutubeUrl("");
-                        addToast("యూట్యూబ్ వీడియో లింక్ తీసివేయబడింది.");
+                        addToast(tx(isEn, "YouTube video link removed.", "యూట్యూబ్ వీడియో లింక్ తీసివేయబడింది."));
                       }}
                       className="text-[11px] text-red-600 hover:text-red-800 font-bold hover:underline cursor-pointer"
                     >
-                      ✕ Remove (తీసివేయి)
+                      {tx(isEn, "✕ Remove", "✕ Remove (తీసివేయి)")}
                     </button>
                   )}
                 </div>
@@ -27139,7 +27756,7 @@ function PostForm({
                       type="url"
                       value={youtubeUrl}
                       onChange={(e) => setYoutubeUrl(e.target.value)}
-                      placeholder="ఇక్కడ యూట్యూబ్ లింక్ పేస్ట్ చేయండి: https://www.youtube.com/watch?v=... లేదా https://youtu.be/..."
+                      placeholder={tx(isEn, "Paste YouTube link here: https://www.youtube.com/watch?v=... or https://youtu.be/...", "ఇక్కడ యూట్యూబ్ లింక్ పేస్ట్ చేయండి: https://www.youtube.com/watch?v=... లేదా https://youtu.be/...")}
                       className="w-full bg-white border border-red-300 rounded px-3 py-2 text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-red-600 focus:ring-1 focus:ring-red-100 font-medium"
                     />
                   </div>
@@ -27151,19 +27768,19 @@ function PostForm({
                           const text = await navigator.clipboard.readText();
                           if (text && (text.includes("youtube.com") || text.includes("youtu.be"))) {
                             setYoutubeUrl(text.trim());
-                            addToast("✅ యూట్యూబ్ లింక్ పేస్ట్ చేయబడింది!");
+                            addToast(tx(isEn, "✅ YouTube link pasted!", "✅ యూట్యూబ్ లింక్ పేస్ట్ చేయబడింది!"));
                             return;
                           }
                         }
                       } catch {}
-                      const manual = prompt("యూట్యూబ్ వీడియో లింక్ పేస్ట్ చేయండి (Paste YouTube Video URL):", youtubeUrl);
+                      const manual = prompt(tx(isEn, "Paste YouTube Video URL:", "యూట్యూబ్ వీడియో లింక్ పేస్ట్ చేయండి (Paste YouTube Video URL):"), youtubeUrl);
                       if (manual !== null) {
                         setYoutubeUrl(manual.trim());
-                        if (manual.trim()) addToast("✅ యూట్యూబ్ లింక్ జోడించబడింది!");
+                        if (manual.trim()) addToast(tx(isEn, "✅ YouTube link added!", "✅ యూట్యూబ్ లింక్ జోడించబడింది!"));
                       }
                     }}
                     className="px-3 py-2 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-bold text-xs rounded transition-all shrink-0 flex items-center gap-1 shadow-xs cursor-pointer"
-                    title="పేస్ట్ చేయండి"
+                    title={tx(isEn, "Paste link", "పేస్ట్ చేయండి")}
                   >
                     <Copy size={13} />
                     <span>Paste Link</span>
@@ -27171,7 +27788,7 @@ function PostForm({
                 </div>
                 
                 <div className="flex items-center justify-between text-[11px] text-slate-600">
-                  <span>📌 లింక్ ఇవ్వగానే పోస్ట్‌పై HD యూట్యూబ్ వీడియో ప్లేయర్ ఆటోమేటిక్‌గా ప్రదర్శించబడుతుంది.</span>
+                  <span>{tx(isEn, "📌 An HD YouTube video player will automatically appear on the post once linked.", "📌 లింక్ ఇవ్వగానే పోస్ట్‌పై HD యూట్యూబ్ వీడియో ప్లేయర్ ఆటోమేటిక్‌గా ప్రదర్శించబడుతుంది.")}</span>
                   {youtubeUrl && (
                     <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                       ✓ Video Active
@@ -27200,21 +27817,21 @@ function PostForm({
                 <div className="p-2 border-b border-[#c3c4c7] bg-[#f0f0f1] flex flex-wrap justify-between items-center gap-2">
                   <div className="flex items-center gap-2">
                     <button type="button" onClick={() => contentImageInputRef.current?.click()} className="flex items-center gap-1.5 text-[13px] text-[#3c434a] hover:text-[#2271b1] border border-[#8c8f94] bg-[#f6f7f7] px-2 py-1 rounded-[3px] transition-colors cursor-pointer">
-                      <ImageIcon size={14} /> Add Media (ఫోటోలు)
+                      <ImageIcon size={14} /> {tx(isEn, "Add Media", "Add Media (ఫోటోలు)")}
                     </button>
                     <button
                       type="button"
                       onClick={() => {
-                        const entered = prompt("యూట్యూబ్ వీడియో లింక్ ఎంటర్ చేయండి (Paste YouTube Video URL):", youtubeUrl);
+                        const entered = prompt(tx(isEn, "Paste YouTube Video URL:", "యూట్యూబ్ వీడియో లింక్ ఎంటర్ చేయండి (Paste YouTube Video URL):"), youtubeUrl);
                         if (entered !== null) {
                           setYoutubeUrl(entered.trim());
-                          if (entered.trim()) addToast("✅ యూట్యూబ్ వీడియో లింక్ జోడించబడింది!");
+                          if (entered.trim()) addToast(tx(isEn, "✅ YouTube video link added!", "✅ యూట్యూబ్ వీడియో లింక్ జోడించబడింది!"));
                         }
                       }}
                       className="flex items-center gap-1.5 text-[13px] text-red-700 hover:text-red-800 border border-red-300 bg-red-50 hover:bg-red-100 px-2.5 py-1 rounded-[3px] font-bold transition-colors cursor-pointer shadow-2xs"
                     >
                       <Youtube size={15} className="text-red-600" />
-                      <span>{youtubeUrl ? "✓ Video Attached" : "+ Add YouTube Video (వీడియో జోడించు)"}</span>
+                      <span>{youtubeUrl ? "✓ Video Attached" : tx(isEn, "+ Add YouTube Video", "+ Add YouTube Video (వీడియో జోడించు)")}</span>
                     </button>
                   </div>
                   <div className="flex text-[13px] border border-[#c3c4c7] rounded-[3px] overflow-hidden">
@@ -27237,7 +27854,7 @@ function PostForm({
                     <button
                       type="button"
                       onClick={() => {
-                        const vUrl = prompt("యూట్యూబ్ వీడియో లింక్ ఎంటర్ చేయండి (Insert YouTube URL into text):", "https://www.youtube.com/watch?v=");
+                        const vUrl = prompt(tx(isEn, "Insert YouTube URL into text:", "యూట్యూబ్ వీడియో లింక్ ఎంటర్ చేయండి (Insert YouTube URL into text):"), "https://www.youtube.com/watch?v=");
                         if (vUrl && vUrl.trim() && vUrl !== "https://www.youtube.com/watch?v=") {
                           insertFormatting(`\n\n[YouTube Video](${vUrl.trim()})\n\n`, "");
                           if (!youtubeUrl) setYoutubeUrl(vUrl.trim());
@@ -27308,7 +27925,7 @@ function PostForm({
                     <Paperclip size={14} className="text-blue-600" />
                     <span>Attachments & Downloads ({attachments.length})</span>
                   </div>
-                  <span className="text-[11px] font-normal text-slate-500">డైరెక్ట్ & పబ్లిక్ లింక్ సపోర్ట్</span>
+                  <span className="text-[11px] font-normal text-slate-500">{tx(isEn, "Direct & Public link support", "డైరెక్ట్ & పబ్లిక్ లింక్ సపోర్ట్")}</span>
                 </div>
                 <div className="p-3 space-y-3">
                   <input
@@ -27330,14 +27947,14 @@ function PostForm({
                       type="button"
                       onClick={() => {
                         Swal.fire({
-                          title: "పబ్లిక్ లింక్ ద్వారా ఫైల్ జోడించండి",
+                          title: tx(isEn, "Add File via Public Link", "పబ్లిక్ లింక్ ద్వారా ఫైల్ జోడించండి"),
                           html: `
-                            <div class="text-left mb-1 text-xs font-bold text-slate-600">పబ్లిక్ డౌన్‌లోడ్ లింక్ (Cloudflare R2 / GitHub / Drive / Direct URL):</div>
-                            <input id="swal-meta-link" class="swal2-input !mt-0 !mb-3 !text-sm" placeholder="https://... ఫైల్ లింక్ ఇక్కడ పేస్ట్ చేయండి">
-                            <div class="text-left mb-1 text-xs font-bold text-slate-600">ఫైల్ పేరు (వదిలేస్తే లింక్ నుండి ఆటోమేటిక్‌గా తీసుకుంటుంది):</div>
-                            <input id="swal-meta-name" class="swal2-input !mt-0 !mb-2 !text-sm" placeholder="ఉదా: UBD_Site_Setup.bat లేదా Deployment.zip">
+                            <div class="text-left mb-1 text-xs font-bold text-slate-600">${tx(isEn, "Public Download Link (Cloudflare R2 / GitHub / Drive / Direct URL):", "పబ్లిక్ డౌన్‌లోడ్ లింక్ (Cloudflare R2 / GitHub / Drive / Direct URL):")}</div>
+                            <input id="swal-meta-link" class="swal2-input !mt-0 !mb-3 !text-sm" placeholder="${tx(isEn, "https://... Paste file link here", "https://... ఫైల్ లింక్ ఇక్కడ పేస్ట్ చేయండి")}">
+                            <div class="text-left mb-1 text-xs font-bold text-slate-600">${tx(isEn, "File Name (leave blank to auto-detect from link):", "ఫైల్ పేరు (వదిలేస్తే లింక్ నుండి ఆటోమేటిక్‌గా తీసుకుంటుంది):")}</div>
+                            <input id="swal-meta-name" class="swal2-input !mt-0 !mb-2 !text-sm" placeholder="${tx(isEn, "e.g. UBD_Site_Setup.bat or Deployment.zip", "ఉదా: UBD_Site_Setup.bat లేదా Deployment.zip")}">
                             <div class="text-left text-[11px] text-slate-500 bg-blue-50 p-2 rounded border border-blue-100 mt-2">
-                              ⚡ లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు మరియు రకం ఆటోమేటిక్‌గా గుర్తించబడతాయి.
+                              ${tx(isEn, "⚡ File name and type are automatically detected when you paste the link.", "⚡ లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు మరియు రకం ఆటోమేటిక్‌గా గుర్తించబడతాయి.")}
                             </div>
                           `,
                           didOpen: () => {
@@ -27351,14 +27968,14 @@ function PostForm({
                             });
                           },
                           showCancelButton: true,
-                          confirmButtonText: "ఫైల్ జోడించండి",
-                          cancelButtonText: "రద్దు",
+                          confirmButtonText: tx(isEn, "Add File", "ఫైల్ జోడించండి"),
+                          cancelButtonText: tx(isEn, "Cancel", "రద్దు"),
                           confirmButtonColor: "#2271b1",
                           preConfirm: () => {
                             const name = (document.getElementById("swal-meta-name") as HTMLInputElement)?.value;
                             const link = (document.getElementById("swal-meta-link") as HTMLInputElement)?.value;
                             if (!link || !link.trim()) {
-                              Swal.showValidationMessage("దయచేసి పబ్లిక్ లింక్ ఇవ్వండి");
+                              Swal.showValidationMessage(tx(isEn, "Please enter a public link", "దయచేసి పబ్లిక్ లింక్ ఇవ్వండి"));
                               return null;
                             }
                             const parsed = parseFileAttachmentFromUrl(link.trim(), name);
@@ -27390,7 +28007,7 @@ function PostForm({
                     <button
                       type="button"
                       onClick={() => {
-                        const link = prompt("యూట్యూబ్ వీడియో లింక్ పేస్ట్ చేయండి (Paste YouTube Video URL):", youtubeUrl);
+                        const link = prompt(tx(isEn, "Paste YouTube Video URL:", "యూట్యూబ్ వీడియో లింక్ పేస్ట్ చేయండి (Paste YouTube Video URL):"), youtubeUrl);
                         if (link && link.trim()) {
                           setYoutubeUrl(link.trim());
                           setAttachments(prev => {
@@ -27410,7 +28027,7 @@ function PostForm({
                               }
                             ];
                           });
-                          addToast("✅ యూట్యూబ్ వీడియో పోస్ట్‌కు లింక్ చేయబడింది!");
+                          addToast(tx(isEn, "✅ YouTube video linked to post!", "✅ యూట్యూబ్ వీడియో పోస్ట్‌కు లింక్ చేయబడింది!"));
                         }
                       }}
                       className="border border-red-500 text-red-700 bg-red-50 px-3 py-1.5 text-[13px] rounded-[3px] hover:bg-red-100 font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
@@ -27452,7 +28069,7 @@ function PostForm({
                               {/* File Type Pill Badge */}
                               <span 
                                 className={`px-2 py-0.5 rounded text-[10px] font-black tracking-wider ${fileInfo.badgeBg} flex items-center gap-1 shrink-0 shadow-xs`}
-                                title={`ఫైల్ రకం: ${fileInfo.label}`}
+                                title={tx(isEn, `File type: ${fileInfo.label}`, `ఫైల్ రకం: ${fileInfo.label}`)}
                               >
                                 {fileInfo.icon} {att.fileType || fileInfo.type}
                               </span>
@@ -27472,7 +28089,7 @@ function PostForm({
                                     ? "bg-[#00c853] hover:bg-[#00b248] text-white ring-1 ring-emerald-300" 
                                     : "bg-[#ff1744] hover:bg-[#e0143c] text-white ring-1 ring-rose-300"
                                 }`}
-                                title="క్లిక్ చేసి OLD లేదా NEW గా మార్చండి (Admin Only)"
+                                title={tx(isEn, "Click to toggle OLD or NEW (Admin Only)", "క్లిక్ చేసి OLD లేదా NEW గా మార్చండి (Admin Only)")}
                               >
                                 {currentStatus === "New" ? "NEW" : "OLD"}
                                 <span className="text-[9px] opacity-75 font-normal">↻</span>
@@ -27493,9 +28110,9 @@ function PostForm({
                                     ? "bg-amber-600 hover:bg-amber-700 text-white"
                                     : "bg-slate-700 hover:bg-slate-800 text-white"
                                 }`}
-                                title="యూజర్లకు చూపించాలా లేదా దాచాలా? (Hide/Unhide for users)"
+                                title={tx(isEn, "Toggle visibility for users (Hide/Unhide)", "యూజర్లకు చూపించాలా లేదా దాచాలా? (Hide/Unhide for users)")}
                               >
-                                {(att.isHidden === true || ((att.status || "Old").toLowerCase() === "old" && att.isHidden !== false)) ? "🙈 దాచు" : "👁️ చూపు"}
+                                {(att.isHidden === true || ((att.status || "Old").toLowerCase() === "old" && att.isHidden !== false)) ? tx(isEn, "🙈 Hide", "🙈 దాచు") : tx(isEn, "👁️ Show", "👁️ చూపు")}
                               </button>
                             </div>
 
@@ -27507,7 +28124,7 @@ function PostForm({
                                   fileInputRef.current?.click();
                                 }}
                                 className="text-[12px] text-blue-600 hover:underline font-medium"
-                                title="ఫైల్ మార్చండి (Replace file)"
+                                title={tx(isEn, "Replace file", "ఫైల్ మార్చండి (Replace file)")}
                               >
                                 Replace
                               </button>
@@ -27526,7 +28143,7 @@ function PostForm({
                           <div className="p-2 bg-amber-50/80 border border-amber-200/90 rounded text-[11px] space-y-1">
                             <div className="flex items-center gap-1.5 font-bold text-amber-900">
                               <Link2 size={12} className="text-amber-700 shrink-0" />
-                              <span>ఈ ఫైల్ కి సంబంధించిన పబ్లిక్ లింక్ (Public / Fallback Link):</span>
+                              <span>{tx(isEn, "Public / Fallback Link for this file:", "ఈ ఫైల్ కి సంబంధించిన పబ్లిక్ లింక్ (Public / Fallback Link):")}</span>
                             </div>
                             <input
                               type="text"
@@ -27542,12 +28159,12 @@ function PostForm({
                                   };
                                 }));
                               }}
-                              placeholder="ఫైల్ డైరెక్ట్ రాకపోతే ఈ పబ్లిక్ లింక్ పేస్ట్ చేయండి (Google Drive, Dropbox, etc.)..."
+                              placeholder={tx(isEn, "Paste public mirror link if direct download is unavailable (Google Drive, Dropbox, etc.)...", "ఫైల్ డైరెక్ట్ రాకపోతే ఈ పబ్లిక్ లింక్ పేస్ట్ చేయండి (Google Drive, Dropbox, etc.)...")}
                               className="w-full bg-white border border-amber-300 rounded px-2 py-1 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
                             />
                             <div className="flex items-center gap-1 text-[10px] text-slate-600">
                               <ShieldCheck size={11} className="text-emerald-600 shrink-0" />
-                              <span>ఈ లింక్ యూజర్లకు కనిపించదు. డైరెక్ట్ ఫైల్ లేకపోయినా ఫైల్ క్లిక్ చేయగానే ఈ లింక్ నుండి డైరెక్ట్‌గా వస్తుంది.</span>
+                              <span>{tx(isEn, "Hidden from users; automatically used as fallback when direct download is unavailable.", "ఈ లింక్ యూజర్లకు కనిపించదు. డైరెక్ట్ ఫైల్ లేకపోయినా ఫైల్ క్లిక్ చేయగానే ఈ లింక్ నుండి డైరెక్ట్‌గా వస్తుంది.")}</span>
                             </div>
                           </div>
                         </div>
@@ -27606,7 +28223,7 @@ function PostForm({
                   <div className="px-3 py-2 border-b border-[#c3c4c7] font-semibold text-[14px] flex items-center justify-between bg-[#f8f9fa]">
                     <span className="flex items-center gap-1.5 text-slate-800">
                       <Clock size={15} className="text-amber-600" />
-                      Post Timings (తేదీ & సమయం)
+                      {tx(isEn, "Post Timings", "Post Timings (తేదీ & సమయం)")}
                     </span>
                     <span className="text-[10px] font-bold uppercase bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded border border-amber-300">
                       Admin
@@ -27617,7 +28234,7 @@ function PostForm({
                     <div className="space-y-1.5">
                       <label className="font-semibold text-slate-800 text-[12px] flex items-center gap-1.5">
                         <Calendar size={13} className="text-[#2271b1]" />
-                        1. ప్రచురణ తేదీ & సమయం (Created Time):
+                        {tx(isEn, "1. Created / Published Time:", "1. ప్రచురణ తేదీ & సమయం (Created Time):")}
                       </label>
                       <input
                         type="datetime-local"
@@ -27629,7 +28246,7 @@ function PostForm({
                         className="w-full border border-[#8c8f94] px-2 py-1.5 text-[12px] bg-white rounded focus:border-[#2271b1] focus:shadow-[0_0_0_1px_#2271b1] outline-none font-medium"
                       />
                       <p className="text-[10px] text-slate-500">
-                        * పోస్ట్ హెడర్‌లో కనిపించే ప్రచురణ సమయం
+                        {tx(isEn, "* Original publish date displayed on the post header", "* పోస్ట్ హెడర్‌లో కనిపించే ప్రచురణ సమయం")}
                       </p>
                     </div>
 
@@ -27637,7 +28254,7 @@ function PostForm({
                     {editingPost && (
                       <div className="pt-3 border-t border-slate-200 space-y-2">
                         <label className="font-semibold text-slate-800 text-[12px] block">
-                          2. చివరి అప్‌డేట్ సమయం (Last Update Time):
+                          {tx(isEn, "2. Last Update Time:", "2. చివరి అప్‌డేట్ సమయం (Last Update Time):")}
                         </label>
                         <div className="space-y-2 text-[12px]">
                           <label className="flex items-center gap-2 cursor-pointer">
@@ -27649,7 +28266,7 @@ function PostForm({
                               onChange={() => setUpdateTimeOption("keep")}
                               className="text-[#2271b1]"
                             />
-                            <span>⏳ పాత అప్‌డేట్ డేట్ ఉంచండి (Keep Existing)</span>
+                            <span>{tx(isEn, "⏳ Keep Existing Update Date", "⏳ పాత అప్‌డేట్ డేట్ ఉంచండి (Keep Existing)")}</span>
                           </label>
                           <label className="flex items-center gap-2 cursor-pointer">
                             <input
@@ -27660,7 +28277,7 @@ function PostForm({
                               onChange={() => setUpdateTimeOption("now")}
                               className="text-[#2271b1]"
                             />
-                            <span>⚡ ఇప్పటి ప్రస్తుత సమయం (Set to Now)</span>
+                            <span>{tx(isEn, "⚡ Set to Now", "⚡ ఇప్పటి ప్రస్తుత సమయం (Set to Now)")}</span>
                           </label>
                           <label className="flex items-center gap-2 cursor-pointer">
                             <input
@@ -27671,7 +28288,7 @@ function PostForm({
                               onChange={() => setUpdateTimeOption("custom")}
                               className="text-[#2271b1]"
                             />
-                            <span>📅 కస్టమ్ సమయం ఎంచుకోండి (Custom Date)</span>
+                            <span>{tx(isEn, "📅 Custom Date", "📅 కస్టమ్ సమయం ఎంచుకోండి (Custom Date)")}</span>
                           </label>
                           {updateTimeOption === "custom" && (
                             <div className="pl-5 pt-1">
@@ -27692,7 +28309,7 @@ function PostForm({
                               onChange={() => setUpdateTimeOption("none")}
                               className="text-[#2271b1]"
                             />
-                            <span className="text-rose-700">🚫 లాస్ట్ అప్‌డేట్ బ్యాడ్జ్ తీసివేయండి (Remove Badge)</span>
+                            <span className="text-rose-700">{tx(isEn, "🚫 Remove Last Update Badge", "🚫 లాస్ట్ అప్‌డేట్ బ్యాడ్జ్ తీసివేయండి (Remove Badge)")}</span>
                           </label>
                         </div>
                       </div>
@@ -27805,11 +28422,11 @@ function PostForm({
                     type="url"
                     value={youtubeUrl}
                     onChange={(e) => setYoutubeUrl(e.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=... లేదా shorts/..."
+                    placeholder={tx(isEn, "https://www.youtube.com/watch?v=... or shorts/...", "https://www.youtube.com/watch?v=... లేదా shorts/...")}
                     className="w-full border border-[#8c8f94] px-2 py-1.5 text-[12px] bg-white rounded focus:border-rose-600 focus:ring-1 focus:ring-rose-500 outline-none"
                   />
                   <p className="text-[11px] text-slate-500">
-                    యూట్యూబ్ వీడియో URL పేస్ట్ చేయండి. పోస్ట్‌లో నేరుగా వీడియో ప్లేయర్ ప్రదర్శించబడుతుంది.
+                    {tx(isEn, "Paste a YouTube video URL to embed a video player directly in the post.", "యూట్యూబ్ వీడియో URL పేస్ట్ చేయండి. పోస్ట్‌లో నేరుగా వీడియో ప్లేయర్ ప్రదర్శించబడుతుంది.")}
                   </p>
                   {youtubeUrl && (
                     <div className="relative aspect-video w-full rounded border border-slate-200 overflow-hidden bg-black mt-2 shadow-xs">
@@ -27844,7 +28461,7 @@ function PostForm({
           {editingPost 
             ? "✏️ Edit" 
             : submissionType === "complaint" 
-              ? "🚨 కంప్లైంట్ / రిపోర్ట్" 
+              ? tx(isEn, "🚨 Complaint / Report", "🚨 కంప్లైంట్ / రిపోర్ట్") 
               : "✨ New Update"}
         </h3>
         <button
@@ -27860,7 +28477,7 @@ function PostForm({
       <div className="space-y-4 text-left">
         <div>
           <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 mb-1 block">
-            మొబైల్ నంబర్ (Mobile Number) {submissionType === "complaint" ? <span className="text-rose-500">* (తప్పనిసరి - అడ్మిన్ సంప్రదించడానికి)</span> : "(Optional)"}
+            {tx(isEn, "Mobile Number", "మొబైల్ నంబర్ (Mobile Number)")} {submissionType === "complaint" ? <span className="text-rose-500">{tx(isEn, "* (Required for admin follow-up)", "* (తప్పనిసరి - అడ్మిన్ సంప్రదించడానికి)")}</span> : "(Optional)"}
           </label>
           <input
             name="userPhone"
@@ -27938,13 +28555,13 @@ function PostForm({
         <div>
           <label className="text-[10px] font-black text-slate-700 uppercase tracking-widest ml-1 mb-1 flex items-center gap-1.5">
             <Youtube size={15} className="text-rose-600" />
-            యూట్యూబ్ వీడియో లింక్ (YouTube Video Link - Optional)
+            {tx(isEn, "YouTube Video Link (Optional)", "యూట్యూబ్ వీడియో లింక్ (YouTube Video Link - Optional)")}
           </label>
           <input
             name="youtubeUrl"
             value={youtubeUrl}
             onChange={(e) => setYoutubeUrl(e.target.value)}
-            placeholder="https://www.youtube.com/watch?v=... లేదా shorts/..."
+            placeholder={tx(isEn, "https://www.youtube.com/watch?v=... or shorts/...", "https://www.youtube.com/watch?v=... లేదా shorts/...")}
             className="w-full bg-slate-50 text-xs font-bold p-3 rounded-xl border-2 border-transparent focus:border-rose-500/30 focus:bg-white outline-none transition-all"
           />
           {youtubeUrl && (
@@ -27964,11 +28581,11 @@ function PostForm({
           <div className="flex items-center justify-between">
             <label className="text-[11px] font-black text-slate-700 uppercase tracking-widest flex items-center gap-2">
               <ImageIcon size={16} className="text-primary" />
-              పోస్ట్ ఫోటో / ఇమేజ్ (POST FEATURED PHOTO)
+              {tx(isEn, "Post Featured Photo", "పోస్ట్ ఫోటో / ఇమేజ్ (POST FEATURED PHOTO)")}
             </label>
             {media?.url && (
               <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                ✓ ఫోటో ఉంది (Selected)
+                {tx(isEn, "✓ Selected", "✓ ఫోటో ఉంది (Selected)")}
               </span>
             )}
           </div>
@@ -28003,19 +28620,19 @@ function PostForm({
                 ) : (
                   <Camera size={16} />
                 )}
-                <span>ఫోటో ఎంచుకోండి (CHOOSE IMAGE)</span>
+                <span>{tx(isEn, "Choose Image", "ఫోటో ఎంచుకోండి (CHOOSE IMAGE)")}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => {
                   Swal.fire({
-                    title: "పోస్ట్ ఇమేజ్ URL",
+                    title: tx(isEn, "Post Image URL", "పోస్ట్ ఇమేజ్ URL"),
                     input: "url",
-                    inputLabel: "ఇమేజ్ వెబ్ లింక్ (Image Direct URL)",
+                    inputLabel: tx(isEn, "Image Direct URL", "ఇమేజ్ వెబ్ లింక్ (Image Direct URL)"),
                     inputPlaceholder: "https://example.com/image.jpg",
                     showCancelButton: true,
-                    confirmButtonText: "జోడించండి (Set Image)",
+                    confirmButtonText: tx(isEn, "Set Image", "జోడించండి (Set Image)"),
                     confirmButtonColor: "#2563eb",
                   }).then((res) => {
                     if (res.isConfirmed && res.value) {
@@ -28024,14 +28641,14 @@ function PostForm({
                         type: "image/jpeg",
                         name: "Image URL",
                       });
-                      addToast("ఇమేజ్ లింక్ జోడించబడింది!");
+                      addToast(tx(isEn, "Image link added!", "ఇమేజ్ లింక్ జోడించబడింది!"));
                     }
                   });
                 }}
                 className="px-4 py-3 bg-white border-2 border-slate-200 hover:border-primary/40 rounded-xl text-xs font-bold text-slate-700 transition-all flex items-center gap-1.5 shadow-sm"
               >
                 <Link2 size={16} className="text-blue-600" />
-                <span>URL లింక్</span>
+                <span>{tx(isEn, "URL Link", "URL లింక్")}</span>
               </button>
             </div>
           ) : (
@@ -28053,7 +28670,7 @@ function PostForm({
                     className="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-black flex items-center gap-1 transition-all shadow-md active:scale-95"
                   >
                     <Trash2 size={14} />
-                    <span>తీసివేయి (Remove)</span>
+                    <span>{tx(isEn, "Remove", "తీసివేయి (Remove)")}</span>
                   </button>
                 </div>
               </div>
@@ -28192,10 +28809,10 @@ function PostForm({
                   type="button"
                   onClick={() => contentImageInputRef.current?.click()}
                   className="px-2 py-1 bg-emerald-50 hover:bg-emerald-600 hover:text-white rounded-lg transition-all text-emerald-600 border border-emerald-200 flex items-center gap-1 text-[10px] font-black"
-                  title="ఇమేజ్ అప్‌లోడ్ చేయండి (Upload Image)"
+                  title={tx(isEn, "Upload Image", "ఇమేజ్ అప్‌లోడ్ చేయండి (Upload Image)")}
                 >
                   <ImageIcon size={15} />
-                  <span>చిత్రం</span>
+                  <span>{tx(isEn, "Image", "చిత్రం")}</span>
                 </button>
                 <div className="h-6 w-px bg-slate-200 mx-1"></div>
                 <button
@@ -28228,10 +28845,10 @@ function PostForm({
                     type="button"
                     onClick={async () => {
                       if (!content.trim()) {
-                        addToast("దయచేసి ముందుగా కొంత కంటెంట్ (Content) ఎంటర్ చేయండి.");
+                        addToast(tx(isEn, "Please enter some content first.", "దయచేసి ముందుగా కొంత కంటెంట్ (Content) ఎంటర్ చేయండి."));
                         return;
                       }
-                      setIsAiLoading("సంక్షిప్తం చేస్తోంది (Summarizing)...");
+                      setIsAiLoading(tx(isEn, "Summarizing...", "సంక్షిప్తం చేస్తోంది (Summarizing)..."));
                       try {
                         const res = await fetch("/api/chat", {
                           method: "POST",
@@ -28245,12 +28862,12 @@ function PostForm({
                         const data = await res.json();
                         if (data.text && !data.isError) {
                           setContent(data.text);
-                          addToast("విజయవంతంగా కుదించబడింది! (Summarized successfully!)");
+                          addToast(tx(isEn, "Summarized successfully!", "విజయవంతంగా కుదించబడింది! (Summarized successfully!)"));
                         } else {
                           addToast(data.text || "Failed to summarize content.");
                         }
                       } catch (e) {
-                        addToast("AI సమ్మరైజ్ సమయంలో లోపం ఏర్పడింది. (Error occurred!)");
+                        addToast(tx(isEn, "An error occurred while summarizing with AI.", "AI సమ్మరైజ్ సమయంలో లోపం ఏర్పడింది. (Error occurred!)"));
                       } finally {
                         setIsAiLoading("");
                       }
@@ -28265,10 +28882,10 @@ function PostForm({
                     type="button"
                     onClick={async () => {
                       if (!content.trim()) {
-                        addToast("దయచేసి ముందుగా కొంత కంటెంట్ (Content) ఎంటర్ చేయండి.");
+                        addToast(tx(isEn, "Please enter some content first.", "దయచేసి ముందుగా కొంత కంటెంట్ (Content) ఎంటర్ చేయండి."));
                         return;
                       }
-                      setIsAiLoading("మెరుగుపరుస్తోంది (Enhancing)...");
+                      setIsAiLoading(tx(isEn, "Enhancing...", "మెరుగుపరుస్తోంది (Enhancing)..."));
                       try {
                         const res = await fetch("/api/chat", {
                           method: "POST",
@@ -28282,12 +28899,12 @@ function PostForm({
                         const data = await res.json();
                         if (data.text && !data.isError) {
                           setContent(data.text);
-                          addToast("విజయవంతంగా మెరుగుపరచబడింది! (Enhanced successfully!)");
+                          addToast(tx(isEn, "Enhanced successfully!", "విజయవంతంగా మెరుగుపరచబడింది! (Enhanced successfully!)"));
                         } else {
                           addToast(data.text || "Failed to enhance content.");
                         }
                       } catch (e) {
-                        addToast("AI మెరుగుదల సమయంలో లోపం ఏర్పడింది. (Error occurred!)");
+                        addToast(tx(isEn, "An error occurred while enhancing with AI.", "AI మెరుగుదల సమయంలో లోపం ఏర్పడింది. (Error occurred!)"));
                       } finally {
                         setIsAiLoading("");
                       }
@@ -28382,7 +28999,7 @@ function PostForm({
                          newContent += `\n\n![Pasted Image](${downloadURL})`;
                       }
                       setContent(newContent);
-                      addToast("చిత్రం అప్‌లోడ్ చేయబడింది! (Pasted Image R2)");
+                      addToast(tx(isEn, "Pasted image uploaded to R2!", "చిత్రం అప్‌లోడ్ చేయబడింది! (Pasted Image R2)"));
                     } catch (err: any) {
                       addToast(`Failed to upload pasted image: ${err.message || "Unknown error"}`);
                       console.error(err);
@@ -28626,7 +29243,7 @@ function PostForm({
                 <div className="flex items-center gap-2">
                   <div className="h-1.5 w-1.5 rounded-full bg-primary"></div>
                   <h3 className="text-[11px] font-black text-slate-500 uppercase tracking-widest">
-                    రిలీజ్ వివరాలు & ఫైల్స్ (RELEASE DETAILS)
+                    {tx(isEn, "Release Details & Files", "రిలీజ్ వివరాలు & ఫైల్స్ (RELEASE DETAILS)")}
                   </h3>
                 </div>
               </div>
@@ -28635,7 +29252,7 @@ function PostForm({
                 {/* Version Number Input */}
                 <div className="space-y-1.5">
                   <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">
-                    వెర్షన్ నెంబర్ (VERSION)
+                    {tx(isEn, "Version Number", "వెర్షన్ నెంబర్ (VERSION)")}
                   </label>
                   <div className="flex gap-2">
                     <div className="relative group flex-1">
@@ -28713,7 +29330,7 @@ function PostForm({
                           html: `
                               <div class="mb-3 text-left">
                                 <a href="https://dash.cloudflare.com/8ace4e3f2324eda23d28f8e8ddd1ffb4/r2/default/buckets/e-vedhika-files?prefix=uploads%2F" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 bg-orange-50 border border-orange-200 px-3 py-1.5 rounded-lg hover:bg-orange-100 transition-colors">
-                                  <span>⚡ Open Cloudflare R2 Bucket (అప్‌లోడ్ చేయండి)</span>
+                                  <span>{tx(isEn, "⚡ Open Cloudflare R2 Bucket (Upload)", "⚡ Open Cloudflare R2 Bucket (అప్‌లోడ్ చేయండి)")}</span>
                                 </a>
                               </div>
                               <div class="text-left mb-1 text-xs font-bold text-slate-500 uppercase">File Label / Title</div>
@@ -28800,7 +29417,7 @@ function PostForm({
                           handleAutoAddFileFromUrl();
                         }
                       }}
-                      placeholder="డౌన్‌లోడ్ లింక్ ఇక్కడ పేస్ట్ చేయండి (R2, Drive, Direct .exe / .zip / .bat)..."
+                      placeholder={tx(isEn, "Paste download link here (R2, Drive, Direct .exe / .zip / .bat)...", "డౌన్‌లోడ్ లింక్ ఇక్కడ పేస్ట్ చేయండి (R2, Drive, Direct .exe / .zip / .bat)...")}
                       className="flex-1 bg-white border border-blue-200 rounded-xl px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500 font-medium shadow-inner"
                     />
                     <button
@@ -28809,7 +29426,7 @@ function PostForm({
                       className="px-3.5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-sm transition-all shrink-0 flex items-center gap-1.5 cursor-pointer"
                     >
                       <Plus size={14} strokeWidth={3} />
-                      <span>ఆటో యాడ్ (Auto Add)</span>
+                      <span>{tx(isEn, "Auto Add", "ఆటో యాడ్ (Auto Add)")}</span>
                     </button>
                   </div>
                 </div>
@@ -28896,7 +29513,7 @@ function PostForm({
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <span 
                                   className={`px-2 py-0.5 rounded text-[10px] font-black tracking-wider ${fileInfo.badgeBg} flex items-center gap-1 shrink-0 shadow-xs`}
-                                  title={`ఫైల్ రకం: ${fileInfo.label}`}
+                                  title={tx(isEn, `File type: ${fileInfo.label}`, `ఫైల్ రకం: ${fileInfo.label}`)}
                                 >
                                   {fileInfo.icon} {att.fileType || fileInfo.type}
                                 </span>
@@ -28927,7 +29544,7 @@ function PostForm({
                                 ? "bg-[#00c853] hover:bg-[#00b248] text-white ring-2 ring-emerald-200"
                                 : "bg-[#ff1744] hover:bg-[#e0143c] text-white ring-2 ring-rose-200"
                             }`}
-                            title="క్లిక్ చేసి OLD / NEW మార్చండి (Admin Only)"
+                            title={tx(isEn, "Click to toggle OLD / NEW (Admin Only)", "క్లిక్ చేసి OLD / NEW మార్చండి (Admin Only)")}
                           >
                             {(att.status || "Old").toLowerCase() === "new" ? "NEW" : "OLD"}
                             <span className="text-[8px] opacity-75 font-normal">↻</span>
@@ -29021,7 +29638,7 @@ function PostForm({
                         <div className="flex items-center gap-1.5">
                           <Link2 size={12} className="text-amber-700 shrink-0" />
                           <span className="text-[10px] font-bold text-amber-900 shrink-0">
-                            పబ్లిక్ లింక్ (Public / Fallback Link):
+                            {tx(isEn, "Public / Fallback Link:", "పబ్లిక్ లింక్ (Public / Fallback Link):")}
                           </span>
                         </div>
                         <input
@@ -29038,7 +29655,7 @@ function PostForm({
                         />
                         <div className="flex items-center gap-1 text-[9px] text-slate-500 mt-0.5">
                           <ShieldCheck size={10} className="text-emerald-600 shrink-0" />
-                          <span>ఈ లింక్ యూజర్లకు కనిపించదు. డైరెక్ట్ ఫైల్ లేకపోయినా ఈ లింక్ నుండి ఫైల్ నేరుగా డౌన్‌లోడ్ అవుతుంది.</span>
+                          <span>{tx(isEn, "Hidden from regular users unless needed as a direct download fallback.", "ఈ లింక్ యూజర్లకు కనిపించదు. డైరెక్ట్ ఫైల్ లేకపోయినా ఈ లింక్ నుండి ఫైల్ నేరుగా డౌన్‌లోడ్ అవుతుంది.")}</span>
                         </div>
                       </div>
                     </Reorder.Item>
@@ -29054,7 +29671,7 @@ function PostForm({
                   <div className="w-6 h-6 bg-indigo-100 rounded-lg flex items-center justify-center text-indigo-600">
                     <Settings size={14} />
                   </div>
-                  డౌన్‌లోడ్ లేఅవుట్ (DOWNLOAD LAYOUT)
+                  {tx(isEn, "Download Layout", "డౌన్‌లోడ్ లేఅవుట్ (DOWNLOAD LAYOUT)")}
                 </label>
                 <div className="flex flex-col sm:flex-row gap-4">
                   <label
@@ -29111,20 +29728,20 @@ function PostForm({
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <label className="text-[11px] font-black text-amber-900 uppercase tracking-widest flex items-center gap-2">
                   <Clock size={16} className="text-amber-600" />
-                  <span>📅 పోస్ట్ ప్రచురణ & అప్డేట్ సమయం (POST DATE & TIME OPTIONS)</span>
+                  <span>{tx(isEn, "📅 Post Date & Time Options", "📅 పోస్ట్ ప్రచురణ & అప్డేట్ సమయం (POST DATE & TIME OPTIONS)")}</span>
                 </label>
                 <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
-                  {editingPost ? "పోస్ట్ ఎడిట్ మోడ్" : "కొత్త పోస్ట్ మోడ్"}
+                  {editingPost ? tx(isEn, "Edit Post Mode", "పోస్ట్ ఎడిట్ మోడ్") : tx(isEn, "New Post Mode", "కొత్త పోస్ట్ మోడ్")}
                 </span>
               </div>
 
               {editingPost && (
                 <div className="space-y-3 bg-white p-4 rounded-2xl border border-amber-200 shadow-xs">
                   <span className="text-xs font-black text-slate-800 block uppercase tracking-wide">
-                    1. అప్డేట్ టైమ్ అండ్ డేట్ ఆప్షన్ (LAST EDITED TIMESTAMP):
+                    {tx(isEn, "1. Last Edited Timestamp Option:", "1. అప్డేట్ టైమ్ అండ్ డేట్ ఆప్షన్ (LAST EDITED TIMESTAMP):")}
                   </span>
                   <p className="text-[11px] text-slate-500 font-medium">
-                    పోస్ట్ సవరించినప్పుడు అప్డేట్ డేట్ చూపించాలా లేదా పాత పోస్ట్ టైమ్‌నే ఉంచాలా ఎంచుకోండి:
+                    {tx(isEn, "Choose whether to display an updated timestamp or retain the original publish time:", "పోస్ట్ సవరించినప్పుడు అప్డేట్ డేట్ చూపించాలా లేదా పాత పోస్ట్ టైమ్‌నే ఉంచాలా ఎంచుకోండి:")}
                   </p>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-1">
@@ -29138,8 +29755,8 @@ function PostForm({
                         className="mt-0.5 text-amber-600 focus:ring-amber-500"
                       />
                       <div className="text-xs">
-                        <span className="font-black text-slate-800 block">⚡ ఇప్పటి సమయం (Now)</span>
-                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">నేటి ప్రస్తుత డేట్ & టైమ్ సేవ్‌అవుతుంది</span>
+                        <span className="font-black text-slate-800 block">{tx(isEn, "⚡ Current Time (Now)", "⚡ ఇప్పటి సమయం (Now)")}</span>
+                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">{tx(isEn, "Saves today's current date & time", "నేటి ప్రస్తుత డేట్ & టైమ్ సేవ్‌అవుతుంది")}</span>
                       </div>
                     </label>
 
@@ -29153,8 +29770,8 @@ function PostForm({
                         className="mt-0.5 text-amber-600 focus:ring-amber-500"
                       />
                       <div className="text-xs">
-                        <span className="font-black text-slate-800 block">📅 కస్టమ్ డేట్ & టైమ్</span>
-                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">మీకు నచ్చిన డేట్ & టైమ్‌ను ఎంచుకోండి</span>
+                        <span className="font-black text-slate-800 block">{tx(isEn, "📅 Custom Date & Time", "📅 కస్టమ్ డేట్ & టైమ్")}</span>
+                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">{tx(isEn, "Pick your preferred date & time", "మీకు నచ్చిన డేట్ & టైమ్‌ను ఎంచుకోండి")}</span>
                       </div>
                     </label>
 
@@ -29168,8 +29785,8 @@ function PostForm({
                         className="mt-0.5 text-amber-600 focus:ring-amber-500"
                       />
                       <div className="text-xs">
-                        <span className="font-black text-slate-800 block">⏳ పాత డేట్‌నే ఉంచండి</span>
-                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">అసలు క్రియేషన్ డేట్‌నే మార్చకుండా ఉంచుతుంది</span>
+                        <span className="font-black text-slate-800 block">{tx(isEn, "⏳ Keep Original Date", "⏳ పాత డేట్‌నే ఉంచండి")}</span>
+                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">{tx(isEn, "Preserves original creation date", "అసలు క్రియేషన్ డేట్‌నే మార్చకుండా ఉంచుతుంది")}</span>
                       </div>
                     </label>
 
@@ -29183,8 +29800,8 @@ function PostForm({
                         className="mt-0.5 text-amber-600 focus:ring-amber-500"
                       />
                       <div className="text-xs">
-                        <span className="font-black text-rose-700 block">🚫 బ్యాడ్జ్ వద్దు (None)</span>
-                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">లాస్ట్ అప్‌డేట్ బ్యాడ్జ్ తొలగిస్తుంది</span>
+                        <span className="font-black text-rose-700 block">{tx(isEn, "🚫 No Badge (None)", "🚫 బ్యాడ్జ్ వద్దు (None)")}</span>
+                        <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">{tx(isEn, "Removes the last updated badge", "లాస్ట్ అప్‌డేట్ బ్యాడ్జ్ తొలగిస్తుంది")}</span>
                       </div>
                     </label>
                   </div>
@@ -29192,7 +29809,7 @@ function PostForm({
                   {updateTimeOption === "custom" && (
                     <div className="mt-3 p-3 bg-amber-100/60 border border-amber-300 rounded-xl space-y-1">
                       <label className="text-[10px] font-black text-amber-900 uppercase tracking-widest block">
-                        అప్డేట్ తేదీ & సమయం ఎంచుకోండి (Custom Last Edited Date):
+                        {tx(isEn, "Custom Last Edited Date & Time:", "అప్డేట్ తేదీ & సమయం ఎంచుకోండి (Custom Last Edited Date):")}
                       </label>
                       <input
                         type="datetime-local"
@@ -29215,14 +29832,14 @@ function PostForm({
                     className="w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500"
                   />
                   <span className="text-xs font-black text-slate-800 uppercase tracking-wide">
-                    {editingPost ? "2. అసలు పోస్ట్ క్రియేట్ చేసిన తేదీ / సమయం మార్చండి (Override Creation Date)" : "కొత్త పోస్ట్‌కు ప్రత్యేక ప్రచురణ తేదీ/సమయాన్ని కేటాయించండి (Set Custom Created Date)"}
+                    {editingPost ? tx(isEn, "2. Override Original Creation Date & Time", "2. అసలు పోస్ట్ క్రియేట్ చేసిన తేదీ / సమయం మార్చండి (Override Creation Date)") : tx(isEn, "Set Custom Created Date & Time for New Post", "కొత్త పోస్ట్‌కు ప్రత్యేక ప్రచురణ తేదీ/సమయాన్ని కేటాయించండి (Set Custom Created Date)")}
                   </span>
                 </label>
 
                 {overrideCreatedTime && (
                   <div className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
                     <label className="text-[10px] font-black text-slate-600 uppercase tracking-widest block">
-                      ప్రచురణ తేదీ & సమయం (Created Date & Time):
+                      {tx(isEn, "Created Date & Time:", "ప్రచురణ తేదీ & సమయం (Created Date & Time):")}
                     </label>
                     <input
                       type="datetime-local"
@@ -29390,6 +30007,7 @@ function ChatSection({
   addToast: (s: string) => void;
   userProfile: UserProfile | null;
 }) {
+  const { isEn } = useSiteLang();
   const [msg, setMsg] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isBotMode, setIsBotMode] = useState(false);
@@ -29448,7 +30066,7 @@ function ChatSection({
       }, 1000);
     } catch (err) {
       console.error("Microphone access denied or error:", err);
-      addToast("మైక్రోఫోన్ అనుమతి లభించలేదు లేదా లోపం సంభవించింది");
+      addToast(tx(isEn, "Microphone permission denied or an error occurred", "మైక్రోఫోన్ అనుమతి లభించలేదు లేదా లోపం సంభవించింది"));
     }
   };
 
@@ -29624,7 +30242,7 @@ function ChatSection({
                     {m.msg && m.msg.startsWith("data:audio/") ? (
                       <div className="flex flex-col gap-1 py-1 min-w-[200px]">
                         <span className="text-[10px] text-[#075e54] font-black flex items-center gap-1">
-                          <Mic size={12} className="text-rose-500 animate-pulse" /> వాయిస్ నోట్ (Voice Note)
+                          <Mic size={12} className="text-rose-500 animate-pulse" /> {tx(isEn, "Voice Note", "వాయిస్ నోట్ (Voice Note)")}
                         </span>
                         <audio src={m.msg} controls className="w-full max-w-full rounded-md h-8 text-slate-800" />
                       </div>
@@ -29676,7 +30294,7 @@ function ChatSection({
           <div className="flex-1 bg-white rounded-full flex items-center justify-between px-4 py-1 shadow-sm border border-rose-200 animate-pulse">
             <div className="flex items-center gap-2 text-rose-600 text-xs font-black">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping shrink-0" />
-              <span>వాయిస్ నోట్ రికార్డ్ అవుతోంది... {Math.floor(recordingSeconds / 60)}:{(recordingSeconds % 60).toString().padStart(2, "0")}</span>
+              <span>{tx(isEn, "Recording voice note...", "వాయిస్ నోట్ రికార్డ్ అవుతోంది...")} {Math.floor(recordingSeconds / 60)}:{(recordingSeconds % 60).toString().padStart(2, "0")}</span>
             </div>
             <div className="flex items-center gap-1.5">
               <button
@@ -29759,6 +30377,7 @@ function PostDetail({
   allPosts?: Post[];
 }) {
   const navigate = useNavigate();
+  const { isEn } = useSiteLang();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [post, setPost] = useState<Post | null>(null);
@@ -29874,8 +30493,8 @@ function PostDetail({
             const likerName = isAdmin ? "Admin" : auth.currentUser!.displayName || auth.currentUser!.email?.split("@")[0] || "User";
             await addDoc(collection(db, "notifications"), {
               uid: post.uid,
-              title: "మీ పోస్ట్‌కి స్పందన (Reaction on your Post)",
-              message: `${likerName} మీ పోస్ట్‌కి ${emoji} తో స్పందించారు.`,
+              title: tx(isEn, "Reaction on your Post", "మీ పోస్ట్‌కి స్పందన (Reaction on your Post)"),
+              message: tx(isEn, `${likerName} reacted ${emoji} to your post.`, `${likerName} మీ పోస్ట్‌కి ${emoji} తో స్పందించారు.`),
               type: "like",
               read: false,
               time: Date.now(),
@@ -29928,10 +30547,11 @@ function PostDetail({
 
   const handleDetailQuickAddAttachmentLink = async () => {
     if (!post) return;
+    const en = getSiteLang() === "en";
     if (!isDetailUserAdmin) {
       Swal.fire({
-        title: "అడ్మిన్ యాక్సెస్ మాత్రమే",
-        text: "ఈ ఆప్షన్ కేవలం అడ్మిన్‌లకు మాత్రమే అనుమతించబడింది.",
+        title: tx(en, "Admin Access Only", "అడ్మిన్ యాక్సెస్ మాత్రమే"),
+        text: tx(en, "This option is restricted to administrators only.", "ఈ ఆప్షన్ కేవలం అడ్మిన్‌లకు మాత్రమే అనుమతించబడింది."),
         icon: "warning",
         confirmButtonColor: "#2563eb",
       });
@@ -29939,54 +30559,54 @@ function PostDetail({
     }
 
     const result = await Swal.fire({
-      title: "⚡ ఫైల్ లింక్ జోడించండి (Add File Link)",
+      title: tx(en, "⚡ Add File Link", "⚡ ఫైల్ లింక్ జోడించండి (Add File Link)"),
       html: `
         <div class="text-left mb-1.5 text-xs font-bold text-slate-700">
-          డౌన్‌లోడ్ లింక్ (Cloudflare R2 / GitHub / Google Drive / Direct URL) పేస్ట్ చేయండి:
+          ${tx(en, "Paste Download Link (Cloudflare R2 / GitHub / Google Drive / Direct URL):", "డౌన్‌లోడ్ లింక్ (Cloudflare R2 / GitHub / Google Drive / Direct URL) పేస్ట్ చేయండి:")}
         </div>
-        <input id="swal-detail-quick-url" class="swal2-input !mt-0 !mb-2.5 !text-sm !w-full" placeholder="https://github.com/... లేదా pub-xxx.r2.dev/... లేదా Drive లింక్">
+        <input id="swal-detail-quick-url" class="swal2-input !mt-0 !mb-2.5 !text-sm !w-full" placeholder="${tx(en, "https://github.com/... or pub-xxx.r2.dev/... or Drive link", "https://github.com/... లేదా pub-xxx.r2.dev/... లేదా Drive లింక్")}">
 
         <!-- Live Auto-Detection Badge / Status Box -->
         <div id="swal-detail-live-preview" class="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs transition-all">
           <div class="flex items-center gap-1.5 text-blue-700 font-bold mb-0.5">
             <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-            <span>ఆటోమేటిక్ డిటెక్షన్ ప్రివ్యూ (Live Auto-Detect):</span>
+            <span>${tx(en, "Live Auto-Detect Preview:", "ఆటోమేటిక్ డిటెక్షన్ ప్రివ్యూ (Live Auto-Detect):")}</span>
           </div>
           <div id="swal-detail-live-preview-content" class="text-slate-500 text-[11px] font-medium">
-            పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.
+            ${tx(en, "Paste a link above and the file name, version, and type will auto-populate here.", "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.")}
           </div>
         </div>
         
-        <div class="text-left mb-1 text-xs font-bold text-slate-700">ఫైల్ పేరు (వదిలేస్తే లింక్ నుండి ఆటోమేటిక్‌గా తీసుకుంటుంది):</div>
-        <input id="swal-detail-quick-name" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" placeholder="ఉదా: E-Vedhika_UBD_Deployment_Tool_V9.0.zip (ఆటో డిటెక్షన్)">
+        <div class="text-left mb-1 text-xs font-bold text-slate-700">${tx(en, "File Name (leave blank to auto-detect from link):", "ఫైల్ పేరు (వదిలేస్తే లింక్ నుండి ఆటోమేటిక్‌గా తీసుకుంటుంది):")}</div>
+        <input id="swal-detail-quick-name" class="swal2-input !mt-0 !mb-3 !text-sm !w-full" placeholder="${tx(en, "e.g. E-Vedhika_UBD_Deployment_Tool_V9.0.zip (auto-detect)", "ఉదా: E-Vedhika_UBD_Deployment_Tool_V9.0.zip (ఆటో డిటెక్షన్)")}">
         
         <div class="grid grid-cols-2 gap-2 text-left mb-2">
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">వెర్షన్ (Version):</div>
-            <input id="swal-detail-quick-ver" class="swal2-input !mt-0 !mb-0 !text-sm !w-full" placeholder="ఉదా: 9.0 లేదా 1.0.4">
+            <div class="text-xs font-bold text-slate-700 mb-1">Version:</div>
+            <input id="swal-detail-quick-ver" class="swal2-input !mt-0 !mb-0 !text-sm !w-full" placeholder="${tx(en, "e.g. 9.0 or 1.0.4", "ఉదా: 9.0 లేదా 1.0.4")}">
           </div>
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">స్టేటస్ బ్యాడ్జ్ (Status):</div>
+            <div class="text-xs font-bold text-slate-700 mb-1">Status Badge:</div>
             <select id="swal-detail-quick-status" class="swal2-select !mt-0 !mb-0 !text-sm !w-full !h-[45px] font-bold">
-              <option value="New" selected>NEW (తాజా వెర్షన్ - ఆకుపచ్చ)</option>
-              <option value="Old">OLD (పాత వెర్షన్ - ఎరుపు)</option>
-              <option value="Committee">COMMITTEE (కమిటీ - నీలం)</option>
+              <option value="New" selected>${tx(en, "NEW (Latest Version - Green)", "NEW (తాజా వెర్షన్ - ఆకుపచ్చ)")}</option>
+              <option value="Old">${tx(en, "OLD (Previous Version - Red)", "OLD (పాత వెర్షన్ - ఎరుపు)")}</option>
+              <option value="Committee">${tx(en, "COMMITTEE (Committee - Blue)", "COMMITTEE (కమిటీ - నీలం)")}</option>
             </select>
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2 text-left mb-2">
           <div>
-            <div class="text-xs font-bold text-slate-700 mb-1">బ్యాడ్జ్ ప్రిఫిక్స్ (Prefix):</div>
+            <div class="text-xs font-bold text-slate-700 mb-1">Badge Prefix:</div>
             <select id="swal-detail-quick-prefix" class="swal2-select !mt-0 !mb-0 !text-sm !w-full !h-[45px] font-bold">
-              <option value="Tool" selected>Tool (ఉదా: Tool 8.0)</option>
-              <option value="EXE">EXE (ఉదా: EXE 1.0.4)</option>
-              <option value="v">v (ఉదా: v1.0.4)</option>
+              <option value="Tool" selected>${tx(en, "Tool (e.g. Tool 8.0)", "Tool (ఉదా: Tool 8.0)")}</option>
+              <option value="EXE">${tx(en, "EXE (e.g. EXE 1.0.4)", "EXE (ఉదా: EXE 1.0.4)")}</option>
+              <option value="v">${tx(en, "v (e.g. v1.0.4)", "v (ఉదా: v1.0.4)")}</option>
             </select>
           </div>
           <div class="flex items-center pt-5">
             <input type="checkbox" id="swal-detail-quick-direct" class="w-4 h-4 text-blue-600 rounded cursor-pointer" checked>
-            <label for="swal-detail-quick-direct" class="text-xs font-bold text-slate-700 ml-2 cursor-pointer">డైరెక్ట్ డౌన్‌లోడ్</label>
+            <label for="swal-detail-quick-direct" class="text-xs font-bold text-slate-700 ml-2 cursor-pointer">${tx(en, "Direct Download", "డైరెక్ట్ డౌన్‌లోడ్")}</label>
           </div>
         </div>
       `,
@@ -30024,7 +30644,7 @@ function PostDetail({
           if (!val) {
             if (previewBox && previewContent) {
               previewBox.className = "mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs transition-all";
-              previewContent.innerHTML = "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.";
+              previewContent.innerHTML = tx(en, "Paste a link above and the file name, version, and type will auto-populate here.", "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.");
             }
             return;
           }
@@ -30052,7 +30672,7 @@ function PostDetail({
           if (previewBox && previewContent) {
             if (!currentUrl) {
               previewBox.className = "mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-left text-xs transition-all";
-              previewContent.innerHTML = "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.";
+              previewContent.innerHTML = tx(en, "Paste a link above and the file name, version, and type will auto-populate here.", "పైన లింక్ పేస్ట్ చేయగానే ఫైల్ పేరు, వెర్షన్ మరియు రకం ఆటోమేటిక్‌గా ఇక్కడ కనిపిస్తాయి.");
             } else {
               previewBox.className = "mb-3 p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-left text-xs transition-all shadow-xs";
               let statusColor = "bg-[#00c853]";
@@ -30067,7 +30687,7 @@ function PostDetail({
                   <span class="${statusColor} text-white text-[9px] px-2 py-0.5 rounded font-black uppercase">${escapeHtmlText(activeStatus)}</span>
                 </div>
                 <div class="text-[10px] text-emerald-700 font-bold">
-                  ⚡ ఆటోమేటిక్‌గా గుర్తించబడింది! కింద "ఫైల్ యాడ్ చేయండి" బటన్ నొక్కండి.
+                  ${tx(en, '⚡ Auto-detected! Click the "Add File" button below.', '⚡ ఆటోమేటిక్‌గా గుర్తించబడింది! కింద "ఫైల్ యాడ్ చేయండి" బటన్ నొక్కండి.')}
                 </div>
               `;
             }
@@ -30085,8 +30705,8 @@ function PostDetail({
       },
       focusConfirm: false,
       showCancelButton: true,
-      confirmButtonText: "✅ ఫైల్ యాడ్ చేయండి",
-      cancelButtonText: "రద్దు చేయండి",
+      confirmButtonText: tx(en, "✅ Add File", "✅ ఫైల్ యాడ్ చేయండి"),
+      cancelButtonText: tx(en, "Cancel", "రద్దు చేయండి"),
       confirmButtonColor: "#2563eb",
       preConfirm: () => {
         const url = (document.getElementById("swal-detail-quick-url") as HTMLInputElement)?.value?.trim();
@@ -30096,7 +30716,7 @@ function PostDetail({
         const prefix = (document.getElementById("swal-detail-quick-prefix") as HTMLSelectElement)?.value || "Tool";
         const isDirect = (document.getElementById("swal-detail-quick-direct") as HTMLInputElement)?.checked;
         if (!url) {
-          Swal.showValidationMessage("దయచేసి ఫైల్ డౌన్‌లోడ్ లింక్ (URL) నమోదు చేయండి");
+          Swal.showValidationMessage(tx(en, "Please enter the file download link (URL)", "దయచేసి ఫైల్ డౌన్‌లోడ్ లింక్ (URL) నమోదు చేయండి"));
           return null;
         }
         const parsed = parseFileAttachmentFromUrl(url, rawName, rawVer);
@@ -30145,10 +30765,10 @@ function PostDetail({
 
         setPost({ ...post, attachments: updatedAttachments });
 
-        addToast(`✅ ఫైల్ "${newAttachment.name}" (${newAttachment.status}) డౌన్‌లోడ్ లిస్ట్‌లో విజయవంతంగా యాడ్ అయ్యింది!`);
+        addToast(tx(en, `✅ File "${newAttachment.name}" (${newAttachment.status}) added to the download list!`, `✅ ఫైల్ "${newAttachment.name}" (${newAttachment.status}) డౌన్‌లోడ్ లిస్ట్‌లో విజయవంతంగా యాడ్ అయ్యింది!`));
       } catch (err: any) {
         console.error("Error adding quick file link in PostDetail:", err);
-        Swal.fire("ఎర్రర్", "ఫైల్ లింక్ యాడ్ చేయడంలో సమస్య: " + (err.message || String(err)), "error");
+        Swal.fire(tx(en, "Error", "ఎర్రర్"), tx(en, "Failed to add file link: ", "ఫైల్ లింక్ యాడ్ చేయడంలో సమస్య: ") + (err.message || String(err)), "error");
       }
     }
   };
@@ -30272,7 +30892,7 @@ function PostDetail({
           setPost(matched);
           setLoading(false);
         } else {
-          if (isInitial) addToast("పోస్ట్ లభించలేదు (Post Not Found)");
+          if (isInitial) addToast(tx(isEn, "Post Not Found", "పోస్ట్ లభించలేదు (Post Not Found)"));
           setLoading(false);
         }
       } catch (err) {
@@ -30353,7 +30973,7 @@ function PostDetail({
     return (
       <div className="flex justify-center flex-col items-center py-32 space-y-4">
         <Loader2 className="animate-spin text-red-600" size={40} />
-        <span className="font-bold text-slate-400">వార్తలు లోడ్ అవుతున్నాయి...</span>
+        <span className="font-bold text-slate-400">{tx(isEn, "Loading post...", "వార్తలు లోడ్ అవుతున్నాయి...")}</span>
       </div>
     );
   }
@@ -30365,9 +30985,9 @@ function PostDetail({
           <AlertTriangle size={32} />
         </div>
         <div>
-          <h2 className="text-xl font-black text-red-600">పోస్ట్ లభించలేదు (Post Not Found)</h2>
+          <h2 className="text-xl font-black text-red-600">{tx(isEn, "Post Not Found", "పోస్ట్ లభించలేదు (Post Not Found)")}</h2>
           <p className="text-slate-500 font-medium mt-1">
-            క్షమించండి, ఈ పోస్ట్ లభించలేదు లేదా తీసివేయబడింది.
+            {tx(isEn, "Sorry, this post could not be found or has been removed.", "క్షమించండి, ఈ పోస్ట్ లభించలేదు లేదా తీసివేయబడింది.")}
           </p>
         </div>
         <button
@@ -30375,7 +30995,7 @@ function PostDetail({
           onClick={onBack}
           className="bg-red-600 text-white px-6 py-2.5 rounded-xl font-bold hover:bg-red-700 inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
         >
-          <ArrowLeft size={16} /> హోమ్ ఫీడ్‌కు తిరిగి వెళ్లండి
+          <ArrowLeft size={16} /> {tx(isEn, "Back to Home Feed", "హోమ్ ఫీడ్‌కు తిరిగి వెళ్లండి")}
         </button>
       </div>
     );
@@ -30392,14 +31012,14 @@ function PostDetail({
         </div>
         <div>
           <h2 className="text-xl font-black text-slate-800">
-            ఈ పోస్ట్ సపోర్ట్ టికెట్‌గా మార్చబడింది
+            {tx(isEn, "This post has been converted into a Support Ticket", "ఈ పోస్ట్ సపోర్ట్ టికెట్‌గా మార్చబడింది")}
           </h2>
           <p className="text-sm text-slate-500 font-medium mt-2 leading-relaxed">
-            మీ సమస్యను త్వరగా పరిష్కరించడానికి ఈ పోస్ట్‌ను సపోర్ట్ సిస్టమ్‌కు విజయవంతంగా పంపించాము. దీనికి సంబంధించిన వివరాలు మరియు అప్‌డేట్స్‌ను సపోర్ట్ సెంటర్‌లో ట్రాక్ చేయవచ్చు.
+            {tx(isEn, "We have forwarded this post to the Support System for faster resolution. You can track its progress and updates in the Support Center.", "మీ సమస్యను త్వరగా పరిష్కరించడానికి ఈ పోస్ట్‌ను సపోర్ట్ సిస్టమ్‌కు విజయవంతంగా పంపించాము. దీనికి సంబంధించిన వివరాలు మరియు అప్‌డేట్స్‌ను సపోర్ట్ సెంటర్‌లో ట్రాక్ చేయవచ్చు.")}
           </p>
           {post.trackingNumber && (
             <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 my-4 max-w-sm mx-auto">
-              <span className="text-[10px] uppercase tracking-wider font-black text-indigo-600 block">ట్రాకింగ్ నెంబర్ (Tracking ID)</span>
+              <span className="text-[10px] uppercase tracking-wider font-black text-indigo-600 block">{tx(isEn, "Tracking ID", "ట్రాకింగ్ నెంబర్ (Tracking ID)")}</span>
               <span className="text-xl font-mono font-black text-indigo-800 mt-1 block">#{post.trackingNumber}</span>
             </div>
           )}
@@ -30409,7 +31029,7 @@ function PostDetail({
             onClick={onBack}
             className="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-sm shadow-sm inline-flex items-center gap-2 cursor-pointer transition-all"
           >
-            <ArrowLeft size={16} /> హోమ్ పేజీకి తిరిగి వెళ్లండి
+            <ArrowLeft size={16} /> {tx(isEn, "Return to Home Page", "హోమ్ పేజీకి తిరిగి వెళ్లండి")}
           </button>
           {post.trackingNumber && (
             <button
@@ -30419,7 +31039,7 @@ function PostDetail({
               }}
               className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm inline-flex items-center gap-2 cursor-pointer transition-all"
             >
-              <Search size={16} /> లైవ్ టికెట్ ట్రాక్ చేయండి
+              <Search size={16} /> {tx(isEn, "Track Live Ticket", "లైవ్ టికెట్ ట్రాక్ చేయండి")}
             </button>
           )}
         </div>
@@ -30439,17 +31059,17 @@ function PostDetail({
         </div>
         <div>
           <h2 className="text-xl font-black text-slate-800">
-            ఈ పోస్ట్ ఇంకా అడ్మిన్ ఆమోదం పొందలేదు
+            {tx(isEn, "This post is pending admin approval", "ఈ పోస్ట్ ఇంకా అడ్మిన్ ఆమోదం పొందలేదు")}
           </h2>
           <p className="text-sm text-slate-500 font-medium mt-2 leading-relaxed">
-            ఈ పోస్ట్ ప్రస్తుతం అడ్మిన్ పరిశీలనలో (Pending Review) ఉంది. అడ్మిన్ ఆమోదించిన తర్వాత మాత్రమే అందరికీ కనిపిస్తుంది.
+            {tx(isEn, "This post is currently under Admin review (Pending Review). It will become visible to everyone once approved.", "ఈ పోస్ట్ ప్రస్తుతం అడ్మిన్ పరిశీలనలో (Pending Review) ఉంది. అడ్మిన్ ఆమోదించిన తర్వాత మాత్రమే అందరికీ కనిపిస్తుంది.")}
           </p>
         </div>
         <button
           onClick={onBack}
           className="px-6 py-2.5 bg-primary text-white font-bold rounded-xl text-sm shadow-sm hover:opacity-90 inline-flex items-center gap-2 cursor-pointer transition-all"
         >
-          <ArrowLeft size={16} /> హోమ్ పేజీకి తిరిగి వెళ్లండి
+          <ArrowLeft size={16} /> {tx(isEn, "Return to Home Page", "హోమ్ పేజీకి తిరిగి వెళ్లండి")}
         </button>
       </div>
     );
@@ -30468,7 +31088,7 @@ function PostDetail({
     })
     .slice(0, 8);
 
-  const mainCategory = post.categories?.[0] || post.category || "తాజా వార్తలు";
+  const mainCategory = post.categories?.[0] || post.category || tx(isEn, "Latest Updates", "తాజా వార్తలు");
 
   return (
     <div ref={postContainerRef} className="max-w-[1600px] mx-auto w-full grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-4 relative items-start">
@@ -30498,10 +31118,10 @@ function PostDetail({
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 font-extrabold text-[11px] shrink-0">
               <Clock size={13} className="text-indigo-600 animate-pulse" />
-              చదువు సమయం: ~{readingTimeMinutes} ని॥ ({readingTimeMinutes} min read)
+              {tx(isEn, `Reading time: ~${readingTimeMinutes} min read`, `చదువు సమయం: ~${readingTimeMinutes} ని॥ (${readingTimeMinutes} min read)`)}
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-[10px] font-mono hidden sm:inline-flex shrink-0">
-              📖 {wordCount} పదాలు (words)
+              {tx(isEn, `📖 ${wordCount} words`, `📖 ${wordCount} పదాలు (words)`)}
             </span>
           </div>
 
@@ -30537,7 +31157,7 @@ function PostDetail({
             size={14}
             className="group-hover:-translate-x-1 transition-transform text-slate-500 group-hover:text-red-600"
           />
-          బ్యాక్ (Back)
+          {tx(isEn, "Back", "బ్యాక్ (Back)")}
         </button>
 
         {isOwner && (
@@ -30548,22 +31168,22 @@ function PostDetail({
                 onClick={async () => {
                   const hasBase64 = JSON.stringify(post).includes('data:');
                   if (!hasBase64) {
-                    addToast("ఈ పోస్ట్‌లో ఎటువంటి బేస్‌64 డేటా లేదు. (No base64 data found.)");
+                    addToast(tx(isEn, "No base64 data found in this post.", "ఈ పోస్ట్‌లో ఎటువంటి బేస్‌64 డేటా లేదు. (No base64 data found.)"));
                     return;
                   }
 
                   const res = await Swal.fire({
-                    title: "బేస్‌64 డేటాను ఫిక్స్ చేయాలా?",
-                    text: "ఈ పోస్ట్‌లో నేరుగా సేవ్ చేయబడిన చిత్రాలను క్లౌడ్ (R2) లోకి మారుస్తాము. దీనివల్ల లోడింగ్ వేగం పెరుగుతుంది.",
+                    title: tx(isEn, "Optimize base64 data?", "బేస్‌64 డేటాను ఫిక్స్ చేయాలా?"),
+                    text: tx(isEn, "Inline images in this post will be offloaded to Cloudflare R2 storage to improve loading speed.", "ఈ పోస్ట్‌లో నేరుగా సేవ్ చేయబడిన చిత్రాలను క్లౌడ్ (R2) లోకి మారుస్తాము. దీనివల్ల లోడింగ్ వేగం పెరుగుతుంది."),
                     icon: "info",
                     showCancelButton: true,
-                    confirmButtonText: "అవును, ఫిక్స్ చేయి",
-                    cancelButtonText: "వద్దు"
+                    confirmButtonText: tx(isEn, "Yes, optimize", "అవును, ఫిక్స్ చేయి"),
+                    cancelButtonText: tx(isEn, "Cancel", "వద్దు")
                   });
 
                   if (res.isConfirmed) {
                     try {
-                      addToast("డేటాను మారుస్తోంది... దయచేసి వేచి ఉండండి.");
+                      addToast(tx(isEn, "Offloading data... Please wait.", "డేటాను మారుస్తోంది... దయచేసి వేచి ఉండండి."));
                       let updatedContent = post.content || "";
                       let updatedMediaUrl = post.mediaUrl || "";
                       let updatedAttachments = [...(post.attachments || [])];
@@ -30623,17 +31243,17 @@ function PostDetail({
                           attachments: updatedAttachments
                         });
                         setPost({ ...post, content: updatedContent, mediaUrl: updatedMediaUrl, attachments: updatedAttachments });
-                        addToast("పోస్ట్ డేటా విజయవంతంగా క్లౌడ్‌కు మార్చబడింది!");
+                        addToast(tx(isEn, "Post data migrated to cloud storage successfully!", "పోస్ట్ డేటా విజయవంతంగా క్లౌడ్‌కు మార్చబడింది!"));
                       } else {
-                        addToast("ఎటువంటి మార్పులు అవసరం లేదు.");
+                        addToast(tx(isEn, "No changes needed.", "ఎటువంటి మార్పులు అవసరం లేదు."));
                       }
                     } catch (err: any) {
-                      addToast("మార్పు విఫలమైంది: " + err.message);
+                      addToast(tx(isEn, "Migration failed: ", "మార్పు విఫలమైంది: ") + err.message);
                     }
                   }
                 }}
                 className="p-1.5 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600 transition-all rounded-lg"
-                title="బేస్‌64 డేటాను ఆప్టిమైజ్ చేయండి (Fix Base64)"
+                title={tx(isEn, "Optimize base64 data (Fix Base64)", "బేస్‌64 డేటాను ఆప్టిమైజ్ చేయండి (Fix Base64)")}
               >
                 <Zap size={16} />
               </button>
@@ -30649,7 +31269,7 @@ function PostDetail({
                       pinned: newPinned,
                     });
                     setPost((prev) => prev ? { ...prev, pinned: newPinned } : null);
-                    addToast(newPinned ? "పోస్ట్ పిన్ చేయబడింది (Post Pinned)!" : "పోస్ట్ అన్‌పిన్ చేయబడింది (Post Unpinned)!");
+                    addToast(newPinned ? tx(isEn, "Post Pinned!", "పోస్ట్ పిన్ చేయబడింది (Post Pinned)!") : tx(isEn, "Post Unpinned!", "పోస్ట్ అన్‌పిన్ చేయబడింది (Post Unpinned)!"));
                   } catch (e: any) {
                     addToast(getFriendlyError(e));
                   }
@@ -30659,10 +31279,10 @@ function PostDetail({
                     ? "bg-amber-100 border-amber-300 text-amber-800"
                     : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                 }`}
-                title={post.pinned ? "అన్‌పిన్ చేయండి" : "టాప్‌లో పిన్ చేయండి"}
+                title={post.pinned ? tx(isEn, "Unpin", "అన్‌పిన్ చేయండి") : tx(isEn, "Pin to top", "టాప్‌లో పిన్ చేయండి")}
               >
                 <Pin size={14} fill={post.pinned ? "currentColor" : "none"} />
-                {post.pinned ? "పిన్ చేయబడింది" : "పిన్ చేయి"}
+                {post.pinned ? tx(isEn, "Pinned", "పిన్ చేయబడింది") : tx(isEn, "Pin", "పిన్ చేయి")}
               </button>
             )}
             <button
@@ -30674,26 +31294,26 @@ function PostDetail({
                 size={14}
                 className="group-hover:scale-110 transition-transform"
               />
-              పోస్ట్ సవరించు (Edit)
+              {tx(isEn, "Edit Post", "పోస్ట్ సవరించు (Edit)")}
             </button>
             <button
               aria-label="Delete Post"
               onClick={async () => {
                 const res = await Swal.fire({
-                  title: "పోస్ట్‌ను తొలగించాలా?",
+                  title: tx(isEn, "Delete this post?", "పోస్ట్‌ను తొలగించాలా?"),
                   text: isAdmin
-                    ? "అడ్మిన్ ద్వారా ఈ పోస్ట్‌ను శాశ్వతంగా తొలగించాలనుకుంటున్నారా?"
-                    : "ఈ పోస్ట్‌ను తొలగించాలనుకుంటున్నారా?",
+                    ? tx(isEn, "Permanently delete this post as Admin?", "అడ్మిన్ ద్వారా ఈ పోస్ట్‌ను శాశ్వతంగా తొలగించాలనుకుంటున్నారా?")
+                    : tx(isEn, "Are you sure you want to delete this post?", "ఈ పోస్ట్‌ను తొలగించాలనుకుంటున్నారా?"),
                   icon: "warning",
                   showCancelButton: true,
                   confirmButtonColor: "#ef4444",
-                  confirmButtonText: "అవును, తొలగించు (Delete)",
-                  cancelButtonText: "రద్దు చేయి (Cancel)"
+                  confirmButtonText: tx(isEn, "Yes, Delete", "అవును, తొలగించు (Delete)"),
+                  cancelButtonText: tx(isEn, "Cancel", "రద్దు చేయి (Cancel)")
                 });
                 if (res.isConfirmed) {
                   try {
                     await deleteDoc(doc(db, "posts", post.id));
-                    addToast("పోస్ట్ విజయవంతంగా తొలగించబడింది (Post Deleted)!");
+                    addToast(tx(isEn, "Post Deleted!", "పోస్ట్ విజయవంతంగా తొలగించబడింది (Post Deleted)!"));
                     onBack();
                   } catch (e: any) {
                     addToast(getFriendlyError(e));
@@ -30706,7 +31326,7 @@ function PostDetail({
                 size={14}
                 className="group-hover:scale-110 transition-transform"
               />
-              తొలగించు (Delete)
+              {tx(isEn, "Delete", "తొలగించు (Delete)")}
             </button>
           </div>
         )}
@@ -30723,7 +31343,7 @@ function PostDetail({
                 </div>
                 <div>
                   <div className="text-sm font-black uppercase tracking-wider text-indigo-900 flex items-center gap-2">
-                    <span>{post.submissionType === 'complaint' ? 'ఫిర్యాదు రివ్యూ (Complaint Review)' : 'అడ్మిన్ రివ్యూ (Admin Review)'}</span>
+                    <span>{post.submissionType === 'complaint' ? tx(isEn, 'Complaint Review', 'ఫిర్యాదు రివ్యూ (Complaint Review)') : tx(isEn, 'Admin Review', 'అడ్మిన్ రివ్యూ (Admin Review)')}</span>
                     <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-md text-xs font-black border border-amber-200">
                       {post.status || "Pending"}
                     </span>
@@ -30735,8 +31355,8 @@ function PostDetail({
                   </div>
                   <p className="text-xs text-indigo-700 font-medium mt-0.5">
                     {post.submissionType === 'complaint'
-                      ? 'ఈ ఫిర్యాదును పరిశీలించి సపోర్ట్ టీమ్‌కి పంపండి.'
-                      : 'ఈ పోస్ట్ ఇంకా పబ్లిక్‌కి విడుదల కాలేదు. మీరు ఆమోదిస్తేనే సాధారణ యూజర్లకు కనిపిస్తుంది.'}
+                      ? tx(isEn, 'Review this complaint and escalate it to the Support Team.', 'ఈ ఫిర్యాదును పరిశీలించి సపోర్ట్ టీమ్‌కి పంపండి.')
+                      : tx(isEn, 'This post is not yet published publicly. Approve it so all users can view it.', 'ఈ పోస్ట్ ఇంకా పబ్లిక్‌కి విడుదల కాలేదు. మీరు ఆమోదిస్తేనే సాధారణ యూజర్లకు కనిపిస్తుంది.')}
                   </p>
                 </div>
               </div>
@@ -30751,14 +31371,14 @@ function PostDetail({
                           setPost((prev) => prev ? { ...prev, status: "Approved" } : null);
                           
                           // Send Telegram notification
-                          const postTitle = post.title || post.content || "కొత్త పోస్ట్";
+                          const postTitle = post.title || post.content || tx(isEn, "New Post", "కొత్త పోస్ట్");
                           const postAuthor = post.userName || "User";
                           sendTelegramNotification(`📢 <b>New Post Approved</b>\n\n<b>Title:</b> ${postTitle}\n<b>Author:</b> ${postAuthor}\n\n<i>#EVedhika #Update</i>`, "post");
 
                           await addDoc(collection(db, "notifications"), {
                             uid: "all",
-                            title: "📢 కొత్త పోస్ట్ (New Post Approved)",
-                            message: `${postAuthor} వారి పోస్ట్ ఆమోదించబడింది: ${postTitle.substring(0, 50)}`,
+                            title: tx(isEn, "📢 New Post Approved", "📢 కొత్త పోస్ట్ (New Post Approved)"),
+                            message: tx(isEn, `${postAuthor}'s post was approved: ${postTitle.substring(0, 50)}`, `${postAuthor} వారి పోస్ట్ ఆమోదించబడింది: ${postTitle.substring(0, 50)}`),
                             type: "post",
                             read: false,
                             readBy: [],
@@ -30769,15 +31389,15 @@ function PostDetail({
                           if (post.uid) {
                             await addDoc(collection(db, "notifications"), {
                               uid: post.uid,
-                              title: "🎉 మీ పోస్ట్ ఆమోదించబడింది (Post Approved)!",
-                              message: `మీరు సమర్పించిన '${(post.title || "").substring(0, 40)}' పోస్ట్‌ను అడ్మిన్ ఆమోదించారు. ఇప్పుడు ఇది అందరికీ కనిపిస్తుంది.`,
+                              title: tx(isEn, "🎉 Your Post Was Approved!", "🎉 మీ పోస్ట్ ఆమోదించబడింది (Post Approved)!"),
+                              message: tx(isEn, `An admin approved your post '${(post.title || "").substring(0, 40)}'. It is now visible to everyone.`, `మీరు సమర్పించిన '${(post.title || "").substring(0, 40)}' పోస్ట్‌ను అడ్మిన్ ఆమోదించారు. ఇప్పుడు ఇది అందరికీ కనిపిస్తుంది.`),
                               type: "post_approved",
                               read: false,
                               time: Date.now(),
                               postId: post.id
                             }).catch(() => {});
                           }
-                          addToast("పోస్ట్ ఆమోదించబడింది (Post Approved)!");
+                          addToast(tx(isEn, "Post Approved!", "పోస్ట్ ఆమోదించబడింది (Post Approved)!"));
                         } catch (err) {
                           console.error("Approval error:", err);
                           addToast("Approval failed");
@@ -30785,7 +31405,7 @@ function PostDetail({
                       }}
                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                     >
-                      <Check size={14} /> ఆమోదించు (Approve)
+                      <Check size={14} /> {tx(isEn, "Approve", "ఆమోదించు (Approve)")}
                     </button>
                     <button
                       type="button"
@@ -30796,15 +31416,15 @@ function PostDetail({
                           if (post.uid) {
                             await addDoc(collection(db, "notifications"), {
                               uid: post.uid,
-                              title: "పోస్ట్ తిరస్కరించబడింది (Post Rejected)",
-                              message: `మీ పోస్ట్ "${(post.title || "").substring(0, 40)}" అడ్మిన్ ద్వారా తిరస్కరించబడింది.`,
+                              title: tx(isEn, "Post Rejected", "పోస్ట్ తిరస్కరించబడింది (Post Rejected)"),
+                              message: tx(isEn, `Your post "${(post.title || "").substring(0, 40)}" was rejected by Admin.`, `మీ పోస్ట్ "${(post.title || "").substring(0, 40)}" అడ్మిన్ ద్వారా తిరస్కరించబడింది.`),
                               type: "post_rejected",
                               read: false,
                               time: Date.now(),
                               postId: post.id
                             }).catch(() => {});
                           }
-                          addToast("పోస్ట్ తిరస్కరించబడింది (Post Rejected)");
+                          addToast(tx(isEn, "Post Rejected", "పోస్ట్ తిరస్కరించబడింది (Post Rejected)"));
                         } catch (err) {
                           console.error("Reject error:", err);
                           addToast("Reject failed");
@@ -30812,13 +31432,13 @@ function PostDetail({
                       }}
                       className="px-4 py-2 bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                     >
-                      <X size={14} /> తిరస్కరించు (Reject)
+                      <X size={14} /> {tx(isEn, "Reject", "తిరస్కరించు (Reject)")}
                     </button>
                   </>
                 )}
                 <button
                   type="button"
-                  title="Message User (యూజర్‌తో చాట్ చేయండి)"
+                  title={tx(isEn, "Message User", "Message User (యూజర్‌తో చాట్ చేయండి)")}
                   onClick={() => {
                     if (post.uid) {
                       const u = allUsers.find((user: any) => user.id === post.uid);
@@ -30832,7 +31452,7 @@ function PostDetail({
                   }}
                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                 >
-                  <MessageCircle size={14} /> మెసేజ్ పంపండి (Message)
+                  <MessageCircle size={14} /> {tx(isEn, "Message", "మెసేజ్ పంపండి (Message)")}
                 </button>
                 {isAdmin && (
                   <button
@@ -30848,9 +31468,9 @@ function PostDetail({
                       });
                     }}
                     className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap"
-                    title="ఈ పోస్ట్‌ను సపోర్ట్ టికెట్‌గా మార్చి సపోర్ట్ సిస్టమ్‌కి పంపు"
+                    title={tx(isEn, "Convert this post into a support ticket", "ఈ పోస్ట్‌ను సపోర్ట్ టికెట్‌గా మార్చి సపోర్ట్ సిస్టమ్‌కి పంపు")}
                   >
-                    <Headphones size={14} /> {post.submissionType === 'complaint' ? 'సపోర్ట్ టీమ్‌కి పంపు' : 'సపోర్ట్ సిస్టమ్‌కి పంపు'}
+                    <Headphones size={14} /> {post.submissionType === 'complaint' ? tx(isEn, 'Send to Support Team', 'సపోర్ట్ టీమ్‌కి పంపు') : tx(isEn, 'Send to Support System', 'సపోర్ట్ సిస్టమ్‌కి పంపు')}
                   </button>
                 )}
               </div>
@@ -30862,10 +31482,10 @@ function PostDetail({
               </div>
               <div>
                 <div className="text-sm font-black uppercase tracking-wider text-rose-800">
-                  ❌ తిరస్కరించబడింది (Rejected by Admin)
+                  {tx(isEn, "❌ Rejected by Admin", "❌ తిరస్కరించబడింది (Rejected by Admin)")}
                 </div>
                 <p className="text-xs text-rose-700 font-medium mt-0.5">
-                  ఈ పోస్ట్‌ను అడ్మిన్ తిరస్కరించారు. ఇది ఇతరులకు ఎవరికీ కనిపించదు.
+                  {tx(isEn, "This post was rejected by an administrator and is not visible to other users.", "ఈ పోస్ట్‌ను అడ్మిన్ తిరస్కరించారు. ఇది ఇతరులకు ఎవరికీ కనిపించదు.")}
                 </p>
               </div>
             </div>
@@ -31016,19 +31636,19 @@ function PostDetail({
                 <button
                   type="button"
                   onClick={async () => {
-                    const newUrl = prompt("యూట్యూబ్ వీడియో లింక్ మార్చండి (Update YouTube Video URL):", post.youtubeUrl || post.mediaUrl || "");
+                    const newUrl = prompt(tx(isEn, "Update YouTube Video URL:", "యూట్యూబ్ వీడియో లింక్ మార్చండి (Update YouTube Video URL):"), post.youtubeUrl || post.mediaUrl || "");
                     if (newUrl !== null) {
                       await updateDoc(doc(db, "posts", post.id), {
                         youtubeUrl: newUrl.trim(),
                         embedUrl: parseYouTubeEmbedUrl(newUrl.trim())
                       });
                       setPost(prev => prev ? { ...prev, youtubeUrl: newUrl.trim(), embedUrl: parseYouTubeEmbedUrl(newUrl.trim()) } : null);
-                      addToast("✅ వీడియో అప్‌డేట్ చేయబడింది!");
+                      addToast(tx(isEn, "✅ Video updated!", "✅ వీడియో అప్‌డేట్ చేయబడింది!"));
                     }
                   }}
                   className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded font-bold text-[11px] flex items-center gap-1 transition-colors shrink-0 cursor-pointer"
                 >
-                  <Edit3 size={12} /> మార్చు (Edit Video)
+                  <Edit3 size={12} /> {tx(isEn, "Edit Video", "మార్చు (Edit Video)")}
                 </button>
               </div>
             )}
@@ -31039,24 +31659,24 @@ function PostDetail({
               <div className="w-7 h-7 rounded bg-red-600 text-white flex items-center justify-center shrink-0">
                 <Youtube size={16} />
               </div>
-              <span>ఈ పోస్ట్‌కు యూట్యూబ్ వీడియో లింక్ చేయాలా? (Link YouTube Video to this post)</span>
+              <span>{tx(isEn, "Link a YouTube Video to this post?", "ఈ పోస్ట్‌కు యూట్యూబ్ వీడియో లింక్ చేయాలా? (Link YouTube Video to this post)")}</span>
             </div>
             <button
               type="button"
               onClick={async () => {
-                const newUrl = prompt("యూట్యూబ్ వీడియో లింక్ పేస్ట్ చేయండి (Paste YouTube Video URL):", "");
+                const newUrl = prompt(tx(isEn, "Paste YouTube Video URL:", "యూట్యూబ్ వీడియో లింక్ పేస్ట్ చేయండి (Paste YouTube Video URL):"), "");
                 if (newUrl && newUrl.trim()) {
                   await updateDoc(doc(db, "posts", post.id), {
                     youtubeUrl: newUrl.trim(),
                     embedUrl: parseYouTubeEmbedUrl(newUrl.trim())
                   });
                   setPost(prev => prev ? { ...prev, youtubeUrl: newUrl.trim(), embedUrl: parseYouTubeEmbedUrl(newUrl.trim()) } : null);
-                  addToast("✅ యూట్యూబ్ వీడియో పోస్ట్‌కు లింక్ చేయబడింది!");
+                  addToast(tx(isEn, "✅ YouTube video linked to post!", "✅ యూట్యూబ్ వీడియో పోస్ట్‌కు లింక్ చేయబడింది!"));
                 }
               }}
               className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-lg shadow-xs flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
             >
-              <Plus size={13} /> + వీడియో జోడించు (Add Video)
+              <Plus size={13} /> {tx(isEn, "+ Add Video", "+ వీడియో జోడించు (Add Video)")}
             </button>
           </div>
         ) : null}
@@ -31919,8 +32539,8 @@ function PostComments({
       // Global notification for reply
       await addDoc(collection(db, "notifications"), {
         uid: "all",
-        title: "కొత్త రిప్లై (New Reply)",
-        message: `${authorName} వారు ఒక కామెంట్ పై రిప్లై ఇచ్చారు.`,
+        title: tx(getSiteLang() === "en", "New Reply", "కొత్త రిప్లై (New Reply)"),
+        message: tx(getSiteLang() === "en", `${authorName} replied to a comment.`, `${authorName} వారు ఒక కామెంట్ పై రిప్లై ఇచ్చారు.`),
         type: "comment_reply",
         read: false,
         time: Date.now(),
@@ -31932,8 +32552,8 @@ function PostComments({
       if (parentComment && parentComment.uid && parentComment.uid !== auth.currentUser!.uid) {
         await addDoc(collection(db, "notifications"), {
           uid: parentComment.uid,
-          title: "కొత్త రిప్లై (New Reply)",
-          message: `${authorName} మీ కామెంట్ పై ఒక రిప్లై ఇచ్చారు.`,
+          title: tx(getSiteLang() === "en", "New Reply", "కొత్త రిప్లై (New Reply)"),
+          message: tx(getSiteLang() === "en", `${authorName} replied to your comment.`, `${authorName} మీ కామెంట్ పై ఒక రిప్లై ఇచ్చారు.`),
           type: "comment_reply",
           read: false,
           time: Date.now(),
@@ -32323,7 +32943,7 @@ function PostComments({
         console.warn("Could not send comment notifications", err);
       }
       
-      addToast("కామెంట్ జోడించబడింది (Comment posted successfully)");
+      addToast(tx(getSiteLang() === "en", "Comment posted successfully", "కామెంట్ జోడించబడింది (Comment posted successfully)"));
       await logUserActivity("Commented on Post: " + post.id).catch(() => {});
     } catch (e: any) {
       console.error(e);
@@ -32573,7 +33193,7 @@ function PostComments({
                         }
                       }}
                       className="text-blue-500 hover:bg-blue-50 p-1 rounded-full transition-colors flex items-center gap-1 text-[10px] font-bold"
-                      title="మెసేజ్ పంపండి (Direct Message)"
+                      title={tx(getSiteLang() === "en", "Direct Message", "మెసేజ్ పంపండి (Direct Message)")}
                     >
                       <MessageCircle size={12} /> <span className="hidden sm:inline">Message</span>
                     </button>
@@ -32633,7 +33253,7 @@ function PostComments({
                                 commentCount: increment(-(1 + repliesCount)),
                               }).catch(() => {});
                             }
-                            addToast("కామెంట్ తొలగించబడింది (Comment deleted)");
+                            addToast(tx(getSiteLang() === "en", "Comment deleted", "కామెంట్ తొలగించబడింది (Comment deleted)"));
                           } catch (err: any) {
                             console.error(err);
                             addToast("Error deleting comment: " + (err.message || String(err)));
@@ -32826,7 +33446,7 @@ function PostComments({
                                   }
                                 }}
                                 className="text-blue-500 hover:bg-blue-50 p-0.5 rounded-full transition-colors inline-flex items-center"
-                                title="మెసేజ్ పంపండి (Direct Message)"
+                                title={tx(getSiteLang() === "en", "Direct Message", "మెసేజ్ పంపండి (Direct Message)")}
                               >
                                 <MessageCircle size={10} />
                               </button>
@@ -33109,7 +33729,7 @@ function SuggestionForm({
   const handleSubmit = async () => {
     if (requireLoginAlert()) return;
     if (!name || !suggestion) {
-      addToast("దయచేసి పేరు మరియు సూచన నింపండి");
+      addToast(tx(getSiteLang() === "en", "Please enter your name and suggestion", "దయచేసి పేరు మరియు సూచన నింపండి"));
       return;
     }
 
@@ -33134,8 +33754,8 @@ function SuggestionForm({
 
       await addDoc(collection(db, "notifications"), {
         uid: "all",
-        title: "కొత్త సూచన (Suggestion Alert)",
-        message: `${name} వారు ఒక కొత్త సూచన/సమస్యను సమర్పించారు: ${suggestion.substring(0, 50)}`,
+        title: tx(getSiteLang() === "en", "New Suggestion Alert", "కొత్త సూచన (Suggestion Alert)"),
+        message: tx(getSiteLang() === "en", `${name} submitted a new suggestion/issue: ${suggestion.substring(0, 50)}`, `${name} వారు ఒక కొత్త సూచన/సమస్యను సమర్పించారు: ${suggestion.substring(0, 50)}`),
         type: "admin_alert",
         read: false,
         time: Date.now()
@@ -33143,7 +33763,7 @@ function SuggestionForm({
       
       await logUserActivity(`Submitted Suggestion: ${category}`);
       setSubmitted(true);
-      addToast("మీ సూచన విజయవంతంగా పంపబడింది!");
+      addToast(tx(getSiteLang() === "en", "Your suggestion was submitted successfully!", "మీ సూచన విజయవంతంగా పంపబడింది!"));
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, "suggestions");
       addToast("Error submitting suggestion");

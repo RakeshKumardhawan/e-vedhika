@@ -855,10 +855,10 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
                 window.dispatchEvent(new CustomEvent("open-youtube-tutorial", { detail: { toolId: "software_hub", toolName: "Software Hub & Drivers" } }));
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600/80 hover:bg-red-600 text-white text-xs font-bold border border-red-500/40 shadow-sm transition-all cursor-pointer"
-              title="Software Hub యూట్యూబ్ ట్యుటోరియల్ చూడండి"
+              title="Watch Software Hub YouTube Tutorial"
             >
               <Youtube size={14} />
-              <span>వాచ్ ట్యుటోరియల్</span>
+              <span>Watch Tutorial</span>
             </button>
           </div>
 

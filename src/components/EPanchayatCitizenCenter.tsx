@@ -27,6 +27,7 @@ import {
   orderBy,
 } from "firebase/firestore";
 import { db, auth } from "../../firebase";
+import { useSiteLang, tx } from "../utils/i18n";
 
 export interface CitizenServiceGuide {
   id: string;
@@ -448,7 +449,7 @@ const DEFAULT_GALLERY_ITEMS: GalleryMediaItem[] = [
     mediaType: "image",
     url: "/banner.jpg",
     description:
-      "తెలంగాణ & ఏపీ గ్రామ పంచాయతీ కంప్యూటర్ ఆపరేటర్లకు UBD పోర్టల్, Java 32-bit మరియు DSC టోకెన్ కాన్ఫిగరేషన్ శిక్షణ.",
+      "Training on UBD Portal, Java 32-bit, and DSC Token configuration for Telangana & AP Gram Panchayat Computer Operators.",
     createdAt: Date.now() - 86400000 * 3,
   },
   {
@@ -458,10 +459,249 @@ const DEFAULT_GALLERY_ITEMS: GalleryMediaItem[] = [
     mediaType: "image",
     url: "/banner.png",
     description:
-      "మండల స్థాయి కంప్యూటర్ ఆపరేటర్లకు DSR అనలైజర్, MAS రిపోర్ట్ మరియు Excel Studio ఆటోమేషన్ వర్క్‌షాప్.",
+      "Workshop on DSR Analyzer, MAS Report, and Excel Studio automation tools for Mandal Computer Operators.",
     createdAt: Date.now() - 86400000 * 1,
   },
 ];
+
+const CITIZEN_SERVICES_EN_CONTENT: Record<string, {
+  intro: string;
+  eligibility: string[];
+  requiredDocuments: string[];
+  applicationProcedure: string[];
+  trackingProcess: string;
+  commonErrors: { error: string; fix: string }[];
+  lastUpdated: string;
+}> = {
+  "layout-permission": {
+    intro: "Under Section 113 of the Telangana Panchayat Raj Act 2018, DTCP technical approval and Gram Panchayat layout sanction are mandatory before subdividing non-agricultural land into house plots within GP limits.",
+    eligibility: [
+      "Agricultural land must have completed NALA (Non-Agricultural Land Assessment) conversion.",
+      "Applicant must hold a registered Sale Deed and link documents."
+    ],
+    requiredDocuments: [
+      "Registered Sale Deed & 13-year EC (Encumbrance Certificate)",
+      "NALA Conversion Proceedings copy",
+      "AutoCAD Layout Plan prepared by a licensed surveyor/architect (min 30/40 ft roads, 10% open space)",
+      "Village Revenue Map / Tippan & Field Sketch"
+    ],
+    applicationProcedure: [
+      "Submit application via Citizen/Architect login on the ePanchayat / TS-bPASS / DTCP portal.",
+      "Upload layout drawings and NALA documents in PDF/DWG format.",
+      "After paying the online fee, the Panchayat Secretary conducts a field inspection and forwards to DTCP.",
+      "Upon technical clearance, final layout proceedings are issued with GP resolution and DSC signature."
+    ],
+    trackingProcess: "Track application stage (GP / MPDO / DTCP) on the ePanchayat portal using your Application Reference Number and mobile OTP.",
+    commonErrors: [
+      { error: "Drawing File Format Invalid / Layer Mismatch", fix: "Save the AutoCAD file in .dwg (2013 version) following DTCP color layer norms before uploading." },
+      { error: "10% Open Space Mortgage Deed Missing", fix: "Attach the registered 10% open space Gift Deed in favor of the Gram Panchayat as a PDF (<200KB)." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "building-permission": {
+    intro: "Obtain online building construction permission under Section 114 of the PR Act 2018 before constructing a house or building inside a Gram Panchayat.",
+    eligibility: [
+      "Plot must be in an approved layout, Gramakantam, or existing residential house site.",
+      "Residential buildings up to G+2 (under 10m height) are approved directly at the Gram Panchayat level."
+    ],
+    requiredDocuments: [
+      "Registered Sale Deed / Patta Certificate",
+      "Latest House Tax / Vacant Land Tax receipt & EC",
+      "Building Plan PDF signed by a licensed engineer",
+      "Geo-tagged site photograph"
+    ],
+    applicationProcedure: [
+      "Open Citizen Services -> Building Permission on the ePanchayat portal.",
+      "Enter plot dimensions (Sq. Yards / Sq. Meters), setbacks, and building plan metrics.",
+      "The Panchayat Secretary verifies site measurements and grants digital approval using the DSC token."
+    ],
+    trackingProcess: "Enter your Application ID under Application Status Tracking to download proceedings within the 15–21 day SLA window.",
+    commonErrors: [
+      { error: "DSC Sign Failed While Approving Building Permission", fix: "Verify Java 32-bit and DSK Signer service are running and sign using Microsoft Edge IE Mode." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "house-tax-assessment": {
+    intro: "Process to allot a new Assessment / Door Number in the Gram Panchayat Property Tax Register after completion of building construction.",
+    eligibility: ["Building construction must be completed with valid ownership proof."],
+    requiredDocuments: [
+      "Sale Deed / Ownership Proof Document",
+      "Building Permission Copy & House Photograph",
+      "Aadhaar Card & Mobile Number"
+    ],
+    applicationProcedure: [
+      "Submit New House Tax Assessment application online.",
+      "Annual tax is calculated from building type (RCC / Sheet / Tiled) and Plinth Area.",
+      "Once verified by the Secretary, a new Assessment Number is generated in the Demand Register."
+    ],
+    trackingProcess: "Check details in the ePanchayat House Tax module using your mobile number or Assessment Number.",
+    commonErrors: [
+      { error: "Plinth Area Calculation Mismatch", fix: "Confirm whether measurements are entered in Sq.Ft or Sq.M before submitting." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "building-mutation": {
+    intro: "Update ownership name in Gram Panchayat records (Mutation) following property purchase, gift deed, or legal inheritance.",
+    eligibility: [
+      "All past House Tax arrears must be cleared in full.",
+      "Sub-Registrar registration must be completed or a Family Member Certificate must be attached."
+    ],
+    requiredDocuments: [
+      "Registered Sale Deed / Gift Deed / Will Deed",
+      "Death Certificate & Family Member Certificate (for inheritance transfers)",
+      "Latest House Tax Paid Receipt (No Dues)"
+    ],
+    applicationProcedure: [
+      "Apply for Mutation via ePanchayat / MeeSeva and pay the applicable mutation fee.",
+      "15-day public notice period and field inquiry by the Panchayat Secretary.",
+      "If no objections are received, update the GP Property Register and issue the Mutation Certificate."
+    ],
+    trackingProcess: "Download Mutation Proceedings using your Application ID.",
+    commonErrors: [
+      { error: "Pending Arrears Blocking Mutation", fix: "Clear any outstanding House Tax arrears against the old assessment number online first." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "property-tax-payment": {
+    intro: "Pay Gram Panchayat House Tax online or via the Bill Collector / Secretary with instant digital receipts.",
+    eligibility: ["Every property owner with a valid Gram Panchayat Assessment Number."],
+    requiredDocuments: ["Assessment Number / Door Number or Owner Name"],
+    applicationProcedure: [
+      "Select District, Mandal, Gram Panchayat, and Assessment Number on the ePanchayat portal.",
+      "Verify arrears and current demand, then pay via UPI / NetBanking.",
+      "Download the instant receipt; payment auto-credits into GP DCB."
+    ],
+    trackingProcess: "Payment status reflects immediately in the House Tax DCB Live report.",
+    commonErrors: [
+      { error: "Amount Debited But Receipt Not Generated", fix: "Reconciliation completes within 24 hours; click Verify Payment using your Transaction ID." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "trade-license": {
+    intro: "Annual Trade License required for operating shops, commercial establishments, rice mills, poultry farms, or small industries inside a GP.",
+    eligibility: ["Business owner / firm aged 18 years or above."],
+    requiredDocuments: [
+      "Rental Agreement or Ownership Proof for the business premises",
+      "Aadhaar Card & PAN Card",
+      "House Tax Receipt & Sanitation Compliance Undertaking"
+    ],
+    applicationProcedure: [
+      "Select Trade Category and area online.",
+      "Pay the annual license fee fixed by the Gram Panchayat.",
+      "After Secretary verification, download the QR-coded Trade License certificate."
+    ],
+    trackingProcess: "Download license certificates using Application Number and renew each financial year.",
+    commonErrors: [
+      { error: "Trade Category Fee Not Populating", fix: "Verify that annual fee slabs are mapped for that trade category in GP Master Configuration." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "birth-registration": {
+    intro: "Under the Registration of Births and Deaths Act 1969, register births free of cost within 21 days and issue digitally signed birth certificates.",
+    eligibility: [
+      "Within 21 days: Normal free registration.",
+      "21–30 days: GP Registrar approval with late fee.",
+      "30 days to 1 year: MPDO / authorized officer permission.",
+      "Beyond 1 year: RDO / Sub-Collector proceedings mandatory."
+    ],
+    requiredDocuments: [
+      "Form-1 (Birth Report) & Hospital Discharge Summary",
+      "Parents' Aadhaar Cards & Marriage Particulars",
+      "RDO Order & Notary Affidavit (for delayed registrations)"
+    ],
+    applicationProcedure: [
+      "Enter child and parent details in English and Telugu on the UBD (TS) / CRS (AP) portal.",
+      "Upload PDFs (<200KB) and verify the Draft Preview carefully.",
+      "Once the Panchayat Secretary digitally signs via USB DSC token, the certificate is generated."
+    ],
+    trackingProcess: "Download anytime from the UBD portal using Registration Number or date of birth.",
+    commonErrors: [
+      { error: "PDF Upload Size Error / Telugu Font Garbled", fix: "Compress PDFs below 180KB using E-Vedhika PDF Studio and use Unicode Telugu fonts only." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "death-registration": {
+    intro: "Register deaths occurring within Gram Panchayat limits within 21 days and issue official Death Certificates to family members.",
+    eligibility: ["Free registration within 21 days; RDO proceedings required after 1 year."],
+    requiredDocuments: [
+      "Form-2 (Death Report) & Hospital Summary / Burial Ground Receipt",
+      "Deceased's Aadhaar Card & Applicant's Aadhaar Card",
+      "Panchanama / Police FIR (in case of unnatural death)"
+    ],
+    applicationProcedure: [
+      "Open Death Registration -> Add Death Registration in the UBD / CRS portal.",
+      "Enter deceased name, age, date/place of death, and father/spouse name in English & Telugu.",
+      "Secretary digitally signs with DSC to issue the QR-verified certificate."
+    ],
+    trackingProcess: "Verify certificate authenticity via UBD MIS / Citizen Search using the Application Number.",
+    commonErrors: [
+      { error: "Signer Applet Not Opening in Edge", fix: "Enable Microsoft Edge IE Mode and add https://ubd.telangana.gov.in to the 32-bit Java Exception Site List." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "application-status-tracking": {
+    intro: "Step-by-step guide to track online status of Building Permission, Layout, Mutation, Trade License, and Birth/Death applications.",
+    eligibility: ["Any applicant holding a valid Application / Acknowledgement Number."],
+    requiredDocuments: ["Application ID & Registered Mobile Number"],
+    applicationProcedure: [
+      "Click 'Know Your Application Status' or 'Track Application' on the respective portal homepage.",
+      "Enter the Application Number and press Search to view live stage (Pending at Operator / Secretary / Approved / Rejected)."
+    ],
+    trackingProcess: "Once approved, the 'Download Signed Certificate' button becomes active immediately.",
+    commonErrors: [
+      { error: "No Record Found for Application ID", fix: "Ensure the correct Financial Year and Service Category are selected before searching." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "required-documents-checklist": {
+    intro: "Standard document checklist and exact file-size specifications before applying for online Gram Panchayat citizen services.",
+    eligibility: ["Applicable across all Gram Panchayat citizen services."],
+    requiredDocuments: [
+      "PDF file size: 100 KB to 200 KB (Black & White / 150 DPI scan recommended)",
+      "Photo size: 20 KB to 50 KB (.jpg / .jpeg)",
+      "Use only English letters and underscores in filenames (avoid @, #, %, &, spaces)."
+    ],
+    applicationProcedure: [
+      "Compress oversized PDFs in one click using E-Vedhika's 'PDF Compress (250KB)' tool.",
+      "Merge multi-page documents into a single crisp PDF and verify readability before upload."
+    ],
+    trackingProcess: "Uploading within size limits prevents server timeout errors.",
+    commonErrors: [
+      { error: "Upload Failed / 413 Request Entity Too Large", fix: "Reduce the PDF file below 180 KB and re-upload." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "citizen-feedback-grievance": {
+    intro: "How citizens can submit grievances and feedback regarding Sanitation, LED Street Lights, Drinking Water (Mission Bhagiratha), and service delays.",
+    eligibility: ["All residents of the Gram Panchayat."],
+    requiredDocuments: ["Location photo, Ward Number, and Mobile Number"],
+    applicationProcedure: [
+      "Select the grievance category (Sanitation / Water / Street Light / Administration).",
+      "Enter details, attach a photo, and submit to receive a Ticket ID.",
+      "The Panchayat Secretary resolves the issue and uploads an Action Taken Photo."
+    ],
+    trackingProcess: "Track live resolution status anytime using your Ticket Number.",
+    commonErrors: [
+      { error: "Location / Ward Not Selected", fix: "Select a valid Ward Number and enter the street name before submitting." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  },
+  "tax-information-rates": {
+    intro: "Overview of Gram Panchayat taxes, fees, and Own Source Revenue (OSR) guidelines under Sections 64–70 of the Telangana PR Act 2018.",
+    eligibility: ["Residential houses, commercial structures, advertisements, and markets within GP limits."],
+    requiredDocuments: ["GP Resolution & Government-notified Capital Value / Annual Rental Value slabs"],
+    applicationProcedure: [
+      "1. House Tax – assessed based on building capital value or annual rental value.",
+      "2. Water Tap Fee, Lighting & Drainage Tax.",
+      "3. Trade License Fee, weekly shandies, fishery tanks & property auction revenue."
+    ],
+    trackingProcess: "Every rupee collected must be entered in the GP General Fund / eGramSwaraj Cash Book and reconciled with DCB reports.",
+    commonErrors: [
+      { error: "DCB Collection Not Matching Cash Book", fix: "Use the E-Vedhika DCB Report Module and Excel Compare tool to reconcile online receipts with the Cash Book." }
+    ],
+    lastUpdated: "15 Nov 2026"
+  }
+};
 
 export function EPanchayatCitizenCenter({
   user,
@@ -474,6 +714,7 @@ export function EPanchayatCitizenCenter({
   addToast?: (msg: string) => void;
   initialSection?: "citizen_services" | "gallery";
 }) {
+  const { isEn } = useSiteLang();
   const [activeSection, setActiveSection] = useState<
     "citizen_services" | "gallery"
   >(initialSection);
@@ -528,10 +769,12 @@ export function EPanchayatCitizenCenter({
         return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
+        const enObj = CITIZEN_SERVICES_EN_CONTENT[s.id];
         return (
           s.titleTe.toLowerCase().includes(q) ||
           s.titleEn.toLowerCase().includes(q) ||
-          s.introTe.toLowerCase().includes(q)
+          s.introTe.toLowerCase().includes(q) ||
+          (enObj?.intro.toLowerCase().includes(q) ?? false)
         );
       }
       return true;
@@ -557,7 +800,7 @@ export function EPanchayatCitizenCenter({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) {
-      notify("ఫైల్ సైజు 10MB లోపు ఉండాలి.");
+      notify(isEn ? "File size must be under 10MB." : "ఫైల్ సైజు 10MB లోపు ఉండాలి.");
       return;
     }
     setIsUploadingFile(true);
@@ -574,13 +817,13 @@ export function EPanchayatCitizenCenter({
         const data = await res.json();
         if (data.url) {
           setNewUrl(data.url);
-          notify("Cloudflare R2 కి ఇమేజ్ అప్‌లోడ్ పూర్తయింది!");
+          notify(isEn ? "Image uploaded to Cloudflare R2!" : "Cloudflare R2 కి ఇమేజ్ అప్‌లోడ్ పూర్తయింది!");
         }
       } else {
-        notify("అప్‌లోడ్ విఫలమైంది, దయచేసి URL ఇవ్వండి.");
+        notify(isEn ? "Upload failed. Please enter URL manually." : "అప్‌లోడ్ విఫలమైంది, దయచేసి URL ఇవ్వండి.");
       }
     } catch {
-      notify("అప్‌లోడ్ సమయంలో నెట్‌వర్క్ లోపం.");
+      notify(isEn ? "Network error while uploading." : "అప్‌లోడ్ సమయంలో నెట్‌వర్క్ లోపం.");
     } finally {
       setIsUploadingFile(false);
     }
@@ -589,7 +832,7 @@ export function EPanchayatCitizenCenter({
   const handleSaveGalleryItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newUrl.trim()) {
-      notify("దయచేసి టైటిల్ మరియు మీడియా లింక్ ఇవ్వండి.");
+      notify(isEn ? "Please enter title and media link." : "దయచేసి టైటిల్ మరియు మీడియా లింక్ ఇవ్వండి.");
       return;
     }
     try {
@@ -605,9 +848,9 @@ export function EPanchayatCitizenCenter({
       setNewUrl("");
       setNewDesc("");
       setShowAddGalleryModal(false);
-      notify("గ్యాలరీ ఐటమ్ విజయవంతంగా ప్రచురించబడింది!");
+      notify(isEn ? "Gallery item published successfully!" : "గ్యాలరీ ఐటమ్ విజయవంతంగా ప్రచురించబడింది!");
     } catch {
-      notify("సేవ్ చేయడంలో లోపం సంభవించింది.");
+      notify(isEn ? "Error saving gallery item." : "సేవ్ చేయడంలో లోపం సంభవించింది.");
     }
   };
 
@@ -615,7 +858,7 @@ export function EPanchayatCitizenCenter({
     if (id.startsWith("gal_")) return;
     try {
       await deleteDoc(doc(db, "gallery_media", id));
-      notify("గ్యాలరీ ఐటమ్ తొలగించబడింది.");
+      notify(isEn ? "Gallery item deleted." : "గ్యాలరీ ఐటమ్ తొలగించబడింది.");
     } catch {}
   };
 
@@ -626,6 +869,8 @@ export function EPanchayatCitizenCenter({
     return match ? `https://www.youtube.com/embed/${match[1]}` : rawUrl;
   };
 
+  const selectedEn = CITIZEN_SERVICES_EN_CONTENT[selectedService.id];
+
   return (
     <div className="max-w-7xl mx-auto space-y-6">
       {/* Header & Top Switcher */}
@@ -633,13 +878,17 @@ export function EPanchayatCitizenCenter({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-2 max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/30 text-amber-300 text-xs font-black">
-              <Building2 size={14} /> STATE & CENTRAL ePANCHAYAT TUTORIALS & MEDIA HUB
+              <Building2 size={14} /> STATE &amp; CENTRAL ePANCHAYAT TUTORIALS &amp; MEDIA HUB
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-              ఈ-పంచాయతీ పౌర సేవల ట్యుటోరియల్ సెంటర్ & మీడియా గ్యాలరీ
+              {tx(isEn, "e-Panchayat Citizen Services Tutorial Center & Media Gallery", "ఈ-పంచాయతీ పౌర సేవల ట్యుటోరియల్ సెంటర్ & మీడియా గ్యాలరీ")}
             </h2>
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              రాష్ట్ర & కేంద్ర ePanchayat అప్లికేషన్లు, 12 పౌర సేవల (Citizen Services) పూర్తి మార్గదర్శకాలు, కామన్ ఎర్రర్ల పరిష్కారాలు మరియు శిక్షణ గ్యాలరీ.
+              {tx(
+                isEn,
+                "Complete guides for State & Central ePanchayat applications, 12 Citizen Services workflows, common error fixes, and training gallery.",
+                "రాష్ట్ర & కేంద్ర ePanchayat అప్లికేషన్లు, 12 పౌర సేవల (Citizen Services) పూర్తి మార్గదర్శకాలు, కామన్ ఎర్రర్ల పరిష్కారాలు మరియు శిక్షణ గ్యాలరీ."
+              )}
             </p>
           </div>
 
@@ -653,7 +902,7 @@ export function EPanchayatCitizenCenter({
                   : "bg-white/10 text-white hover:bg-white/20"
               }`}
             >
-              <BookOpen size={15} /> 12 ePanchayat పౌర సేవల గైడ్స్
+              <BookOpen size={15} /> {tx(isEn, "12 ePanchayat Citizen Service Guides", "12 ePanchayat పౌర సేవల గైడ్స్")}
             </button>
             <button
               type="button"
@@ -664,7 +913,7 @@ export function EPanchayatCitizenCenter({
                   : "bg-white/10 text-white hover:bg-white/20"
               }`}
             >
-              <ImageIcon size={15} /> Gallery & Media Center
+              <ImageIcon size={15} /> Gallery &amp; Media Center
             </button>
           </div>
         </div>
@@ -684,18 +933,18 @@ export function EPanchayatCitizenCenter({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="పౌర సేవ పేరు వెతకండి (ఉదా: Layout, Building Permission, Mutation, House Tax, Birth)..."
+                placeholder={isEn ? "Search citizen service (e.g., Layout, Building Permission, Mutation, House Tax, Birth)..." : "పౌర సేవ పేరు వెతకండి (ఉదా: Layout, Building Permission, Mutation, House Tax, Birth)..."}
                 className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:bg-white focus:border-blue-500"
               />
             </div>
 
             <div className="flex flex-wrap gap-2">
               {[
-                { id: "ALL", label: "అన్ని సేవలు (All 12)" },
-                { id: "permissions", label: "అనుమతులు (Permissions)" },
-                { id: "tax_revenue", label: "పన్నులు & మ్యుటేషన్ (Tax)" },
-                { id: "vital_records", label: "జనన / మరణ (UBD)" },
-                { id: "citizen_tracking", label: "ట్రాకింగ్ & చెక్‌లిస్ట్" },
+                { id: "ALL", label: isEn ? "All 12 Services" : "అన్ని సేవలు (All 12)" },
+                { id: "permissions", label: isEn ? "Permissions" : "అనుమతులు (Permissions)" },
+                { id: "tax_revenue", label: isEn ? "Tax & Mutation" : "పన్నులు & మ్యుటేషన్ (Tax)" },
+                { id: "vital_records", label: isEn ? "Birth / Death (UBD)" : "జనన / మరణ (UBD)" },
+                { id: "citizen_tracking", label: isEn ? "Tracking & Checklist" : "ట్రాకింగ్ & చెక్‌లిస్ట్" },
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -718,6 +967,7 @@ export function EPanchayatCitizenCenter({
             <div className="lg:col-span-5 space-y-2.5">
               {filteredServices.map((srv) => {
                 const isSelected = selectedService.id === srv.id;
+                const enObj = CITIZEN_SERVICES_EN_CONTENT[srv.id];
                 return (
                   <button
                     key={srv.id}
@@ -734,14 +984,14 @@ export function EPanchayatCitizenCenter({
                         SERVICE #{srv.number}
                       </span>
                       <span className="text-[10px] font-semibold text-slate-400">
-                        Verified: {srv.lastUpdated}
+                        Verified: {isEn && enObj ? enObj.lastUpdated : srv.lastUpdated}
                       </span>
                     </div>
                     <h3 className="text-sm font-black text-slate-900">
-                      {srv.titleTe}
+                      {isEn ? `${srv.number}. ${srv.titleEn}` : srv.titleTe}
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
-                      {srv.introTe}
+                      {isEn && enObj ? enObj.intro : srv.introTe}
                     </p>
                   </button>
                 );
@@ -757,30 +1007,27 @@ export function EPanchayatCitizenCenter({
                       ePanchayat Citizen Service #{selectedService.number}
                     </span>
                     <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 flex items-center gap-1">
-                      <Calendar size={12} /> చివరి అప్‌డేట్: {selectedService.lastUpdated}
+                      <Calendar size={12} /> {tx(isEn, "Last Updated:", "చివరి అప్‌డేట్:")} {isEn && selectedEn ? selectedEn.lastUpdated : selectedService.lastUpdated}
                     </span>
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 pt-1">
-                    {selectedService.titleTe}
+                    {isEn ? `${selectedService.number}. ${selectedService.titleEn}` : selectedService.titleTe}
                   </h3>
-                  <p className="text-xs font-bold text-slate-400">
-                    {selectedService.titleEn}
-                  </p>
                 </div>
 
                 {/* Intro */}
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                  {selectedService.introTe}
+                  {isEn && selectedEn ? selectedEn.intro : selectedService.introTe}
                 </div>
 
                 {/* Eligibility & Documents */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-100 space-y-2">
                     <h4 className="text-xs font-black uppercase text-blue-900 flex items-center gap-1.5">
-                      <ShieldCheck size={15} className="text-blue-600" /> అర్హతలు (Eligibility)
+                      <ShieldCheck size={15} className="text-blue-600" /> {tx(isEn, "Eligibility", "అర్హతలు (Eligibility)")}
                     </h4>
                     <ul className="space-y-1.5 text-xs text-slate-700">
-                      {selectedService.eligibility.map((el, i) => (
+                      {(isEn && selectedEn ? selectedEn.eligibility : selectedService.eligibility).map((el, i) => (
                         <li key={i} className="flex items-start gap-2">
                           <CheckCircle2
                             size={13}
@@ -794,10 +1041,10 @@ export function EPanchayatCitizenCenter({
 
                   <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100 space-y-2">
                     <h4 className="text-xs font-black uppercase text-emerald-900 flex items-center gap-1.5">
-                      <FileCheck size={15} className="text-emerald-600" /> అవసరమైన పత్రాలు (Required Documents)
+                      <FileCheck size={15} className="text-emerald-600" /> {tx(isEn, "Required Documents", "అవసరమైన పత్రాలు (Required Documents)")}
                     </h4>
                     <ul className="space-y-1.5 text-xs text-slate-700">
-                      {selectedService.requiredDocuments.map((docItem, i) => (
+                      {(isEn && selectedEn ? selectedEn.requiredDocuments : selectedService.requiredDocuments).map((docItem, i) => (
                         <li key={i} className="flex items-start gap-2">
                           <CheckCircle2
                             size={13}
@@ -813,10 +1060,10 @@ export function EPanchayatCitizenCenter({
                 {/* Step-by-Step Procedure */}
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-black uppercase text-slate-600">
-                    దరఖాస్తు & ఆమోద ప్రక్రియ (Step-by-Step Application Procedure)
+                    {tx(isEn, "Step-by-Step Application Procedure", "దరఖాస్తు & ఆమోద ప్రక్రియ (Step-by-Step Application Procedure)")}
                   </h4>
                   <div className="space-y-2">
-                    {selectedService.applicationProcedure.map((step, i) => (
+                    {(isEn && selectedEn ? selectedEn.applicationProcedure : selectedService.applicationProcedure).map((step, i) => (
                       <div
                         key={i}
                         className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3 text-xs text-slate-800 font-medium"
@@ -833,16 +1080,16 @@ export function EPanchayatCitizenCenter({
                 {/* Tracking & Common Errors */}
                 <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
                   <h4 className="text-xs font-black text-amber-900 flex items-center gap-1.5">
-                    <Wrench size={14} className="text-amber-600" /> సాధారణ సాంకేతిక సమస్యలు & పరిష్కారాలు (Common Errors & Troubleshooting)
+                    <Wrench size={14} className="text-amber-600" /> {tx(isEn, "Common Errors & Troubleshooting", "సాధారణ సాంకేతిక సమస్యలు & పరిష్కారాలు (Common Errors & Troubleshooting)")}
                   </h4>
-                  {selectedService.commonErrors.map((ce, i) => (
+                  {(isEn && selectedEn ? selectedEn.commonErrors : selectedService.commonErrors).map((ce, i) => (
                     <div key={i} className="text-xs space-y-0.5">
                       <p className="font-black text-rose-700">⚠️ Error: {ce.error}</p>
-                      <p className="text-slate-700 font-medium">✅ పరిష్కారం: {ce.fix}</p>
+                      <p className="text-slate-700 font-medium">{tx(isEn, "✅ Fix:", "✅ పరిష్కారం:")} {ce.fix}</p>
                     </div>
                   ))}
                   <p className="text-[11px] text-amber-900 pt-1 border-t border-amber-200/80">
-                    <strong>🔍 ట్రాకింగ్ విధానం:</strong> {selectedService.trackingProcess}
+                    <strong>{tx(isEn, "🔍 Tracking Process:", "🔍 ట్రాకింగ్ విధానం:")}</strong> {isEn && selectedEn ? selectedEn.trackingProcess : selectedService.trackingProcess}
                   </p>
                 </div>
 
@@ -862,7 +1109,7 @@ export function EPanchayatCitizenCenter({
                     ))}
                   </div>
                   <span className="text-[10px] text-slate-400 font-semibold">
-                    * అధికారిక ప్రభుత్వ పోర్టల్ నిబంధనల ప్రకారం సమాచారం.
+                    {tx(isEn, "* Information based on official portal workflow guidelines.", "* అధికారిక ప్రభుత్వ పోర్టల్ నిబంధనల ప్రకారం సమాచారం.")}
                   </span>
                 </div>
               </div>
@@ -877,11 +1124,11 @@ export function EPanchayatCitizenCenter({
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-2">
               {[
-                { id: "ALL", label: "అన్ని మీడియా (All)" },
-                { id: "training", label: "శిక్షణ గ్యాలరీ (Training)" },
-                { id: "events", label: "కార్యక్రమాలు (Events)" },
-                { id: "images", label: "ఫోటోలు (Images)" },
-                { id: "videos", label: "ట్యుటోరియల్ వీడియోలు (Videos)" },
+                { id: "ALL", label: isEn ? "All Media" : "అన్ని మీడియా (All)" },
+                { id: "training", label: isEn ? "Training Gallery" : "శిక్షణ గ్యాలరీ (Training)" },
+                { id: "events", label: isEn ? "Events" : "కార్యక్రమాలు (Events)" },
+                { id: "images", label: isEn ? "Images" : "ఫోటోలు (Images)" },
+                { id: "videos", label: isEn ? "Video Tutorials" : "ట్యుటోరియల్ వీడియోలు (Videos)" },
               ].map((cat) => (
                 <button
                   key={cat.id}
@@ -903,7 +1150,7 @@ export function EPanchayatCitizenCenter({
                 type="text"
                 value={gallerySearch}
                 onChange={(e) => setGallerySearch(e.target.value)}
-                placeholder="గ్యాలరీలో వెతకండి..."
+                placeholder={isEn ? "Search gallery..." : "గ్యాలరీలో వెతకండి..."}
                 className="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none"
               />
               {isAdmin && (
@@ -924,14 +1171,14 @@ export function EPanchayatCitizenCenter({
               className="bg-white p-6 rounded-3xl border-2 border-emerald-200 shadow-md space-y-4"
             >
               <h3 className="text-base font-black text-slate-800">
-                కొత్త గ్యాలరీ ఫోటో / YouTube ట్యుటోరియల్ వీడియో జోడించండి (Cloudflare R2)
+                {tx(isEn, "Add New Gallery Photo / YouTube Tutorial Video (Cloudflare R2)", "కొత్త గ్యాలరీ ఫోటో / YouTube ట్యుటోరియల్ వీడియో జోడించండి (Cloudflare R2)")}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <input
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="టైటిల్ (Title)"
+                  placeholder={isEn ? "Media Title" : "టైటిల్ (Title)"}
                   required
                   className="px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
                 />
@@ -960,7 +1207,7 @@ export function EPanchayatCitizenCenter({
                   type="text"
                   value={newUrl}
                   onChange={(e) => setNewUrl(e.target.value)}
-                  placeholder="ఇమేజ్ URL లేదా YouTube వీడియో లింక్..."
+                  placeholder={isEn ? "Image URL or YouTube video link..." : "ఇమేజ్ URL లేదా YouTube వీడియో లింక్..."}
                   required
                   className="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
                 />
@@ -981,7 +1228,7 @@ export function EPanchayatCitizenCenter({
               <textarea
                 value={newDesc}
                 onChange={(e) => setNewDesc(e.target.value)}
-                placeholder="వివరణ (Description in Telugu/English)..."
+                placeholder={isEn ? "Description..." : "వివరణ (Description in Telugu/English)..."}
                 className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium h-20"
               />
 

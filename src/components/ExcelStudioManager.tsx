@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import XLSX from "xlsx-js-style";
 import { ExcelMerger } from "./ExcelMerger";
+import { useSiteLang, tx } from "../utils/i18n";
 
 interface CompareResult {
   headers: string[];
@@ -35,6 +36,7 @@ export function ExcelStudioManager({
   user?: any;
   addToast: (msg: string) => void;
 }) {
+  const { isEn } = useSiteLang();
   const [activeStudioTab, setActiveStudioTab] = useState<
     "compare" | "merge_append" | "transform_clean" | "formula_assistant"
   >("compare");
@@ -91,9 +93,9 @@ export function ExcelStudioManager({
       if (headers.length > 0 && !selectedKeyCol) {
         setSelectedKeyCol(headers[0]);
       }
-      addToast(`File 1 (${file.name}) లోడ్ చేయబడింది (${rows.length} rows)`);
+      addToast(tx(isEn, `File 1 (${file.name}) loaded (${rows.length} rows)`, `File 1 (${file.name}) లోడ్ చేయబడింది (${rows.length} rows)`));
     } catch (err: any) {
-      addToast(`File 1 లోపం: ${err?.message || "Invalid file"}`);
+      addToast(tx(isEn, `File 1 error: ${err?.message || "Invalid file"}`, `File 1 లోపం: ${err?.message || "Invalid file"}`));
     }
   };
 
@@ -105,9 +107,9 @@ export function ExcelStudioManager({
       setFileBName(file.name);
       setFileBHeaders(headers);
       setFileBRows(rows);
-      addToast(`File 2 (${file.name}) లోడ్ చేయబడింది (${rows.length} rows)`);
+      addToast(tx(isEn, `File 2 (${file.name}) loaded (${rows.length} rows)`, `File 2 (${file.name}) లోడ్ చేయబడింది (${rows.length} rows)`));
     } catch (err: any) {
-      addToast(`File 2 లోపం: ${err?.message || "Invalid file"}`);
+      addToast(tx(isEn, `File 2 error: ${err?.message || "Invalid file"}`, `File 2 లోపం: ${err?.message || "Invalid file"}`));
     }
   };
 
@@ -198,26 +200,23 @@ export function ExcelStudioManager({
 
     const summarySheet = XLSX.utils.json_to_sheet([
       {
-        "Metric (పోలిక విభాగం)": "Total Matching Records (సరిపోలినవి)",
+        Metric: tx(isEn, "Total Matching Records", "Total Matching Records (సరిపోలినవి)"),
         Count: compareResult.matching.length,
       },
       {
-        "Metric (పోలిక విభాగం)":
-          "Missing / Deleted Records (File 1 లో ఉండి File 2 లో లేనివి)",
+        Metric: tx(isEn, "Missing / Deleted Records (In File 1, missing in File 2)", "Missing / Deleted Records (File 1 లో ఉండి File 2 లో లేనివి)"),
         Count: compareResult.missingOrDeleted.length,
       },
       {
-        "Metric (పోలిక విభాగం)":
-          "New Records (File 2 లో కొత్తగా వచ్చినవి)",
+        Metric: tx(isEn, "New Records (Added in File 2)", "New Records (File 2 లో కొత్తగా వచ్చినవి)"),
         Count: compareResult.newRecords.length,
       },
       {
-        "Metric (పోలిక విభాగం)":
-          "Modified / Changed Records (విలువలు మారినవి)",
+        Metric: tx(isEn, "Modified / Changed Records", "Modified / Changed Records (విలువలు మారినవి)"),
         Count: compareResult.modified.length,
       },
       {
-        "Metric (పోలిక విభాగం)": "Duplicate Records (డూప్లికేట్ రికార్డులు)",
+        Metric: tx(isEn, "Duplicate Records", "Duplicate Records (డూప్లికేట్ రికార్డులు)"),
         Count: compareResult.duplicates.length,
       },
     ]);
@@ -242,7 +241,7 @@ export function ExcelStudioManager({
       `E_Vedhika_Comparison_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
     );
     addToast(
-      "అన్ని పోలిక విభాగాలు వేర్వేరు షీట్లలో (Separate Sheets) కొత్త Excel ఫైల్‌గా డౌన్‌లోడ్ అయ్యాయి!"
+      tx(isEn, "All comparison categories downloaded as separate sheets in one Excel workbook!", "అన్ని పోలిక విభాగాలు వేర్వేరు షీట్లలో (Separate Sheets) కొత్త Excel ఫైల్‌గా డౌన్‌లోడ్ అయ్యాయి!")
     );
   };
 
@@ -260,9 +259,9 @@ export function ExcelStudioManager({
         setSelectedTransformCol(headers[0]);
         setSecondTransformCol(headers[1] || headers[0]);
       }
-      addToast(`${file.name} లోడ్ చేయబడింది (${rows.length} rows)`);
+      addToast(tx(isEn, `${file.name} loaded (${rows.length} rows)`, `${file.name} లోడ్ చేయబడింది (${rows.length} rows)`));
     } catch (err: any) {
-      addToast(`లోపం: ${err?.message || "Invalid file"}`);
+      addToast(tx(isEn, `Error: ${err?.message || "Invalid file"}`, `లోపం: ${err?.message || "Invalid file"}`));
     }
   };
 
@@ -278,7 +277,7 @@ export function ExcelStudioManager({
       return next;
     });
     setWorkRows(cleaned);
-    addToast("అన్ని సెల్స్‌లోని అదనపు ఖాళీలు (Extra Spaces) తొలగించబడ్డాయి!");
+    addToast(tx(isEn, "Extra whitespace removed from all cells!", "అన్ని సెల్స్‌లోని అదనపు ఖాళీలు (Extra Spaces) తొలగించబడ్డాయి!"));
   };
 
   const handleRemoveDuplicates = () => {
@@ -296,7 +295,7 @@ export function ExcelStudioManager({
     });
     const removedCount = workRows.length - deduped.length;
     setWorkRows(deduped);
-    addToast(`${removedCount} డూప్లికేట్ రికార్డులు తొలగించబడ్డాయి!`);
+    addToast(tx(isEn, `Removed ${removedCount} duplicate records!`, `${removedCount} డూప్లికేట్ రికార్డులు తొలగించబడ్డాయి!`));
   };
 
   const handleDetectEmptyCells = () => {
@@ -308,7 +307,7 @@ export function ExcelStudioManager({
       return { column: h, emptyCount };
     });
     setEmptyCellSummary(summary);
-    addToast("ఖాళీ సెల్స్ (Empty Cells) తనిఖీ పూర్తయింది!");
+    addToast(tx(isEn, "Empty cell inspection completed!", "ఖాళీ సెల్స్ (Empty Cells) తనిఖీ పూర్తయింది!"));
   };
 
   const handleTransposeData = () => {
@@ -332,7 +331,7 @@ export function ExcelStudioManager({
     });
     setWorkHeaders(newHeaders);
     setWorkRows(newRows);
-    addToast("డేటా విజయవంతంగా Transpose (Rows ↔ Columns) చేయబడింది!");
+    addToast(tx(isEn, "Data transposed (Rows ↔ Columns) successfully!", "డేటా విజయవంతంగా Transpose (Rows ↔ Columns) చేయబడింది!"));
   };
 
   const handleUnpivotColumns = () => {
@@ -351,7 +350,7 @@ export function ExcelStudioManager({
     });
     setWorkHeaders([idCol, "Attribute_Column", "Value"]);
     setWorkRows(unpivoted);
-    addToast(`డేటా విజయవంతంగా Unpivot చేయబడింది (${unpivoted.length} rows)!`);
+    addToast(tx(isEn, `Data unpivoted successfully (${unpivoted.length} rows)!`, `డేటా విజయవంతంగా Unpivot చేయబడింది (${unpivoted.length} rows)!`));
   };
 
   const handleSplitColumn = () => {
@@ -371,7 +370,7 @@ export function ExcelStudioManager({
     const nextHeaders = Array.from(new Set([...workHeaders, colA, colB]));
     setWorkHeaders(nextHeaders);
     setWorkRows(updatedRows);
-    addToast(`"${selectedTransformCol}" కాలమ్ రెండు భాగాలుగా విభజించబడింది!`);
+    addToast(tx(isEn, `Split "${selectedTransformCol}" column into two parts!`, `"${selectedTransformCol}" కాలమ్ రెండు భాగాలుగా విభజించబడింది!`));
   };
 
   const handleCombineColumns = () => {
@@ -391,7 +390,7 @@ export function ExcelStudioManager({
     const nextHeaders = Array.from(new Set([...workHeaders, combinedCol]));
     setWorkHeaders(nextHeaders);
     setWorkRows(updatedRows);
-    addToast("రెండు కాలమ్స్ విజయవంతంగా కంబైన్ చేయబడ్డాయి!");
+    addToast(tx(isEn, "Two columns combined successfully!", "రెండు కాలమ్స్ విజయవంతంగా కంబైన్ చేయబడ్డాయి!"));
   };
 
   const handleExportTransformed = (format: "xlsx" | "csv") => {
@@ -402,7 +401,7 @@ export function ExcelStudioManager({
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Processed_Data");
       XLSX.writeFile(wb, `${base}_Processed.xlsx`);
-      addToast("కొత్త Excel (.xlsx) ఫైల్ డౌన్‌లోడ్ చేయబడింది!");
+      addToast(tx(isEn, "New Excel (.xlsx) file downloaded!", "కొత్త Excel (.xlsx) ఫైల్ డౌన్‌లోడ్ చేయబడింది!"));
     } else {
       const csv = XLSX.utils.sheet_to_csv(ws);
       const blob = new Blob(["\uFEFF" + csv], {
@@ -414,58 +413,82 @@ export function ExcelStudioManager({
       a.download = `${base}_Processed.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      addToast("కొత్త CSV ఫైల్ డౌన్‌లోడ్ చేయబడింది!");
+      addToast(tx(isEn, "New CSV file downloaded!", "కొత్త CSV ఫైల్ డౌన్‌లోడ్ చేయబడింది!"));
     }
   };
 
   const PANCHAYAT_FORMULAS = [
     {
-      name: "VLOOKUP (రెండు షీట్ల మధ్య GP డేటా మ్యాచింగ్)",
+      name: tx(isEn, "VLOOKUP (Cross-Sheet GP Data Matching)", "VLOOKUP (రెండు షీట్ల మధ్య GP డేటా మ్యాచింగ్)"),
       syntax: "=VLOOKUP(A2, Sheet2!$A$2:$E$500, 3, FALSE)",
-      descTe:
-        "మొదటి షీట్‌లోని GP పేరు లేదా ఆధార్/PPB నంబర్ (A2) ఆధారంగా రెండవ షీట్ నుండి 3వ కాలమ్ విలువను తీసుకురావడానికి.",
+      descTe: tx(
+        isEn,
+        "Pull the value from column 3 in Sheet2 matching the GP name or Aadhaar/PPB number in A2.",
+        "మొదటి షీట్‌లోని GP పేరు లేదా ఆధార్/PPB నంబర్ (A2) ఆధారంగా రెండవ షీట్ నుండి 3వ కాలమ్ విలువను తీసుకురావడానికి."
+      ),
     },
     {
-      name: "XLOOKUP (ఆధునిక ఎక్సెల్ లుకప్ - ఎర్రర్ లేకుండా)",
+      name: tx(isEn, "XLOOKUP (Modern Error-Free Lookup)", "XLOOKUP (ఆధునిక ఎక్సెల్ లుకప్ - ఎర్రర్ లేకుండా)"),
       syntax: '=XLOOKUP(A2, Sheet2!A:A, Sheet2!C:C, "Not Found")',
-      descTe:
-        "VLOOKUP కంటే సులభంగా ఎడమ లేదా కుడి వైపు కాలమ్‌ను వెతికి, దొరకకపోతే 'Not Found' అని చూపించడానికి.",
+      descTe: tx(
+        isEn,
+        "Search either left or right columns cleanly compared to VLOOKUP and return 'Not Found' if unmatched.",
+        "VLOOKUP కంటే సులభంగా ఎడమ లేదా కుడి వైపు కాలమ్‌ను వెతికి, దొరకకపోతే 'Not Found' అని చూపించడానికి."
+      ),
     },
     {
-      name: "COUNTIF (హాజరైన కార్యదర్శుల సంఖ్య లెక్కింపు)",
+      name: tx(isEn, "COUNTIF (Count Present Secretaries)", "COUNTIF (హాజరైన కార్యదర్శుల సంఖ్య లెక్కింపు)"),
       syntax: '=COUNTIF(D2:D150, "Present")',
-      descTe:
-        "హాజరు కాలమ్ (D2:D150) లో ఎంతమంది 'Present' అయ్యారో లెక్కించడానికి.",
+      descTe: tx(
+        isEn,
+        "Count how many rows in the attendance column (D2:D150) are marked 'Present'.",
+        "హాజరు కాలమ్ (D2:D150) లో ఎంతమంది 'Present' అయ్యారో లెక్కించడానికి."
+      ),
     },
     {
-      name: "COUNTIFS (మండలం + హాజరు రెండు షరతులతో లెక్కింపు)",
+      name: tx(isEn, "COUNTIFS (Mandal + Attendance Dual Filter)", "COUNTIFS (మండలం + హాజరు రెండు షరతులతో లెక్కింపు)"),
       syntax: '=COUNTIFS(B2:B500, "Ibrahimpatnam", D2:D500, "Present")',
-      descTe:
-        "ఒక నిర్దిష్ట మండలంలో ఎంతమంది Present అయ్యారో ఒకే ఫార్ములాతో లెక్కించడానికి.",
+      descTe: tx(
+        isEn,
+        "Count how many records match a specific Mandal and 'Present' status in one formula.",
+        "ఒక నిర్దిష్ట మండలంలో ఎంతమంది Present అయ్యారో ఒకే ఫార్ములాతో లెక్కించడానికి."
+      ),
     },
     {
-      name: "SUMIF (మండల వారీగా పన్ను వసూలు మొత్తం)",
+      name: tx(isEn, "SUMIF (Mandal Tax Collection Total)", "SUMIF (మండల వారీగా పన్ను వసూలు మొత్తం)"),
       syntax: '=SUMIF(B2:B500, "Gajwel", F2:F500)',
-      descTe:
-        "గజ్వేల్ మండలానికి చెందిన అన్ని గ్రామ పంచాయతీల పన్ను వసూళ్ల (F కాలమ్) మొత్తాన్ని కూడటానికి.",
+      descTe: tx(
+        isEn,
+        "Sum all tax collections (Column F) across every Grama Panchayat in Gajwel Mandal.",
+        "గజ్వేల్ మండలానికి చెందిన అన్ని గ్రామ పంచాయతీల పన్ను వసూళ్ల (F కాలమ్) మొత్తాన్ని కూడటానికి."
+      ),
     },
     {
-      name: "IF / IFS (DCB వసూలు శాతం ఆధారంగా గ్రేడ్)",
+      name: tx(isEn, "IF / IFS (Auto Grade from DCB %)", "IF / IFS (DCB వసూలు శాతం ఆధారంగా గ్రేడ్)"),
       syntax: '=IFS(G2>=90, "A+ Excellent", G2>=70, "B Good", TRUE, "Pending")',
-      descTe:
-        "పన్ను వసూలు శాతం 90% పైన ఉంటే A+, 70% పైన ఉంటే B, లేకపోతే Pending అని ఆటోమేటిక్‌గా చూపడానికి.",
+      descTe: tx(
+        isEn,
+        "Assign A+ if tax collection % >= 90%, B if >= 70%, otherwise Pending.",
+        "పన్ను వసూలు శాతం 90% పైన ఉంటే A+, 70% పైన ఉంటే B, లేకపోతే Pending అని ఆటోమేటిక్‌గా చూపడానికి."
+      ),
     },
     {
-      name: "INDEX & MATCH (ఫ్లెక్సిబుల్ 2-Way లుకప్)",
+      name: tx(isEn, "INDEX & MATCH (Flexible 2-Way Lookup)", "INDEX & MATCH (ఫ్లెక్సిబుల్ 2-Way లుకప్)"),
       syntax: "=INDEX(Sheet2!$C$2:$C$500, MATCH(A2, Sheet2!$A$2:$A$500, 0))",
-      descTe:
-        "ఎక్సెల్ పాత వెర్షన్లలో ఎడమవైపు ఉన్న కాలమ్ విలువను కూడా వేగంగా వెతకడానికి.",
+      descTe: tx(
+        isEn,
+        "Look up values to the left cleanly in older Excel versions.",
+        "ఎక్సెల్ పాత వెర్షన్లలో ఎడమవైపు ఉన్న కాలమ్ విలువను కూడా వేగంగా వెతకడానికి."
+      ),
     },
     {
-      name: "TEXTJOIN (పెండింగ్ GPల పేర్లను కామాతో కలపడానికి)",
+      name: tx(isEn, "TEXTJOIN (Join Pending GP Names with Commas)", "TEXTJOIN (పెండింగ్ GPల పేర్లను కామాతో కలపడానికి)"),
       syntax: '=TEXTJOIN(", ", TRUE, A2:A25)',
-      descTe:
-        "DSR లేదా MAS పెండింగ్ ఉన్న గ్రామ పంచాయతీల పేర్లను వాట్సాప్ మెసేజ్ కోసం ఒకే సెల్‌లో కామాతో కలపడానికి.",
+      descTe: tx(
+        isEn,
+        "Join pending DSR or MAS Grama Panchayat names cleanly into a comma-separated list for reporting.",
+        "DSR లేదా MAS పెండింగ్ ఉన్న గ్రామ పంచాయతీల పేర్లను వాట్సాప్ మెసేజ్ కోసం ఒకే సెల్‌లో కామాతో కలపడానికి."
+      ),
     },
   ];
 
@@ -478,10 +501,14 @@ export function ExcelStudioManager({
             <FileSpreadsheet size={14} /> 28-IN-1 ADVANCED EXCEL FILE MANAGER & STUDIO
           </div>
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-            ఎక్సెల్ ఫైల్ మేనేజర్ & అడ్వాన్స్‌డ్ ఎక్సెల్ స్టూడియో (Excel Studio)
+            {tx(isEn, "Excel File Manager & Advanced Studio", "ఎక్సెల్ ఫైల్ మేనేజర్ & అడ్వాన్స్‌డ్ ఎక్సెల్ స్టూడియో (Excel Studio)")}
           </h2>
           <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-            ఒరిజినల్ ఎక్సెల్ ఫైళ్లను ఎప్పుడూ ఓవర్‌రైట్ చేయకుండా (Non-Destructive Processing), రెండు లేదా అంతకంటే ఎక్కువ ఎక్సెల్ ఫైళ్ల పోలిక (Compare), మెర్జ్ (Merge), అన్‌పివట్ (Unpivot), ట్రాన్స్‌పోజ్ (Transpose), డూప్లికేట్ల తొలగింపు మరియు CSV కన్వర్షన్ ఒకే చోట.
+            {tx(
+              isEn,
+              "Non-destructive spreadsheet toolkit: compare two or more Excel files with 6 separate output sheets, merge workbooks, unpivot, transpose, deduplicate, and convert CSVs in one place.",
+              "ఒరిజినల్ ఎక్సెల్ ఫైళ్లను ఎప్పుడూ ఓవర్‌రైట్ చేయకుండా (Non-Destructive Processing), రెండు లేదా అంతకంటే ఎక్కువ ఎక్సెల్ ఫైళ్ల పోలిక (Compare), మెర్జ్ (Merge), అన్‌పివట్ (Unpivot), ట్రాన్స్‌పోజ్ (Transpose), డూప్లికేట్ల తొలగింపు మరియు CSV కన్వర్షన్ ఒకే చోట."
+            )}
           </p>
         </div>
 
@@ -490,7 +517,7 @@ export function ExcelStudioManager({
           {[
             {
               id: "compare",
-              label: "1. Compare Two Excel Files (పోలిక & Separate Sheets)",
+              label: tx(isEn, "1. Compare Two Excel Files (6 Separate Sheets)", "1. Compare Two Excel Files (పోలిక & Separate Sheets)"),
               icon: GitCompare,
             },
             {
@@ -535,16 +562,16 @@ export function ExcelStudioManager({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
               <h3 className="text-sm font-black text-slate-800 mb-2">
-                మొదటి ఎక్సెల్ ఫైల్ (File 1 - Base / Old File)
+                {tx(isEn, "First Excel File (File 1 - Base / Old)", "మొదటి ఎక్సెల్ ఫైల్ (File 1 - Base / Old File)")}
               </h3>
               <label className="flex flex-col items-center justify-center border-2 border-dashed border-blue-300 hover:border-blue-600 bg-blue-50/40 rounded-2xl p-6 cursor-pointer text-center">
                 <Upload size={28} className="text-blue-600 mb-2" />
                 <span className="text-xs font-black text-slate-800">
-                  {fileAName || "File 1 ఎంచుకోండి (.xlsx / .xls / .csv)"}
+                  {fileAName || tx(isEn, "Select File 1 (.xlsx / .xls / .csv)", "File 1 ఎంచుకోండి (.xlsx / .xls / .csv)")}
                 </span>
                 <span className="text-[11px] text-slate-500 mt-1">
                   {fileARows.length > 0
-                    ? `${fileARows.length} రికార్డులు లోడ్ అయ్యాయి`
+                    ? tx(isEn, `${fileARows.length} records loaded`, `${fileARows.length} రికార్డులు లోడ్ అయ్యాయి`)
                     : "Click to upload Base Excel"}
                 </span>
                 <input
@@ -558,16 +585,16 @@ export function ExcelStudioManager({
 
             <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
               <h3 className="text-sm font-black text-slate-800 mb-2">
-                రెండవ ఎక్సెల్ ఫైల్ (File 2 - Target / New File)
+                {tx(isEn, "Second Excel File (File 2 - Target / New)", "రెండవ ఎక్సెల్ ఫైల్ (File 2 - Target / New File)")}
               </h3>
               <label className="flex flex-col items-center justify-center border-2 border-dashed border-indigo-300 hover:border-indigo-600 bg-indigo-50/40 rounded-2xl p-6 cursor-pointer text-center">
                 <Upload size={28} className="text-indigo-600 mb-2" />
                 <span className="text-xs font-black text-slate-800">
-                  {fileBName || "File 2 ఎంచుకోండి (.xlsx / .xls / .csv)"}
+                  {fileBName || tx(isEn, "Select File 2 (.xlsx / .xls / .csv)", "File 2 ఎంచుకోండి (.xlsx / .xls / .csv)")}
                 </span>
                 <span className="text-[11px] text-slate-500 mt-1">
                   {fileBRows.length > 0
-                    ? `${fileBRows.length} రికార్డులు లోడ్ అయ్యాయి`
+                    ? tx(isEn, `${fileBRows.length} records loaded`, `${fileBRows.length} రికార్డులు లోడ్ అయ్యాయి`)
                     : "Click to upload Target Excel"}
                 </span>
                 <input
@@ -585,7 +612,7 @@ export function ExcelStudioManager({
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="text-xs font-black text-slate-700">
-                    పోలిక ఆధార కాలమ్ (Matching Key Column):
+                    {tx(isEn, "Matching Key Column:", "పోలిక ఆధార కాలమ్ (Matching Key Column):")}
                   </label>
                   <select
                     value={selectedKeyCol}
@@ -606,7 +633,7 @@ export function ExcelStudioManager({
                     onClick={handleDownloadComparisonWorkbook}
                     className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black flex items-center gap-2 shadow-sm cursor-pointer"
                   >
-                    <Download size={16} /> 6 Separate Sheets తో Comparison Excel డౌన్‌లోడ్
+                    <Download size={16} /> {tx(isEn, "Download Comparison Excel (6 Separate Sheets)", "6 Separate Sheets తో Comparison Excel డౌన్‌లోడ్")}
                   </button>
                 )}
               </div>
@@ -618,31 +645,31 @@ export function ExcelStudioManager({
                     {[
                       {
                         id: "matching",
-                        label: "Matching Records (సరిపోలినవి)",
+                        label: tx(isEn, "Matching Records", "Matching Records (సరిపోలినవి)"),
                         count: compareResult.matching.length,
                         color: "bg-emerald-50 border-emerald-200 text-emerald-800",
                       },
                       {
                         id: "missingOrDeleted",
-                        label: "Missing / Deleted (తొలగించబడినవి)",
+                        label: tx(isEn, "Missing / Deleted", "Missing / Deleted (తొలగించబడినవి)"),
                         count: compareResult.missingOrDeleted.length,
                         color: "bg-rose-50 border-rose-200 text-rose-800",
                       },
                       {
                         id: "newRecords",
-                        label: "New Records (కొత్త రికార్డులు)",
+                        label: tx(isEn, "New Records", "New Records (కొత్త రికార్డులు)"),
                         count: compareResult.newRecords.length,
                         color: "bg-blue-50 border-blue-200 text-blue-800",
                       },
                       {
                         id: "modified",
-                        label: "Modified Records (మారినవి)",
+                        label: tx(isEn, "Modified Records", "Modified Records (మారినవి)"),
                         count: compareResult.modified.length,
                         color: "bg-amber-50 border-amber-200 text-amber-900",
                       },
                       {
                         id: "duplicates",
-                        label: "Duplicate Records (డూప్లికేట్లు)",
+                        label: tx(isEn, "Duplicate Records", "Duplicate Records (డూప్లికేట్లు)"),
                         count: compareResult.duplicates.length,
                         color: "bg-purple-50 border-purple-200 text-purple-800",
                       },
@@ -714,7 +741,7 @@ export function ExcelStudioManager({
                               colSpan={10}
                               className="py-8 text-center text-slate-400 font-bold"
                             >
-                              ఈ విభాగంలో రికార్డులు ఏవీ లేవు.
+                              {tx(isEn, "No records found in this category.", "ఈ విభాగంలో రికార్డులు ఏవీ లేవు.")}
                             </td>
                           </tr>
                         )}
@@ -739,14 +766,14 @@ export function ExcelStudioManager({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-base font-black text-slate-800">
-                డేటా క్లీనింగ్, ట్రాన్స్‌పోజ్, అన్‌పివట్ & కాలమ్ టూల్స్
+                {tx(isEn, "Data Cleaning, Transpose, Unpivot & Column Tools", "డేటా క్లీనింగ్, ట్రాన్స్‌పోజ్, అన్‌పివట్ & కాలమ్ టూల్స్")}
               </h3>
               <p className="text-xs text-slate-500">
-                ఫైల్ అప్‌లోడ్ చేసి కావలసిన ఆపరేషన్ క్లిక్ చేసి కొత్త `.xlsx` లేదా `.csv` గా డౌన్‌లోడ్ చేసుకోండి.
+                {tx(isEn, "Upload a file, apply transformations, and export cleanly as `.xlsx` or `.csv`.", "ఫైల్ అప్‌లోడ్ చేసి కావలసిన ఆపరేషన్ క్లిక్ చేసి కొత్త `.xlsx` లేదా `.csv` గా డౌన్‌లోడ్ చేసుకోండి.")}
               </p>
             </div>
             <label className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black cursor-pointer flex items-center gap-2">
-              <Upload size={15} /> ఎక్సెల్ / CSV ఫైల్ ఎంచుకోండి
+              <Upload size={15} /> {tx(isEn, "Choose Excel / CSV File", "ఎక్సెల్ / CSV ఫైల్ ఎంచుకోండి")}
               <input
                 type="file"
                 accept=".xlsx,.xls,.csv"
@@ -761,7 +788,7 @@ export function ExcelStudioManager({
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="text-[11px] font-black text-slate-600 block mb-1">
-                    ప్రధాన కాలమ్ ఎంపిక (Primary Column):
+                    {tx(isEn, "Primary Column:", "ప్రధాన కాలమ్ ఎంపిక (Primary Column):")}
                   </label>
                   <select
                     value={selectedTransformCol}
@@ -778,7 +805,7 @@ export function ExcelStudioManager({
 
                 <div>
                   <label className="text-[11px] font-black text-slate-600 block mb-1">
-                    రెండవ కాలమ్ (Combine కోసం):
+                    {tx(isEn, "Second Column (for Combine):", "రెండవ కాలమ్ (Combine కోసం):")}
                   </label>
                   <select
                     value={secondTransformCol}
@@ -795,13 +822,13 @@ export function ExcelStudioManager({
 
                 <div>
                   <label className="text-[11px] font-black text-slate-600 block mb-1">
-                    Split Delimiter (విభజన గుర్తు):
+                    {tx(isEn, "Split Delimiter:", "Split Delimiter (విభజన గుర్తు):")}
                   </label>
                   <input
                     type="text"
                     value={splitDelimiter}
                     onChange={(e) => setSplitDelimiter(e.target.value)}
-                    placeholder=", లేదా - లేదా /"
+                    placeholder={tx(isEn, ", or - or /", ", లేదా - లేదా /")}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold"
                   />
                 </div>
@@ -814,21 +841,21 @@ export function ExcelStudioManager({
                   onClick={handleCleanWhitespace}
                   className="px-3.5 py-2 bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 rounded-xl text-xs font-black cursor-pointer"
                 >
-                  ✨ Clean Extra Spaces (డేటా క్లీనింగ్)
+                  {tx(isEn, "✨ Clean Extra Spaces", "✨ Clean Extra Spaces (డేటా క్లీనింగ్)")}
                 </button>
                 <button
                   type="button"
                   onClick={handleRemoveDuplicates}
                   className="px-3.5 py-2 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 rounded-xl text-xs font-black cursor-pointer"
                 >
-                  🗑️ Remove Duplicates (డూప్లికేట్ల తొలగింపు)
+                  {tx(isEn, "🗑️ Remove Duplicates", "🗑️ Remove Duplicates (డూప్లికేట్ల తొలగింపు)")}
                 </button>
                 <button
                   type="button"
                   onClick={handleDetectEmptyCells}
                   className="px-3.5 py-2 bg-slate-100 hover:bg-amber-50 hover:text-amber-800 border border-slate-200 rounded-xl text-xs font-black cursor-pointer"
                 >
-                  🔍 Empty Cell Detection (ఖాళీ సెల్స్ గుర్తింపు)
+                  {tx(isEn, "🔍 Empty Cell Detection", "🔍 Empty Cell Detection (ఖాళీ సెల్స్ గుర్తింపు)")}
                 </button>
                 <button
                   type="button"
@@ -863,7 +890,7 @@ export function ExcelStudioManager({
               {emptyCellSummary && (
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
                   <h4 className="text-xs font-black text-amber-900 mb-2">
-                    కాలమ్ వారీగా ఖాళీ సెల్స్ నివేదిక (Empty Cells Report):
+                    {tx(isEn, "Empty Cells Report by Column:", "కాలమ్ వారీగా ఖాళీ సెల్స్ నివేదిక (Empty Cells Report):")}
                   </h4>
                   <div className="flex flex-wrap gap-2">
                     {emptyCellSummary.map((item) => (
@@ -883,7 +910,7 @@ export function ExcelStudioManager({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
                 <span className="text-xs font-bold text-slate-600">
-                  ప్రస్తుత రోస్: <strong>{workRows.length}</strong> | కాలమ్స్:{" "}
+                  {tx(isEn, "Current Rows:", "ప్రస్తుత రోస్:")} <strong>{workRows.length}</strong> | {tx(isEn, "Columns:", "కాలమ్స్:")}{" "}
                   <strong>{workHeaders.length}</strong>
                 </span>
                 <div className="flex items-center gap-2">
@@ -928,7 +955,7 @@ export function ExcelStudioManager({
                   type="button"
                   onClick={() => {
                     navigator.clipboard.writeText(f.syntax);
-                    addToast("ఫార్ములా కాపీ చేయబడింది!");
+                    addToast(tx(isEn, "Formula copied to clipboard!", "ఫార్ములా కాపీ చేయబడింది!"));
                   }}
                   className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-[11px] font-sans font-bold shrink-0 cursor-pointer flex items-center gap-1"
                 >

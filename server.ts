@@ -1919,10 +1919,10 @@ app.post("/api/admin/online-portal-passcode", verifyAdmin, async (req, res) => {
         const cleanLabel = String(label || "").trim().slice(0, 80);
         const cleanUserPass = String(userPasscode || "").trim();
         if (!cleanLabel) {
-          return res.status(400).json({ success: false, error: "యూజర్ / టెస్టర్ పేరు తప్పనిసరి." });
+          return res.status(400).json({ success: false, error: "User / tester name is required." });
         }
         if (cleanUserPass.length < 4 || cleanUserPass.length > 40) {
-          return res.status(400).json({ success: false, error: "పాస్‌వర్డ్ 4 నుండి 40 అక్షరాల మధ్య ఉండాలి." });
+          return res.status(400).json({ success: false, error: "Password must be between 4 and 40 characters." });
         }
         const newEntry: OnlinePortalUserPasscode = {
           id: `usr_${Date.now().toString(36)}_${crypto.randomBytes(3).toString("hex")}`,
@@ -1935,12 +1935,12 @@ app.post("/api/admin/online-portal-passcode", verifyAdmin, async (req, res) => {
       } else if (userPasscodeAction === "update") {
         const idx = onlinePortalSecretStore.userPasscodes.findIndex((u) => u.id === userId);
         if (idx === -1) {
-          return res.status(404).json({ success: false, error: "యూజర్ ఎంట్రీ కనుగొనబడలేదు." });
+          return res.status(404).json({ success: false, error: "User entry not found." });
         }
         const cleanUserPass = String(userPasscode || "").trim();
         if (cleanUserPass) {
           if (cleanUserPass.length < 4 || cleanUserPass.length > 40) {
-            return res.status(400).json({ success: false, error: "పాస్‌వర్డ్ 4 నుండి 40 అక్షరాల మధ్య ఉండాలి." });
+            return res.status(400).json({ success: false, error: "Password must be between 4 and 40 characters." });
           }
           onlinePortalSecretStore.userPasscodes[idx].passcodeHash = crypto
             .createHash("sha256")
@@ -1970,7 +1970,7 @@ app.post("/api/admin/online-portal-passcode", verifyAdmin, async (req, res) => {
       syncOnlinePortalSecretToFirestore();
       return res.json({
         ...serializePortalPasscodeState(),
-        message: "టెస్ట్ యూజర్ పాస్‌వర్డ్ జాబితా అప్‌డేట్ చేయబడింది!",
+        message: "Test user password list updated!",
       });
     }
 
@@ -1978,14 +1978,14 @@ app.post("/api/admin/online-portal-passcode", verifyAdmin, async (req, res) => {
     const cleanPasscode = typeof passcode === "string" ? passcode.trim() : "";
     if (cleanPasscode) {
       if (cleanPasscode.length < 4 || cleanPasscode.length > 40) {
-        return res.status(400).json({ success: false, error: "Passcode 4 నుండి 40 అక్షరాల మధ్య ఉండాలి." });
+        return res.status(400).json({ success: false, error: "Passcode must be between 4 and 40 characters." });
       }
       onlinePortalSecretStore.passcodeHash = crypto.createHash("sha256").update(cleanPasscode).digest("hex");
     }
 
     if (enabled !== undefined) {
       if (Boolean(enabled) && !onlinePortalSecretStore.passcodeHash) {
-        return res.status(400).json({ success: false, error: "దయచేసి ముందుగా కొత్త పాస్‌వర్డ్ ఎంటర్ చేయండి." });
+        return res.status(400).json({ success: false, error: "Please enter a new passcode first." });
       }
       onlinePortalSecretStore.enabled = Boolean(enabled);
     } else if (cleanPasscode) {
@@ -1998,7 +1998,7 @@ app.post("/api/admin/online-portal-passcode", verifyAdmin, async (req, res) => {
 
     return res.json({
       ...serializePortalPasscodeState(),
-      message: "Online Portal Master Password అప్‌డేట్ చేయబడింది!",
+      message: "Online Portal Master Password updated!",
     });
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err?.message || "Failed to update passcode" });
@@ -2025,11 +2025,11 @@ app.post("/api/online-portal/verify-passcode", adminPinLimiter, async (req, res)
     return res.status(403).json({
       valid: false,
       testAccessEnabled: false,
-      error: "Test User Password యాక్సెస్ ప్రస్తుతం Admin ద్వారా ఆఫ్ చేయబడింది.",
+      error: "Test User Password access is currently turned off by Admin.",
     });
   }
   if (!candidate) {
-    return res.status(400).json({ valid: false, error: "దయచేసి పాస్‌వర్డ్ ఎంటర్ చేయండి." });
+    return res.status(400).json({ valid: false, error: "Please enter the passcode." });
   }
 
   const candHash = crypto.createHash("sha256").update(candidate).digest("hex");

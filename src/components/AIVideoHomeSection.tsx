@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { 
   Play, Maximize2, Sparkles, Volume2, Loader2, FileText, ArrowRight, RefreshCw, Plus, CheckCircle2, Video
 } from 'lucide-react';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface PostItem {
   id: string;
@@ -19,34 +20,35 @@ interface AIVideoHomeSectionProps {
 }
 
 export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionProps) {
+  const { isEn } = useSiteLang();
   // Default sample posts if none passed
   const defaultPosts: PostItem[] = [
     {
       id: '1',
-      title: 'గ్రామ పంచాయతీ UBD ఆన్‌లైన్ వెరిఫికేషన్ మార్గదర్శకాలు 2026',
+      title: tx(isEn, 'Gram Panchayat UBD Online Verification Guidelines 2026', 'గ్రామ పంచాయతీ UBD ఆన్‌లైన్ వెరిఫికేషన్ మార్గదర్శకాలు 2026'),
       author: 'E-Vedhika Admin',
       date: '06 Aug 2026',
-      content: 'పంచాయతీ కార్యదర్శులు ఆఫ్‌లైన్ రిజిస్టర్లను ఆన్‌లైన్ UBD పోర్టల్‌తో సరిపోల్చేందుకు నవీకరణ జారీ చేయబడింది. జనన మరణాల నమోదులను ఆన్‌లైన్‌లో తనిఖీ చేయండి.',
+      content: tx(isEn, 'Updated guidelines issued for Panchayat Secretaries to reconcile offline registers with the online UBD portal and verify birth/death entries.', 'పంచాయతీ కార్యదర్శులు ఆఫ్‌లైన్ రిజిస్టర్లను ఆన్‌లైన్ UBD పోర్టల్‌తో సరిపోల్చేందుకు నవీకరణ జారీ చేయబడింది. జనన మరణాల నమోదులను ఆన్‌లైన్‌లో తనిఖీ చేయండి.'),
       category: 'GO & Circulars',
-      badge: 'ముఖ్యమైనది'
+      badge: tx(isEn, 'Important', 'ముఖ్యమైనది')
     },
     {
       id: '2',
-      title: 'రైతు రిజిస్ట్రీ - పట్టాదార్ పాస్‌బుక్ నంబర్ మ్యాపింగ్',
+      title: tx(isEn, 'Farmer Registry - Pattadar Passbook Number Mapping', 'రైతు రిజిస్ట్రీ - పట్టాదార్ పాస్‌బుక్ నంబర్ మ్యాపింగ్'),
       author: 'Technical Team',
       date: '05 Aug 2026',
-      content: 'పాస్‌బుక్ నంబర్ సరిచూతలో ఆధార్ మాస్కింగ్ అమలులో ఉంది. పట్టాదారు పాస్‌బుక్ సంఖ్యతో రైతు పేరు, మొబైల్ సంఖ్యను సరిపోల్చండి.',
+      content: tx(isEn, 'Aadhaar masking is enabled during passbook verification. Match farmer name and mobile number against the Pattadar passbook number.', 'పాస్‌బుక్ నంబర్ సరిచూతలో ఆధార్ మాస్కింగ్ అమలులో ఉంది. పట్టాదారు పాస్‌బుక్ సంఖ్యతో రైతు పేరు, మొబైల్ సంఖ్యను సరిపోల్చండి.'),
       category: 'Farmer Registry',
-      badge: 'కొత్తది'
+      badge: tx(isEn, 'New', 'కొత్తది')
     },
     {
       id: '3',
-      title: 'C# Diagnostics Tool v2.4 హెల్త్ చెక్ అప్‌డేట్',
+      title: tx(isEn, 'C# Diagnostics Tool v2.4 Health Check Update', 'C# Diagnostics Tool v2.4 హెల్త్ చెక్ అప్‌డేట్'),
       author: 'IT Cell',
       date: '04 Aug 2026',
-      content: 'DSC Token డ్రైవర్లు మరియు DigiSigner 8080 పోర్ట్ హెల్త్ చెక్ ఆటోమేషన్ అప్‌డేట్ చేయబడింది. పీసీ హెల్త్ స్కోర్ తనిఖీ చేసుకోండి.',
+      content: tx(isEn, 'DSC Token drivers and DigiSigner 8080 port health check automation have been updated. Verify your PC health score.', 'DSC Token డ్రైవర్లు మరియు DigiSigner 8080 పోర్ట్ హెల్త్ చెక్ ఆటోమేషన్ అప్‌డేట్ చేయబడింది. పీసీ హెల్త్ స్కోర్ తనిఖీ చేసుకోండి.'),
       category: 'Diagnostics',
-      badge: 'సాంకేతిక'
+      badge: tx(isEn, 'Technical', 'సాంకేతిక')
     }
   ];
 
@@ -171,13 +173,13 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-indigo-50 border border-indigo-100 text-indigo-700 text-[11px] font-bold rounded-full mb-1">
               <Sparkles size={13} className="text-indigo-600" />
-              <span>ఈ-వేదిక ఏఐ మీడియా హబ్</span>
+              <span>{tx(isEn, "E-Vedhika AI Media Hub", "ఈ-వేదిక ఏఐ మీడియా హబ్")}</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              పోస్ట్‌లు & ఆటోమేటెడ్ ఏఐ వీడియోస్
+              {tx(isEn, "Posts & Automated AI Videos", "పోస్ట్‌లు & ఆటోమేటెడ్ ఏఐ వీడియోస్")}
             </h2>
             <p className="text-xs text-slate-500 font-medium">
-              ఎడమవైపు పోస్ట్ కంటెంట్ ఆధారంగా కుడివైపు ఆటోమేటిక్‌గా తెలుగు ఏఐ వీడియో తయారవుతుంది.
+              {tx(isEn, "Select any post on the left to automatically generate an AI video presentation on the right.", "ఎడమవైపు పోస్ట్ కంటెంట్ ఆధారంగా కుడివైపు ఆటోమేటిక్‌గా తెలుగు ఏఐ వీడియో తయారవుతుంది.")}
             </p>
           </div>
 
@@ -189,7 +191,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                 mobileTab === 'posts' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
               }`}
             >
-              📝 పోస్ట్‌లు ({activePosts.length})
+              {tx(isEn, `📝 Posts (${activePosts.length})`, `📝 పోస్ట్‌లు (${activePosts.length})`)}
             </button>
             <button
               onClick={() => setMobileTab('video')}
@@ -198,7 +200,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
               }`}
             >
               <Video size={13} />
-              <span>🎬 ఏఐ వీడియో</span>
+              <span>{tx(isEn, "🎬 AI Video", "🎬 ఏఐ వీడియో")}</span>
             </button>
           </div>
         </div>
@@ -211,9 +213,9 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
             <div className="flex items-center justify-between px-1 text-xs font-bold text-slate-500">
               <span className="flex items-center gap-1.5 text-slate-800">
                 <FileText size={16} className="text-indigo-600" />
-                <span>ఇటీవలి సమాచారం & పోస్ట్‌లు</span>
+                <span>{tx(isEn, "Recent Notices & Posts", "ఇటీవలి సమాచారం & పోస్ట్‌లు")}</span>
               </span>
-              <span>{activePosts.length} నిర్దేశాలు</span>
+              <span>{tx(isEn, `${activePosts.length} updates`, `${activePosts.length} నిర్దేశాలు`)}</span>
             </div>
 
             <div className="space-y-3 max-h-[540px] overflow-y-auto pr-1">
@@ -248,7 +250,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
 
                     <div className="mt-3 flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs">
                       <span className="text-[10px] text-slate-400 font-bold">
-                        {post.author ? `కార్యదర్శి: ${post.author}` : 'E-Vedhika Update'}
+                        {post.author ? tx(isEn, `Author: ${post.author}`, `కార్యదర్శి: ${post.author}`) : 'E-Vedhika Update'}
                       </span>
 
                       <button
@@ -264,7 +266,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                         }`}
                       >
                         <Sparkles size={12} className="text-amber-300" />
-                        <span>వీడియోగా చూడు</span>
+                        <span>{tx(isEn, "Watch as Video", "వీడియోగా చూడు")}</span>
                         <ArrowRight size={12} />
                       </button>
                     </div>
@@ -282,7 +284,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
               <div className="flex items-center justify-between mb-3 text-xs">
                 <div className="flex items-center gap-1.5 font-bold text-indigo-300">
                   <Sparkles size={16} className="text-amber-400 animate-pulse" />
-                  <span>ఏఐ యానిమేటెడ్ వీడియో</span>
+                  <span>{tx(isEn, "AI Animated Video", "ఏఐ యానిమేటెడ్ వీడియో")}</span>
                 </div>
                 <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold px-2 py-0.5 rounded-full">
                   Full HD 1080p
@@ -300,7 +302,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                   className="px-2 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 text-[10px] font-bold rounded-md flex items-center gap-1 shrink-0"
                 >
                   <RefreshCw size={10} className={isGenerating ? 'animate-spin' : ''} />
-                  <span>రీఫ్రెష్</span>
+                  <span>{tx(isEn, "Refresh", "రీఫ్రెష్")}</span>
                 </button>
               </div>
 
@@ -317,7 +319,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                     onPause={() => setIsPlaying(false)}
                   >
                     <source src={videoUrl} type="video/mp4" onError={handleVideoError} />
-                    <p className="text-white text-xs p-4">వీడియో ప్లేయర్ లభ్యం కాలేదు.</p>
+                    <p className="text-white text-xs p-4">{tx(isEn, "Video player is unavailable.", "వీడియో ప్లేయర్ లభ్యం కాలేదు.")}</p>
                   </video>
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-indigo-950 via-slate-900 to-slate-950 p-6 flex flex-col items-center justify-center text-center relative overflow-hidden">
@@ -325,7 +327,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                     <div className="w-16 h-16 rounded-2xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center mb-3 shadow-inner">
                       <Sparkles size={32} className="text-indigo-400 animate-pulse" />
                     </div>
-                    <h4 className="text-sm font-bold text-white mb-1">తెలుగు ఏఐ అవతార్ నరేటర్ ప్రెజెంటేషన్</h4>
+                    <h4 className="text-sm font-bold text-white mb-1">{tx(isEn, "AI Avatar Narrator Presentation", "తెలుగు ఏఐ అవతార్ నరేటర్ ప్రెజెంటేషన్")}</h4>
                     <p className="text-xs text-slate-300 max-w-sm mb-4 line-clamp-2">
                       {activePost?.title}
                     </p>
@@ -334,7 +336,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                       className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs rounded-xl shadow-lg flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
                     >
                       <Volume2 size={16} className={isSpeaking ? 'text-emerald-300 animate-bounce' : ''} />
-                      <span>{isSpeaking ? 'వాయిస్ ఓవర్ ప్లే అవుతోంది...' : 'తెలుగు వాయిస్ ఓవర్ ప్లే చేయండి'}</span>
+                      <span>{isSpeaking ? tx(isEn, 'Playing Voiceover...', 'వాయిస్ ఓవర్ ప్లే అవుతోంది...') : tx(isEn, 'Play Voiceover Narration', 'తెలుగు వాయిస్ ఓవర్ ప్లే చేయండి')}</span>
                     </button>
                   </div>
                 )}
@@ -349,7 +351,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                     </div>
                     <p className="mt-3 text-[11px] font-bold text-white bg-slate-900/80 px-3 py-1 rounded-full border border-white/10 flex items-center gap-1">
                       <Maximize2 size={12} className="text-indigo-400" />
-                      ప్లే చేయండి (Full Screen 1080p + తెలుగు వాయిస్)
+                      {tx(isEn, "Play (Full Screen 1080p + Voiceover)", "ప్లే చేయండి (Full Screen 1080p + తెలుగు వాయిస్)")}
                     </p>
                   </div>
                 )}
@@ -359,7 +361,7 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                   <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
                     <Loader2 size={32} className="animate-spin text-indigo-400 mb-2" />
                     <p className="text-xs font-bold text-slate-200">
-                      ఏఐ వీడియో తయారవుతోంది...
+                      {tx(isEn, "Generating AI Video...", "ఏఐ వీడియో తయారవుతోంది...")}
                     </p>
                     <div className="w-48 bg-slate-800 h-2 rounded-full mt-3 overflow-hidden border border-indigo-500/30">
                       <div
@@ -377,13 +379,13 @@ export function AIVideoHomeSection({ posts: externalPosts }: AIVideoHomeSectionP
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
                   <span className="flex items-center gap-1.5 text-indigo-300">
                     <Volume2 size={14} className={isSpeaking ? 'text-emerald-400 animate-pulse' : ''} />
-                    <span>తెలుగు వాయిస్ ఓవర్ నరేషన్</span>
+                    <span>{tx(isEn, "Voiceover Narration", "తెలుగు వాయిస్ ఓవర్ నరేషన్")}</span>
                   </span>
                   <button
                     onClick={() => speakTeluguVoiceover(activePost?.content || '')}
                     className="text-[10px] text-indigo-300 hover:text-white underline font-semibold"
                   >
-                    వాయిస్ విను (Test Audio)
+                    {tx(isEn, "Test Audio", "వాయిస్ విను (Test Audio)")}
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-300 line-clamp-2 leading-relaxed font-medium">

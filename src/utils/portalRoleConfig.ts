@@ -150,7 +150,7 @@ export const DEFAULT_ROBOT_MIX_RECIPES: RobotMixRecipe[] = [
   {
     id: "preset_mpo_master_mix",
     title: "MPO Master Review (14-1 Balance + House Tax DCB + DSR)",
-    subtitle: "GP వారీగా 14-1 నిల్వ, టాక్స్ వసూళ్లు & DSR ఒకే టేబుల్‌లో సెకన్లలో మిక్స్ అవుతాయి",
+    subtitle: "GP-wise 14-1 Balance, Tax Collections & DSR merge into a single table in seconds",
     roles: ["mandal", "dlpo", "district"],
     mergeMode: "join_key",
     joinKeyHint: "GP Name",
@@ -165,7 +165,7 @@ export const DEFAULT_ROBOT_MIX_RECIPES: RobotMixRecipe[] = [
   {
     id: "preset_dlpo_division_abstract",
     title: "DLPO / DPO Division-District Abstract Consolidation",
-    subtitle: "అన్ని మండలాలు/డివిజన్ల రిపోర్ట్ షీట్లను కలిపి 1-Click Master Abstract ఇస్తుంది",
+    subtitle: "Consolidates report sheets across all mandals and divisions into a 1-Click Master Abstract",
     roles: ["dlpo", "district"],
     mergeMode: "append_consolidate",
     joinKeyHint: "Mandal",

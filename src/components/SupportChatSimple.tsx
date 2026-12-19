@@ -7,6 +7,7 @@ import {
   DirectChatRecord,
   isSupportMsgUnreadForAdmin,
 } from "../utils/supportChatUnread";
+import { useSiteLang, tx } from "../utils/i18n";
 
 interface SupportChatSimpleProps {
   user: any;
@@ -29,6 +30,7 @@ export function SupportChatSimple({
   isAdmin,
   addToast,
 }: SupportChatSimpleProps) {
+  const { isEn } = useSiteLang();
   const [messages, setMessages] = useState<DirectChatMessage[]>([]);
   const [selectedThreadUid, setSelectedThreadUid] = useState<string>("");
   const [inputText, setInputText] = useState("");
@@ -79,7 +81,11 @@ export function SupportChatSimple({
               const data = change.doc.data() as any;
               if (!data.isAdminSender && data.threadUid && data.threadUid !== activeThreadRef.current) {
                 addToast(
-                  `💬 కొత్త మెసేజ్ (${data.senderName || data.threadName || "User"}): ${String(data.text || "").slice(0, 60)}`,
+                  tx(
+                    isEn,
+                    `💬 New message (${data.senderName || data.threadName || "User"}): ${String(data.text || "").slice(0, 60)}`,
+                    `💬 కొత్త మెసేజ్ (${data.senderName || data.threadName || "User"}): ${String(data.text || "").slice(0, 60)}`,
+                  ),
                   "info"
                 );
               }
@@ -190,13 +196,13 @@ export function SupportChatSimple({
     const txt = (customText !== undefined ? customText : inputText).trim();
     if (!txt) return;
     if (!user || user.isAnonymous) {
-      addToast("చాట్ పంపడానికి దయచేసి ముందుగా Sign In అవ్వండి.", "info");
+      addToast(tx(isEn, "Please sign in first to send chat messages.", "చాట్ పంపడానికి దయచేసి ముందుగా Sign In అవ్వండి."), "info");
       window.dispatchEvent(new Event("open-login-modal"));
       return;
     }
     const targetThreadUid = isAdmin ? selectedThreadUid : myUid;
     if (!targetThreadUid) {
-      addToast("దయచేసి యూజర్ సంభాషణను ఎంచుకోండి.", "info");
+      addToast(tx(isEn, "Please select a user conversation.", "దయచేసి యూజర్ సంభాషణను ఎంచుకోండి."), "info");
       return;
     }
     const targetThreadMeta = adminThreads.find((t) => t.threadUid === targetThreadUid);
@@ -224,7 +230,7 @@ export function SupportChatSimple({
           uid: "admin_only",
           senderUid: myUid,
           senderName: myName,
-          title: `💬 కొత్త Support Chat: ${myName}`,
+          title: `💬 New Support Chat: ${myName}`,
           message: txt.slice(0, 140),
           type: "support_chat",
           link: "/chat",
@@ -240,11 +246,11 @@ export function SupportChatSimple({
           body: JSON.stringify({
             title: `New Support Chat from ${myName}`,
             message:
-              `💬 <b>కొత్త Support Chat సందేశం (e-Vedhika)</b>\n\n` +
-              `👤 <b>యూజర్:</b> ${myName}\n` +
-              `🏷️ <b>హోదా:</b> ${myDesignation}\n` +
-              `📝 <b>మెసేజ్:</b> ${txt.slice(0, 300)}\n\n` +
-              `🔗 <a href="https://www.e-vedhika.in/chat">ఓపెన్ చేసి రిప్లై ఇవ్వండి (/chat)</a>`,
+              `💬 <b>New Support Chat Message (E-Vedhika)</b>\n\n` +
+              `👤 <b>User:</b> ${myName}\n` +
+              `🏷️ <b>Designation:</b> ${myDesignation}\n` +
+              `📝 <b>Message:</b> ${txt.slice(0, 300)}\n\n` +
+              `🔗 <a href="https://www.e-vedhika.in/chat">Open & Reply (/chat)</a>`,
           }),
         }).catch(() => {});
       } else {
@@ -254,7 +260,7 @@ export function SupportChatSimple({
           uid: targetThreadUid,
           senderUid: myUid,
           senderName: "Administrator",
-          title: "🛡️ Administrator నుండి Support Chat రిప్లై",
+          title: "🛡️ Support Chat Reply from Administrator",
           message: txt.slice(0, 140),
           type: "support_chat_reply",
           link: "/chat",
@@ -263,7 +269,7 @@ export function SupportChatSimple({
         }).catch(() => {});
       }
     } catch (err: any) {
-      addToast(`మెసేజ్ పంపడం విఫలమైంది: ${err?.message || "Error"}`, "error");
+      addToast(tx(isEn, `Failed to send message: ${err?.message || "Error"}`, `మెసేజ్ పంపడం విఫలమైంది: ${err?.message || "Error"}`), "error");
     } finally {
       setIsSending(false);
     }
@@ -301,7 +307,7 @@ export function SupportChatSimple({
             }}
             className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-black flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <CheckCheck size={14} /> చదవని మెసేజ్‌లు: {totalUnread} (View Next)
+            <CheckCheck size={14} /> {tx(isEn, `Unread Messages: ${totalUnread} (View Next)`, `చదవని మెసేజ్‌లు: ${totalUnread} (View Next)`)}
           </button>
         )}
       </div>
@@ -322,7 +328,7 @@ export function SupportChatSimple({
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100 max-h-48 md:max-h-[470px]">
               {adminThreads.length === 0 ? (
                 <div className="p-4 text-xs text-slate-400 text-center">
-                  ఇంకా యూజర్ మెసేజ్‌లు లేవు.
+                  {tx(isEn, "No user messages yet.", "ఇంకా యూజర్ మెసేజ్‌లు లేవు.")}
                 </div>
               ) : (
                 adminThreads.map((t) => {

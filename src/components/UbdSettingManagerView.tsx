@@ -8,6 +8,7 @@ import {
 import { useToast } from './Toast';
 import { getDeviceHardwareIdentity } from '../utils/hardwareIdentity';
 import { authFetch } from '../utils/authFetch';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface MachineRecord {
   pcId: string;
@@ -37,6 +38,7 @@ interface MachineRecord {
 }
 
 export const UbdSettingManagerView: React.FC = () => {
+  const { isEn } = useSiteLang();
   const { showSuccess, showInfo } = useToast();
   const [records, setRecords] = useState<MachineRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -140,10 +142,14 @@ export const UbdSettingManagerView: React.FC = () => {
             <span className="text-xs text-slate-500 font-mono">Live Monitoring Active</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            UBD సెట్టింగ్ మేనేజర్ (UBD Setting Manager)
+            {tx(isEn, "UBD Setting Manager", "UBD సెట్టింగ్ మేనేజర్ (UBD Setting Manager)")}
           </h1>
           <p className="text-slate-600 text-sm max-w-2xl leading-relaxed">
-            ఇప్పటి వరకు ఇన్స్టాల్ అయిన అన్ని PCల డేటా మరియు వాటి స్థితిని ఇక్కడ పర్యవేక్షించవచ్చు. ఏదైనా సమస్య ఉంటే వెంటనే గుర్తించి సరిచేయవచ్చు.
+            {tx(
+              isEn,
+              "Monitor live telemetry and health status of all installed workstation PCs. Detect configuration issues early and resolve them quickly.",
+              "ఇప్పటి వరకు ఇన్స్టాల్ అయిన అన్ని PCల డేటా మరియు వాటి స్థితిని ఇక్కడ పర్యవేక్షించవచ్చు. ఏదైనా సమస్య ఉంటే వెంటనే గుర్తించి సరిచేయవచ్చు."
+            )}
           </p>
         </div>
 
@@ -151,24 +157,24 @@ export const UbdSettingManagerView: React.FC = () => {
           <button
             onClick={() => {
               fetchTelemetryData();
-              showInfo('డేటా రిఫ్రెష్ అవుతోంది...', 'Refreshing');
+              showInfo(tx(isEn, 'Refreshing data...', 'డేటా రిఫ్రెష్ అవుతోంది...'), 'Refreshing');
             }}
             disabled={refreshing}
             className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-2 transition-all border border-slate-200"
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>రిఫ్రెష్ చేయండి</span>
+            <span>{tx(isEn, "Refresh", "రిఫ్రెష్ చేయండి")}</span>
           </button>
           
           <button
             onClick={() => {
               window.open('/api/reports/download-excel', '_blank');
-              showSuccess('Excel రిపోర్ట్ డౌన్‌లోడ్ అవుతోంది...', 'Exporting');
+              showSuccess(tx(isEn, 'Downloading Excel report...', 'Excel రిపోర్ట్ డౌన్‌లోడ్ అవుతోంది...'), 'Exporting');
             }}
             className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all"
           >
             <Download className="w-4 h-4" />
-            <span>Excel రిపోర్ట్</span>
+            <span>{tx(isEn, "Excel Report", "Excel రిపోర్ట్")}</span>
           </button>
         </div>
       </div>
@@ -182,7 +188,7 @@ export const UbdSettingManagerView: React.FC = () => {
             <Users className="w-6 h-6" />
           </div>
           <div className="relative z-10">
-            <div className="text-[0.65rem] font-bold text-indigo-100 uppercase tracking-widest">మొత్తం ఇన్స్టాలేషన్లు (Total Unique Installs)</div>
+            <div className="text-[0.65rem] font-bold text-indigo-100 uppercase tracking-widest">{tx(isEn, "Total Unique Installs", "మొత్తం ఇన్స్టాలేషన్లు (Total Unique Installs)")}</div>
             <div className="text-3xl font-black font-mono leading-tight">{stats.total}</div>
           </div>
         </div>
@@ -192,7 +198,7 @@ export const UbdSettingManagerView: React.FC = () => {
             <RefreshCw className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">ఈ రోజు కొత్తవి (Today's New Installs)</div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">{tx(isEn, "Today's New Installs", "ఈ రోజు కొత్తవి (Today's New Installs)")}</div>
             <div className="text-2xl font-black text-blue-600 font-mono">{stats.today}</div>
           </div>
         </div>
@@ -202,7 +208,7 @@ export const UbdSettingManagerView: React.FC = () => {
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">పూర్తిగా సెట్ అయినవి (Healthy)</div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">{tx(isEn, "Healthy", "పూర్తిగా సెట్ అయినవి (Healthy)")}</div>
             <div className="text-2xl font-black text-emerald-600 font-mono">{stats.healthy}</div>
           </div>
         </div>
@@ -212,7 +218,7 @@ export const UbdSettingManagerView: React.FC = () => {
             <AlertTriangle className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">సమస్యలు ఉన్నవి (Attention Required)</div>
+            <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">{tx(isEn, "Attention Required", "సమస్యలు ఉన్నవి (Attention Required)")}</div>
             <div className="text-2xl font-black text-rose-600 font-mono">{stats.issues}</div>
           </div>
         </div>
@@ -226,7 +232,7 @@ export const UbdSettingManagerView: React.FC = () => {
           }`}
         >
           <ClipboardList className="w-4 h-4" />
-          <span>ఇన్స్టాలేషన్ నివేదిక (Inventory)</span>
+          <span>{tx(isEn, "Inventory", "ఇన్స్టాలేషన్ నివేదిక (Inventory)")}</span>
         </button>
         <button
           onClick={() => setActiveBox('hardware')}
@@ -235,7 +241,7 @@ export const UbdSettingManagerView: React.FC = () => {
           }`}
         >
           <Cpu className="w-4 h-4" />
-          <span>హార్డ్‌వేర్ వివరాలు (Hardware)</span>
+          <span>{tx(isEn, "Hardware", "హార్డ్‌వేర్ వివరాలు (Hardware)")}</span>
         </button>
         <button
           onClick={() => setActiveBox('policies')}
@@ -244,7 +250,7 @@ export const UbdSettingManagerView: React.FC = () => {
           }`}
         >
           <LayoutGrid className="w-4 h-4" />
-          <span>పాలసీ ఆడిట్ (Policies)</span>
+          <span>{tx(isEn, "Policies", "పాలసీ ఆడిట్ (Policies)")}</span>
         </button>
         <button
           onClick={() => setActiveBox('dsc')}
@@ -253,7 +259,7 @@ export const UbdSettingManagerView: React.FC = () => {
           }`}
         >
           <Key className="w-4 h-4" />
-          <span>DSC టోకెన్ స్థితి (DSC Status)</span>
+          <span>{tx(isEn, "DSC Status", "DSC టోకెన్ స్థితి (DSC Status)")}</span>
         </button>
         <button
           onClick={() => setActiveBox('activity')}
@@ -262,7 +268,7 @@ export const UbdSettingManagerView: React.FC = () => {
           }`}
         >
           <Activity className="w-4 h-4" />
-          <span>లైవ్ టెలిమెట్రీ (Live Activity)</span>
+          <span>{tx(isEn, "Live Activity", "లైవ్ టెలిమెట్రీ (Live Activity)")}</span>
         </button>
       </div>
 
@@ -277,11 +283,11 @@ export const UbdSettingManagerView: React.FC = () => {
               {activeBox === 'activity' && <Activity className="w-4 h-4" />}
             </div>
             <h2 className="font-bold text-slate-900 text-sm sm:text-base">
-              {activeBox === 'inventory' && 'ఇన్స్టాలేషన్ నివేదిక (Installation & Inventory Report)'}
-              {activeBox === 'hardware' && 'హార్డ్‌వేర్ & OS వివరాలు (Hardware & System Resources)'}
-              {activeBox === 'policies' && 'పాలసీ మరియు ఆడిట్ వివరాలు (Policy & Deployment Audit)'}
-              {activeBox === 'dsc' && 'DSC టోకెన్ మరియు డ్రైవర్ స్థితి (DSC Token & Driver Status)'}
-              {activeBox === 'activity' && 'లైవ్ టెలిమెట్రీ మరియు యాక్టివిటీ (Live Telemetry & Activity Feed)'}
+              {activeBox === 'inventory' && tx(isEn, 'Installation & Inventory Report', 'ఇన్స్టాలేషన్ నివేదిక (Installation & Inventory Report)')}
+              {activeBox === 'hardware' && tx(isEn, 'Hardware & System Resources', 'హార్డ్‌వేర్ & OS వివరాలు (Hardware & System Resources)')}
+              {activeBox === 'policies' && tx(isEn, 'Policy & Deployment Audit', 'పాలసీ మరియు ఆడిట్ వివరాలు (Policy & Deployment Audit)')}
+              {activeBox === 'dsc' && tx(isEn, 'DSC Token & Driver Status', 'DSC టోకెన్ మరియు డ్రైవర్ స్థితి (DSC Token & Driver Status)')}
+              {activeBox === 'activity' && tx(isEn, 'Live Telemetry & Activity Feed', 'లైవ్ టెలిమెట్రీ మరియు యాక్టివిటీ (Live Telemetry & Activity Feed)')}
             </h2>
           </div>
 
@@ -289,7 +295,7 @@ export const UbdSettingManagerView: React.FC = () => {
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="వెతకండి (Search PC, Office...)"
+              placeholder={tx(isEn, "Search PC, Office...", "వెతకండి (Search PC, Office...)")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-1.5 text-xs outline-none focus:border-indigo-500 transition-all"
@@ -302,47 +308,47 @@ export const UbdSettingManagerView: React.FC = () => {
             <thead className="bg-slate-50 text-slate-500 font-bold text-[0.65rem] uppercase tracking-wider border-b border-slate-200">
               {activeBox === 'inventory' && (
                 <tr>
-                  <th className="py-3 px-4">PC పేరు (PC Name)</th>
-                  <th className="py-3 px-4">ఆఫీస్ / యూజర్ (Office/User)</th>
-                  <th className="py-3 px-4">చివరిసారి చూసినది (Last Seen)</th>
-                  <th className="py-3 px-4">వెర్షన్ (Version)</th>
-                  <th className="py-3 px-4 text-right">స్థితి (Status)</th>
+                  <th className="py-3 px-4">{tx(isEn, "PC Name", "PC పేరు (PC Name)")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "Office / User", "ఆఫీస్ / యూజర్ (Office/User)")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "Last Seen", "చివరిసారి చూసినది (Last Seen)")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "Version", "వెర్షన్ (Version)")}</th>
+                  <th className="py-3 px-4 text-right">{tx(isEn, "Status", "స్థితి (Status)")}</th>
                 </tr>
               )}
               {activeBox === 'hardware' && (
                 <tr>
-                  <th className="py-3 px-4">PC పేరు</th>
+                  <th className="py-3 px-4">{tx(isEn, "PC Name", "PC పేరు")}</th>
                   <th className="py-3 px-4">CPU & RAM</th>
-                  <th className="py-3 px-4">డిస్క్ స్పేస్ (Disk)</th>
-                  <th className="py-3 px-4">OS వెర్షన్</th>
-                  <th className="py-3 px-4 text-right">IP అడ్రస్</th>
+                  <th className="py-3 px-4">{tx(isEn, "Disk Space", "డిస్క్ స్పేస్ (Disk)")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "OS Version", "OS వెర్షన్")}</th>
+                  <th className="py-3 px-4 text-right">{tx(isEn, "IP Address", "IP అడ్రస్")}</th>
                 </tr>
               )}
               {activeBox === 'policies' && (
                 <tr>
-                  <th className="py-3 px-4">PC పేరు</th>
+                  <th className="py-3 px-4">{tx(isEn, "PC Name", "PC పేరు")}</th>
                   <th className="py-3 px-4">Edge IE Mode</th>
                   <th className="py-3 px-4">sites.xml</th>
                   <th className="py-3 px-4">Registry Zone 2</th>
-                  <th className="py-3 px-4 text-right">ఆడిట్ స్కోర్</th>
+                  <th className="py-3 px-4 text-right">{tx(isEn, "Audit Score", "ఆడిట్ స్కోర్")}</th>
                 </tr>
               )}
               {activeBox === 'dsc' && (
                 <tr>
-                  <th className="py-3 px-4">PC పేరు</th>
-                  <th className="py-3 px-4">టోకెన్ కనెక్ట్ అయిందా?</th>
-                  <th className="py-3 px-4">డ్రైవర్ స్థితి</th>
+                  <th className="py-3 px-4">{tx(isEn, "PC Name", "PC పేరు")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "Token Connected?", "టోకెన్ కనెక్ట్ అయిందా?")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "Driver Status", "డ్రైవర్ స్థితి")}</th>
                   <th className="py-3 px-4">DigiSigner Bridge</th>
-                  <th className="py-3 px-4 text-right">సర్టిఫికేట్</th>
+                  <th className="py-3 px-4 text-right">{tx(isEn, "Certificate", "సర్టిఫికేట్")}</th>
                 </tr>
               )}
               {activeBox === 'activity' && (
                 <tr>
-                  <th className="py-3 px-4">సమయం (Time)</th>
-                  <th className="py-3 px-4">PC పేరు</th>
-                  <th className="py-3 px-4">యాక్షన్ (Action)</th>
-                  <th className="py-3 px-4">రిమార్క్స్ (Remarks)</th>
-                  <th className="py-3 px-4 text-right">హెల్త్ స్కోర్</th>
+                  <th className="py-3 px-4">{tx(isEn, "Time", "సమయం (Time)")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "PC Name", "PC పేరు")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "Action", "యాక్షన్ (Action)")}</th>
+                  <th className="py-3 px-4">{tx(isEn, "Remarks", "రిమార్క్స్ (Remarks)")}</th>
+                  <th className="py-3 px-4 text-right">{tx(isEn, "Health Score", "హెల్త్ స్కోర్")}</th>
                 </tr>
               )}
             </thead>
@@ -350,7 +356,7 @@ export const UbdSettingManagerView: React.FC = () => {
               {filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-slate-400 italic font-medium">
-                    డేటా అందుబాటులో లేదు (No matching records found).
+                    {tx(isEn, "No matching records found.", "డేటా అందుబాటులో లేదు (No matching records found).")}
                   </td>
                 </tr>
               ) : (
@@ -458,8 +464,8 @@ export const UbdSettingManagerView: React.FC = () => {
             <Info className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-sm font-bold text-slate-900">సహాయం కావాలా? (Need Help?)</div>
-            <div className="text-xs text-slate-500">ఏదైనా PC డేటా సరిగ్గా రాకపోతే టెలిగ్రామ్ గ్రూప్‌లో సంప్రదించండి.</div>
+            <div className="text-sm font-bold text-slate-900">{tx(isEn, "Need Help?", "సహాయం కావాలా? (Need Help?)")}</div>
+            <div className="text-xs text-slate-500">{tx(isEn, "Contact our Telegram support group if workstation telemetry is missing.", "ఏదైనా PC డేటా సరిగ్గా రాకపోతే టెలిగ్రామ్ గ్రూప్‌లో సంప్రదించండి.")}</div>
           </div>
         </div>
         
@@ -473,10 +479,10 @@ export const UbdSettingManagerView: React.FC = () => {
             Telegram Support →
           </a>
           <button
-            onClick={() => showInfo('మేనేజ్‌మెంట్ ఫీచర్లు త్వరలో రానున్నాయి...', 'Coming Soon')}
+            onClick={() => showInfo(tx(isEn, 'Management controls coming soon...', 'మేనేజ్‌మెంట్ ఫీచర్లు త్వరలో రానున్నాయి...'), 'Coming Soon')}
             className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-bold text-xs hover:bg-slate-50 transition-all shadow-xs"
           >
-            PCలను మేనేజ్ చేయండి
+            {tx(isEn, "Manage PCs", "PCలను మేనేజ్ చేయండి")}
           </button>
         </div>
       </div>

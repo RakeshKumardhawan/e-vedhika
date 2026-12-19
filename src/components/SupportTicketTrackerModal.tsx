@@ -7,6 +7,7 @@ import {
 import { collection, addDoc, doc, updateDoc, onSnapshot, query, orderBy } from "firebase/firestore";
 import { db } from "../../firebase";
 import { trackTicketByCode, notifySupportTicketToTelegram } from "../services/supportTicketService";
+import { useSiteLang, tx } from "../utils/i18n";
 
 interface SupportTicketTrackerModalProps {
   initialTrackingCode?: string;
@@ -21,6 +22,7 @@ export function SupportTicketTrackerModal({
   onClose,
   addToast
 }: SupportTicketTrackerModalProps) {
+  const { isEn } = useSiteLang();
   const [trackingInput, setTrackingInput] = useState(initialTrackingCode);
   const [loading, setLoading] = useState(false);
   const [ticketData, setTicketData] = useState<any | null>(null);
@@ -85,7 +87,7 @@ export function SupportTicketTrackerModal({
       }, 1000);
     } catch (err) {
       console.error("Microphone access denied or error:", err);
-      if (addToast) addToast("మైక్రోఫోన్ అనుమతి లభించలేదు లేదా లోపం సంభవించింది", "error");
+      if (addToast) addToast(tx(isEn, "Microphone permission denied or an error occurred", "మైక్రోఫోన్ అనుమతి లభించలేదు లేదా లోపం సంభవించింది"), "error");
     }
   };
 
@@ -145,14 +147,14 @@ export function SupportTicketTrackerModal({
         userEmail: user?.email,
         subject: ticketData.subject || ticketData.problem || "Follow-up Inquiry",
         category: ticketData.category || "Citizen Follow-up",
-        message: "[Voice Note / వాయిస్ సందేశం పంపబడింది]",
+        message: "[Voice Note]",
         isFollowUp: true
       }).catch(console.error);
 
-      if (addToast) addToast("మీ వాయిస్ సందేశం సపోర్ట్ టీమ్‌కు పంపబడింది!", "success");
+      if (addToast) addToast(tx(isEn, "Your voice message has been sent to the Support Team!", "మీ వాయిస్ సందేశం సపోర్ట్ టీమ్‌కు పంపబడింది!"), "success");
     } catch (err: any) {
       console.error("Error sending follow-up voice note:", err);
-      if (addToast) addToast("వాయిస్ సందేశం పంపడంలో లోపం ఏర్పడింది", "error");
+      if (addToast) addToast(tx(isEn, "Failed to send voice message", "వాయిస్ సందేశం పంపడంలో లోపం ఏర్పడింది"), "error");
     } finally {
       setIsSendingReply(false);
     }
@@ -161,7 +163,7 @@ export function SupportTicketTrackerModal({
   const handleTrack = async (codeToSearch?: string) => {
     const code = (codeToSearch || trackingInput).trim();
     if (!code) {
-      setErrorMessage("దయచేసి సరైన యూనిక్ ట్రాకింగ్ నెంబర్ లేదా టికెట్ ID ఎంటర్ చేయండి.");
+      setErrorMessage(tx(isEn, "Please enter a valid unique tracking number or ticket ID.", "దయచేసి సరైన యూనిక్ ట్రాకింగ్ నెంబర్ లేదా టికెట్ ID ఎంటర్ చేయండి."));
       return;
     }
 
@@ -177,10 +179,10 @@ export function SupportTicketTrackerModal({
         setTicketData(null);
         setMessages([]);
         setLinkedPost(null);
-        setErrorMessage(result.message || "ట్రాకింగ్ నెంబర్‌తో సమాచారం లభించలేదు.");
+        setErrorMessage(result.message || tx(isEn, "No ticket found for this tracking number.", "ట్రాకింగ్ నెంబర్‌తో సమాచారం లభించలేదు."));
       }
     } catch (err: any) {
-      setErrorMessage("ట్రాక్ చేయడంలో సాంకేతిక లోపం ఏర్పడింది: " + (err?.message || ""));
+      setErrorMessage(tx(isEn, "Technical error while tracking: ", "ట్రాక్ చేయడంలో సాంకేతిక లోపం ఏర్పడింది: ") + (err?.message || ""));
     } finally {
       setLoading(false);
     }
@@ -266,7 +268,7 @@ export function SupportTicketTrackerModal({
     if (!num) return;
     navigator.clipboard.writeText(num);
     setCopied(true);
-    if (addToast) addToast("యూనిక్ ట్రాకింగ్ నెంబర్ కాపీ చేయబడింది!", "success");
+    if (addToast) addToast(tx(isEn, "Unique tracking number copied!", "యూనిక్ ట్రాకింగ్ నెంబర్ కాపీ చేయబడింది!"), "success");
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -318,10 +320,10 @@ export function SupportTicketTrackerModal({
         isFollowUp: true
       }).catch(console.error);
 
-      if (addToast) addToast("మీ సందేశం సపోర్ట్ టీమ్‌కు పంపబడింది!", "success");
+      if (addToast) addToast(tx(isEn, "Your message has been sent to the Support Team!", "మీ సందేశం సపోర్ట్ టీమ్‌కు పంపబడింది!"), "success");
     } catch (err: any) {
       console.error("Error sending follow-up message:", err);
-      if (addToast) addToast("సందేశం పంపడంలో లోపం ఏర్పడింది", "error");
+      if (addToast) addToast(tx(isEn, "Failed to send message", "సందేశం పంపడంలో లోపం ఏర్పడింది"), "error");
     } finally {
       setIsSendingReply(false);
     }
@@ -333,27 +335,27 @@ export function SupportTicketTrackerModal({
     if (s === "resolved" || s === "closed" || s === "పరిష్కరించబడింది") {
       return {
         bg: "bg-emerald-50 text-emerald-700 border-emerald-200",
-        label: "పరిష్కరించబడింది (Resolved)",
+        label: tx(isEn, "Resolved", "పరిష్కరించబడింది (Resolved)"),
         step: 4
       };
     }
     if (s === "in_progress" || s === "పరిశీలనలో ఉంది") {
       return {
         bg: "bg-blue-50 text-blue-700 border-blue-200",
-        label: "పరిశీలన / పరిష్కార ప్రక్రియలో ఉంది (In Progress)",
+        label: tx(isEn, "In Progress", "పరిశీలన / పరిష్కార ప్రక్రియలో ఉంది (In Progress)"),
         step: 3
       };
     }
     if (s === "private_support") {
       return {
         bg: "bg-purple-50 text-purple-700 border-purple-200",
-        label: "సపోర్ట్ డెస్క్‌కు బదిలీ చేయబడింది (Pushed to Support)",
+        label: tx(isEn, "Pushed to Support", "సపోర్ట్ డెస్క్‌కు బదిలీ చేయబడింది (Pushed to Support)"),
         step: 2
       };
     }
     return {
       bg: "bg-amber-50 text-amber-700 border-amber-200",
-      label: "సమీక్షలో ఉంది (Under Review / Open)",
+      label: tx(isEn, "Under Review / Open", "సమీక్షలో ఉంది (Under Review / Open)"),
       step: 2
     };
   };
@@ -375,10 +377,10 @@ export function SupportTicketTrackerModal({
               </div>
               <div>
                 <h3 className="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
-                  సపోర్ట్ సిస్టమ్ & టికెట్ ట్రాకింగ్
+                  {tx(isEn, "Support System & Ticket Tracking", "సపోర్ట్ సిస్టమ్ & టికెట్ ట్రాకింగ్")}
                 </h3>
                 <p className="text-xs text-indigo-200/80 font-medium">
-                  మీ యూనిక్ ట్రాకింగ్ నెంబర్‌తో లైవ్ స్టేటస్, అడ్మిన్ నోట్స్ మరియు పరిష్కారాన్ని తెలుసుకోండి.
+                  {tx(isEn, "Check live status, admin notes, and resolution updates using your unique tracking ID.", "మీ యూనిక్ ట్రాకింగ్ నెంబర్‌తో లైవ్ స్టేటస్, అడ్మిన్ నోట్స్ మరియు పరిష్కారాన్ని తెలుసుకోండి.")}
                 </p>
               </div>
             </div>
@@ -407,7 +409,7 @@ export function SupportTicketTrackerModal({
                 type="text"
                 value={trackingInput}
                 onChange={(e) => setTrackingInput(e.target.value)}
-                placeholder="ఉదాహరణ: EV-Sup-01 లేదా టికెట్ ID..."
+                placeholder={tx(isEn, "Example: EV-Sup-01 or Ticket ID...", "ఉదాహరణ: EV-Sup-01 లేదా టికెట్ ID...")}
                 className="w-full bg-transparent text-white placeholder-indigo-200/50 text-xs sm:text-sm font-semibold focus:outline-none px-2 py-1 uppercase tracking-wider"
               />
               <button
@@ -417,11 +419,11 @@ export function SupportTicketTrackerModal({
               >
                 {loading ? (
                   <>
-                    <RefreshCw size={13} className="animate-spin" /> ట్రాక్ అవుతోంది...
+                    <RefreshCw size={13} className="animate-spin" /> {tx(isEn, "Tracking...", "ట్రాక్ అవుతోంది...")}
                   </>
                 ) : (
                   <>
-                    ట్రాక్ చేయండి <ArrowRight size={13} />
+                    {tx(isEn, "Track", "ట్రాక్ చేయండి")} <ArrowRight size={13} />
                   </>
                 )}
               </button>
@@ -438,7 +440,11 @@ export function SupportTicketTrackerModal({
               <div className="text-xs font-semibold">
                 <p>{errorMessage}</p>
                 <p className="text-[11px] text-rose-500 font-normal mt-1">
-                  గమనిక: పోస్ట్ సపోర్ట్ సిస్టమ్‌కు పంపబడినప్పుడు మీకు కేటాయించబడిన <span className="font-mono font-bold">EV-Sup-XX</span> ఫార్మాట్ నెంబర్‌ను ఎంటర్ చేయండి.
+                  {tx(
+                    isEn,
+                    <>Note: Enter the <span className="font-mono font-bold">EV-Sup-XX</span> tracking code assigned when your post was sent to support.</>,
+                    <>గమనిక: పోస్ట్ సపోర్ట్ సిస్టమ్‌కు పంపబడినప్పుడు మీకు కేటాయించబడిన <span className="font-mono font-bold">EV-Sup-XX</span> ఫార్మాట్ నెంబర్‌ను ఎంటర్ చేయండి.</>
+                  )}
                 </p>
               </div>
             </div>
@@ -452,7 +458,7 @@ export function SupportTicketTrackerModal({
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      యూనిక్ ట్రాకింగ్ నెంబర్:
+                      {tx(isEn, "Unique Tracking ID:", "యూనిక్ ట్రాకింగ్ నెంబర్:")}
                     </span>
                     <span className="px-3 py-1 bg-indigo-50 border border-indigo-200 text-indigo-700 rounded-xl font-mono text-xs sm:text-sm font-black tracking-wide flex items-center gap-1.5">
                       #{ticketData.trackingNumber || ticketData.ticketNumber || ticketData.id}
@@ -460,7 +466,7 @@ export function SupportTicketTrackerModal({
                         type="button"
                         onClick={copyTrackingNumber}
                         className="p-1 hover:bg-indigo-100 rounded-md text-indigo-600 transition-colors cursor-pointer"
-                        title="కాపీ చేయండి"
+                        title={tx(isEn, "Copy", "కాపీ చేయండి")}
                       >
                         {copied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
                       </button>
@@ -475,7 +481,7 @@ export function SupportTicketTrackerModal({
                 {/* Subject & Details */}
                 <div>
                   <h4 className="text-base font-black text-slate-900 leading-snug">
-                    {ticketData.subject || "సపోర్ట్ విజ్ఞప్తి / సమస్య"}
+                    {ticketData.subject || tx(isEn, "Support Inquiry / Issue", "సపోర్ట్ విజ్ఞప్తి / సమస్య")}
                   </h4>
                   {ticketData.problem && ticketData.problem !== ticketData.subject && (
                     <p className="text-xs text-slate-600 mt-2 bg-slate-50 p-3 rounded-xl border border-slate-100 leading-relaxed font-normal">
@@ -487,17 +493,17 @@ export function SupportTicketTrackerModal({
                 {/* Metadata Chips */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 text-[11px] font-medium text-slate-600">
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <span className="text-[10px] text-slate-400 block font-bold uppercase">సమర్పించిన వారు</span>
+                    <span className="text-[10px] text-slate-400 block font-bold uppercase">{tx(isEn, "Submitted By", "సమర్పించిన వారు")}</span>
                     <span className="font-bold text-slate-800">{ticketData.userName || "Citizen"}</span>
                   </div>
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <span className="text-[10px] text-slate-400 block font-bold uppercase">కేటగిరీ</span>
+                    <span className="text-[10px] text-slate-400 block font-bold uppercase">{tx(isEn, "Category", "కేటగిరీ")}</span>
                     <span className="font-bold text-slate-800">{ticketData.category || "General Support"}</span>
                   </div>
                   <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 col-span-2 sm:col-span-1">
-                    <span className="text-[10px] text-slate-400 block font-bold uppercase">సమర్పించిన తేదీ</span>
+                    <span className="text-[10px] text-slate-400 block font-bold uppercase">{tx(isEn, "Submitted On", "సమర్పించిన తేదీ")}</span>
                     <span className="font-bold text-slate-800">
-                      {new Date(ticketData.createdAt || Date.now()).toLocaleDateString("te-IN", {
+                      {new Date(ticketData.createdAt || Date.now()).toLocaleDateString(isEn ? "en-IN" : "te-IN", {
                         day: "numeric",
                         month: "short",
                         year: "numeric"
@@ -510,7 +516,7 @@ export function SupportTicketTrackerModal({
                 {(ticketData.postId || ticketData.source === "pending_post_push" || linkedPost) && (
                   <div className="p-3 bg-purple-50/80 border border-purple-200/80 rounded-xl flex items-center gap-2 text-xs font-bold text-purple-900">
                     <CornerDownRight size={14} className="text-purple-600 shrink-0" />
-                    <span>ఈ టికెట్ మీ పెండింగ్ పోస్ట్ నుండి అధికారిక సపోర్ట్ సిస్టమ్‌కు విజయవంతంగా బదిలీ చేయబడింది.</span>
+                    <span>{tx(isEn, "This ticket was transferred from your pending post into the official support system.", "ఈ టికెట్ మీ పెండింగ్ పోస్ట్ నుండి అధికారిక సపోర్ట్ సిస్టమ్‌కు విజయవంతంగా బదిలీ చేయబడింది.")}</span>
                   </div>
                 )}
               </div>
@@ -518,15 +524,15 @@ export function SupportTicketTrackerModal({
               {/* Step Progress Bar */}
               <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
                 <h5 className="text-xs font-black text-slate-700 uppercase tracking-wider mb-4 flex items-center gap-2">
-                  <Clock size={14} className="text-indigo-600" /> టికెట్ పరిష్కార దశలు (Resolution Timeline)
+                  <Clock size={14} className="text-indigo-600" /> {tx(isEn, "Resolution Timeline", "టికెట్ పరిష్కార దశలు (Resolution Timeline)")}
                 </h5>
 
                 <div className="grid grid-cols-4 gap-2 text-center relative">
                   {[
-                    { step: 1, label: "సమర్పించబడింది", sub: "Pushed to Support", done: true },
-                    { step: 2, label: "పరిశీలనలో ఉంది", sub: "In Review", done: statusInfo.step >= 2 },
-                    { step: 3, label: "టీమ్ చర్యలు", sub: "Team Action", done: statusInfo.step >= 3 },
-                    { step: 4, label: "పరిష్కారం", sub: "Resolved", done: statusInfo.step >= 4 },
+                    { step: 1, label: tx(isEn, "Submitted", "సమర్పించబడింది"), sub: "Pushed to Support", done: true },
+                    { step: 2, label: tx(isEn, "Under Review", "పరిశీలనలో ఉంది"), sub: "In Review", done: statusInfo.step >= 2 },
+                    { step: 3, label: tx(isEn, "Team Action", "టీమ్ చర్యలు"), sub: "Team Action", done: statusInfo.step >= 3 },
+                    { step: 4, label: tx(isEn, "Resolved", "పరిష్కారం"), sub: "Resolved", done: statusInfo.step >= 4 },
                   ].map((s, idx) => (
                     <div key={idx} className="flex flex-col items-center">
                       <div
@@ -553,16 +559,16 @@ export function SupportTicketTrackerModal({
               <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <h5 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                    <MessageSquare size={14} className="text-indigo-600" /> సంభాషణ & e-Vedika టీమ్ స్పందనలు (Updates)
+                    <MessageSquare size={14} className="text-indigo-600" /> {tx(isEn, "Conversation & Team Updates", "సంభాషణ & e-Vedika టీమ్ స్పందనలు (Updates)")}
                   </h5>
                   <span className="text-[10px] text-slate-400 font-bold">
-                    {messages.length} సందేశాలు
+                    {tx(isEn, `${messages.length} messages`, `${messages.length} సందేశాలు`)}
                   </span>
                 </div>
 
                 <div className="space-y-3 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
                   {messages.length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-4">ఇంకా ఎటువంటి సందేశాలు లేవు.</p>
+                    <p className="text-xs text-slate-400 text-center py-4">{tx(isEn, "No messages yet.", "ఇంకా ఎటువంటి సందేశాలు లేవు.")}</p>
                   ) : (
                     messages.map((m, idx) => {
                       const isTeam = m.senderName?.includes("Team") || m.senderId === "admin";
@@ -587,7 +593,7 @@ export function SupportTicketTrackerModal({
                           {m.text && m.text.startsWith("data:audio/") ? (
                             <div className="flex flex-col gap-1 py-1">
                               <span className="text-[10px] text-rose-600 font-bold flex items-center gap-1">
-                                <Mic size={12} className="animate-pulse" /> వాయిస్ సందేశం (Voice Message)
+                                <Mic size={12} className="animate-pulse" /> {tx(isEn, "Voice Message", "వాయిస్ సందేశం (Voice Message)")}
                               </span>
                               <audio src={m.text} controls className="w-full max-w-full rounded-md h-8 text-slate-800" />
                             </div>
@@ -607,7 +613,7 @@ export function SupportTicketTrackerModal({
                   <div className="pt-2 flex-1 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs animate-pulse">
                     <div className="flex items-center gap-2 text-rose-700 font-bold">
                       <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping shrink-0" />
-                      <span>వాయిస్ సందేశం రికార్డ్ అవుతోంది... {Math.floor(recordingSeconds / 60)}:{(recordingSeconds % 60).toString().padStart(2, "0")}</span>
+                      <span>{tx(isEn, "Recording voice message...", "వాయిస్ సందేశం రికార్డ్ అవుతోంది...")} {Math.floor(recordingSeconds / 60)}:{(recordingSeconds % 60).toString().padStart(2, "0")}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <button
@@ -635,14 +641,14 @@ export function SupportTicketTrackerModal({
                         type="text"
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
-                        placeholder="సపోర్ట్ టీమ్‌కు అదనపు సమాచారం లేదా సందేశం రాయండి..."
+                        placeholder={tx(isEn, "Write additional details or a message to the Support Team...", "సపోర్ట్ టీమ్‌కు అదనపు సమాచారం లేదా సందేశం రాయండి...")}
                         className="flex-1 bg-transparent text-xs text-slate-800 placeholder-slate-400 focus:outline-none font-medium pr-2"
                       />
                       <button
                         type="button"
                         onClick={startRecording}
                         className="p-1 text-slate-400 hover:text-indigo-600 hover:bg-slate-100 rounded-full transition-colors cursor-pointer shrink-0"
-                        title="వాయిస్ నోట్ రికార్డ్ చేయండి"
+                        title={tx(isEn, "Record voice note", "వాయిస్ నోట్ రికార్డ్ చేయండి")}
                       >
                         <Mic size={15} />
                       </button>
@@ -652,7 +658,7 @@ export function SupportTicketTrackerModal({
                       disabled={isSendingReply || !replyText.trim()}
                       className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white rounded-xl text-xs font-black transition-all flex items-center gap-1 shadow-sm cursor-pointer disabled:opacity-50 shrink-0"
                     >
-                      <Send size={13} /> పంపండి
+                      <Send size={13} /> {tx(isEn, "Send", "పంపండి")}
                     </button>
                   </form>
                 )}
@@ -666,25 +672,29 @@ export function SupportTicketTrackerModal({
               </div>
               <div className="max-w-md mx-auto space-y-2">
                 <h4 className="text-base font-black text-slate-800">
-                  మీ సపోర్ట్ టికెట్ లేదా విజ్ఞప్తిని ట్రాక్ చేయండి
+                  {tx(isEn, "Track Your Support Ticket or Inquiry", "మీ సపోర్ట్ టికెట్ లేదా విజ్ఞప్తిని ట్రాక్ చేయండి")}
                 </h4>
                 <p className="text-xs text-slate-500 leading-relaxed font-medium">
-                  అడ్మిన్ ద్వారా పెండింగ్ పోస్ట్ సపోర్ట్ సిస్టమ్‌కు పంపబడినప్పుడు జనరేట్ అయిన యూనిక్ నెంబర్ (ఉదా: <span className="font-mono font-bold text-indigo-600">EV-Sup-01</span>) ను పైన ఎంటర్ చేసి లైవ్ అప్‌డేట్‌లను చూడవచ్చు.
+                  {tx(
+                    isEn,
+                    <>Enter the unique code (e.g., <span className="font-mono font-bold text-indigo-600">EV-Sup-01</span>) generated when your post was sent to Support to view live updates.</>,
+                    <>అడ్మిన్ ద్వారా పెండింగ్ పోస్ట్ సపోర్ట్ సిస్టమ్‌కు పంపబడినప్పుడు జనరేట్ అయిన యూనిక్ నెంబర్ (ఉదా: <span className="font-mono font-bold text-indigo-600">EV-Sup-01</span>) ను పైన ఎంటర్ చేసి లైవ్ అప్‌డేట్‌లను చూడవచ్చు.</>
+                  )}
                 </p>
               </div>
 
               {/* Sample Action Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto text-left pt-2">
                 <div className="p-3 bg-white border border-slate-200/80 rounded-2xl shadow-xs">
-                  <span className="text-[10px] font-black uppercase text-indigo-600 block">యూనిక్ ట్రాకింగ్</span>
+                  <span className="text-[10px] font-black uppercase text-indigo-600 block">{tx(isEn, "Unique Tracking", "యూనిక్ ట్రాకింగ్")}</span>
                   <p className="text-[11px] text-slate-600 mt-1 font-medium">
-                    ప్రతి రిక్వెస్ట్‌కు ఒక ప్రత్యేకమైన ట్రాకింగ్ కోడ్ కేటాయించబడుతుంది.
+                    {tx(isEn, "Each support request receives a dedicated tracking code.", "ప్రతి రిక్వెస్ట్‌కు ఒక ప్రత్యేకమైన ట్రాకింగ్ కోడ్ కేటాయించబడుతుంది.")}
                   </p>
                 </div>
                 <div className="p-3 bg-white border border-slate-200/80 rounded-2xl shadow-xs">
-                  <span className="text-[10px] font-black uppercase text-emerald-600 block">లైవ్ అడ్మిన్ టీమ్</span>
+                  <span className="text-[10px] font-black uppercase text-emerald-600 block">{tx(isEn, "Live Admin Team", "లైవ్ అడ్మిన్ టీమ్")}</span>
                   <p className="text-[11px] text-slate-600 mt-1 font-medium">
-                    అధికారిక "e-Vedika Team" నుండి నేరుగా పరిష్కారాలు మరియు సమాధానాలు పొందండి.
+                    {tx(isEn, 'Get solutions and direct responses from the official "e-Vedika Team".', 'అధికారిక "e-Vedika Team" నుండి నేరుగా పరిష్కారాలు మరియు సమాధానాలు పొందండి.')}
                   </p>
                 </div>
               </div>
@@ -702,7 +712,7 @@ export function SupportTicketTrackerModal({
             onClick={onClose}
             className="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-black transition-colors cursor-pointer"
           >
-            మూసివేయి (Close)
+            {tx(isEn, "Close", "మూసివేయి (Close)")}
           </button>
         </div>
       </div>

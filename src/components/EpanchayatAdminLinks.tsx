@@ -23,6 +23,7 @@ import {
 import type { RobotMixMergeMode } from "../utils/robotSheetMerger";
 import { PortalPasscodeManager } from "./PortalPasscodeManager";
 import { PortalCustomModulesEditor } from "./PortalStudioModal";
+import { useSiteLang, tx } from "../utils/i18n";
 
 const LazyOnlinePortalSuite = React.lazy(() =>
   import("./OnlinePortalSuite").then((mod) => ({ default: mod.OnlinePortalSuite }))
@@ -126,11 +127,11 @@ export function AdminLinkManagerModal({
   const handleAddLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !targetUrl.trim()) {
-      setErrorMsg("దయచేసి Title మరియు e-Panchayat Link తప్పనిసరిగా ఎంటర్ చేయండి.");
+      setErrorMsg("Please enter both a Title and an e-Panchayat Link.");
       return;
     }
     if (roles.length === 0) {
-      setErrorMsg("కనీసం ఒక్క Role (PS / MPO / DPO) అయినా ఎంచుకోండి.");
+      setErrorMsg("Select at least one Role (PS / MPO / DPO).");
       return;
     }
     setErrorMsg("");
@@ -190,7 +191,7 @@ export function AdminLinkManagerModal({
                 Admin Link Manager — Role-Wise Reports & Entries
               </h3>
               <p className="text-[11px] text-slate-300">
-                PS (GP), MPO (Mandal), DLPO (Divisional), DPO (District) లకు వేర్వేరుగా e-Panchayat లింకులు జోడించండి.
+                Add dedicated e-Panchayat report &amp; entry links per designation: PS (GP), MPO (Mandal), DLPO (Divisional), and DPO (District).
               </p>
             </div>
           </div>
@@ -209,7 +210,7 @@ export function AdminLinkManagerModal({
           <form onSubmit={handleAddLink} className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3.5">
             <div className="text-xs font-black text-slate-800 flex items-center gap-1.5">
               <Plus size={15} className="text-emerald-600" />
-              <span>కొత్త Report / Entry లింక్ జోడించండి</span>
+              <span>Add New Report / Entry Link</span>
             </div>
 
             {errorMsg && (
@@ -221,25 +222,25 @@ export function AdminLinkManagerModal({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Title (పేరు) *
+                  Title *
                 </label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="ఉదా: GM-R 14.1 బ్యాలెన్స్ నివేదిక"
+                  placeholder="e.g., GM-R 14.1 Balance Report"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-emerald-600"
                 />
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Subtitle / Note (వివరణ)
+                  Subtitle / Note
                 </label>
                 <input
                   type="text"
                   value={subtitle}
                   onChange={(e) => setSubtitle(e.target.value)}
-                  placeholder="ఉదా: Weekly Thursday Entry"
+                  placeholder="e.g., Weekly Thursday Entry"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600"
                 />
               </div>
@@ -253,7 +254,7 @@ export function AdminLinkManagerModal({
                 type="text"
                 value={targetUrl}
                 onChange={(e) => setTargetUrl(e.target.value)}
-                placeholder="https://epanchayat.telangana.gov.in/... లేదా /epmis/..."
+                placeholder="https://epanchayat.telangana.gov.in/... or /epmis/..."
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs text-slate-800 outline-none focus:border-emerald-600"
               />
             </div>
@@ -290,7 +291,7 @@ export function AdminLinkManagerModal({
 
               {/* Roles */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold text-slate-600">ఎవరికి కనిపించాలి:</span>
+                <span className="text-[11px] font-bold text-slate-600">Visible To:</span>
                 {[
                   { id: "gp" as PortalRole, label: "PS (GP)" },
                   { id: "mandal" as PortalRole, label: "MPO (Mandal)" },
@@ -329,11 +330,11 @@ export function AdminLinkManagerModal({
           {/* Existing Links */}
           <div className="space-y-2.5">
             <div className="text-xs font-black text-slate-700">
-              సేవ్ చేసిన లింకులు ({links.length})
+              Saved Links ({links.length})
             </div>
             {links.length === 0 ? (
               <div className="p-6 text-center rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">
-                ఇంకా ఎటువంటి Custom Links జోడించలేదు. పై ఫారమ్ ద్వారా జోడించండి.
+                No custom links added yet. Use the form above to add role links.
               </div>
             ) : (
               <div className="space-y-2">
@@ -507,7 +508,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
       const currentList = prev.roleReports[role] || [];
       const exists = currentList.includes(reportId);
       if (exists && currentList.length <= 1) {
-        if (addToast) addToast("కనీసం ఒక్క రిపోర్ట్ అయినా తప్పనిసరిగా ఉండాలి.", "error");
+        if (addToast) addToast("At least one report module must remain enabled.", "error");
         return prev;
       }
       const nextList = exists ? currentList.filter((id) => id !== reportId) : [...currentList, reportId];
@@ -535,7 +536,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
       const saved = await savePortalRoleConfig(roleConfig);
       setRoleConfig(saved);
       notifyPortalConfigUpdated();
-      const msg = "PS / MPO / DLPO / DPO Role Reports సెట్టింగ్స్ సేవ్ అయ్యాయి!";
+      const msg = "PS / MPO / DLPO / DPO Role Reports settings saved!";
       setConfigSavedNotice(msg);
       if (addToast) addToast(msg, "success");
     } finally {
@@ -547,7 +548,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
     e.preventDefault();
     const validSources = mixSources.filter((s) => s.label.trim() && s.targetUrl.trim());
     if (!mixTitle.trim() || validSources.length < 2) {
-      if (addToast) addToast("టైటిల్ మరియు కనీసం 2 రిపోర్ట్ URL సోర్స్‌లు ఇవ్వండి.", "error");
+      if (addToast) addToast("Provide a title and at least 2 report URL sources.", "error");
       return;
     }
     const nextRecipe: RobotMixRecipe = {
@@ -577,7 +578,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
     setEditingMixId(null);
     setMixTitle("");
     setMixSubtitle("");
-    if (addToast) addToast("Robot Mix Recipe సేవ్ చేయబడింది!", "success");
+    if (addToast) addToast("Robot Mix Recipe saved!", "success");
   };
 
   const handleDeleteMixRecipe = async (id: string) => {
@@ -588,7 +589,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
     setRoleConfig(nextCfg);
     await savePortalRoleConfig(nextCfg);
     notifyPortalConfigUpdated();
-    if (addToast) addToast("Recipe తొలగించబడింది.", "info");
+    if (addToast) addToast("Recipe removed.", "info");
   };
 
   const handleTestRobotMixRecipe = async (recipe: RobotMixRecipe) => {
@@ -614,7 +615,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
           columns: data.columns || [],
           rows: data.rows || [],
         });
-        if (addToast) addToast(`Robot Merge పూర్తి (${data.elapsedMs}ms)`, "success");
+        if (addToast) addToast(`Robot Merge complete (${data.elapsedMs}ms)`, "success");
       } else if (addToast) {
         addToast(data?.error || "Test failed", "error");
       }
@@ -730,11 +731,11 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
   const handleSaveLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !targetUrl.trim()) {
-      setErrorMsg("దయచేసి Title మరియు e-Panchayat Link తప్పనిసరిగా ఎంటర్ చేయండి.");
+      setErrorMsg("Please enter both a Title and an e-Panchayat Link.");
       return;
     }
     if (roles.length === 0) {
-      setErrorMsg("కనీసం ఒక్క Role (PS / MPO / DPO) అయినా ఎంచుకోండి.");
+      setErrorMsg("Select at least one Role (PS / MPO / DPO).");
       return;
     }
     setErrorMsg("");
@@ -858,7 +859,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-1">
-              పంచాయతీ కార్యదర్శి (PS) మరియు మండల పంచాయతీ అధికారి (MPO) లకు రిపోర్ట్స్ & కస్టమ్ లింకులు ఇక్కడే సెట్ చేయండి మరియు లైవ్ పోర్టల్ నడపండి.
+              Configure role reports &amp; custom portal links for Panchayat Secretary (PS), MPO, DLPO &amp; DPO, and manage the live console.
             </p>
           </div>
         </div>
@@ -1001,10 +1002,10 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                   <Sparkles size={18} className="text-indigo-600" />
-                  <span>రెండు విధాల పోర్టల్ మోడ్స్ (Two Modes of Role Reporting)</span>
+                  <span>Two Modes of Role Reporting</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  లాగిన్ అయిన అధికారి హోదా ఆధారంగా లేదా అడ్మిన్ సెలెక్ట్ చేసిన రిపోర్ట్స్ & లింక్స్ ఆధారంగా పోర్టల్ ఎలా ఓపెన్ కావాలో ఎంచుకోండి.
+                  Choose whether the portal opens automatically by officer designation or displays only Admin-selected reports and links.
                 </p>
               </div>
               <button
@@ -1028,13 +1029,13 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
               {[
                 {
                   id: "auto" as PortalConfigMode,
-                  title: "విధానం 1: వెబ్‌సైట్ హోదా ఆధారిత మోడ్ (Auto Designation)",
-                  sub: "Website User Profile (PS / MPO / DPO) & e-Panchayat Login ID ద్వారా హోదా గుర్తించి, ఆ హోదాకు సెట్ చేసిన రిపోర్ట్స్ & కస్టమ్ లింక్స్ ఆటోమేటిక్‌గా ఓపెన్ అవుతాయి.",
+                  title: "Mode 1: Auto Designation Detection",
+                  sub: "Detects Website Profile designation (PS / MPO / DPO) and e-Panchayat Login ID automatically to load role reports and custom links.",
                 },
                 {
                   id: "custom" as PortalConfigMode,
-                  title: "విధానం 2: అడ్మిన్ సెలెక్ట్ చేసిన రిపోర్ట్స్ & లింక్స్ మాత్రమే (Admin Curated)",
-                  sub: "కింద మీరు PS మరియు MPO లకు టిక్ చేసిన రిపోర్ట్ ట్యాబ్స్ & మీరు ఆడ్ చేసిన కస్టమ్ e-Panchayat లింకులు మాత్రమే కనిపిస్తాయి మరియు అవే ప్రారంభమవుతాయి.",
+                  title: "Mode 2: Admin Selected Reports & Links Only",
+                  sub: "Displays only the checked report tabs and custom e-Panchayat links configured below for PS, MPO, DLPO, and DPO.",
                 },
               ].map((modeOpt) => {
                 const active = roleConfig.portalMode === modeOpt.id;
@@ -1069,10 +1070,10 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
             <label className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
               <div>
                 <div className="text-xs font-black text-slate-900">
-                  వెబ్‌సైట్‌లో లాగిన్ అయిన PS / MPO / DPO అధికారులకు `/online_portal` డైరెక్ట్ యాక్సెస్ ఇవ్వండి
+                  Grant direct `/online_portal` access to signed-in PS / MPO / DPO officers
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  ఆన్ చేస్తే లాగిన్ అయిన యూజర్లు వారి ప్రొఫైల్ హోదా (Designation) ప్రకారం తమ రోల్ రిపోర్ట్లను `/online_portal` లో చూడగలరు. ఆఫ్ చేస్తే Admin మాత్రమే చూడగలరు.
+                  When ON, signed-in users see role-appropriate reports in `/online_portal` by designation. When OFF, access is Admin-only.
                 </div>
               </div>
               <input
@@ -1089,7 +1090,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
             <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
               <div className="flex items-center gap-2.5 text-xs font-bold text-amber-950">
                 <KeyRound size={16} className="text-amber-700 shrink-0" />
-                <span>Master (`ev2026secure`) మరియు Test Users పాస్‌వర్డ్‌లను మార్చడానికి `🔑 Test Passwords` ట్యాబ్ వాడండి.</span>
+                <span>Use the `🔑 Test Passwords` tab to update the Master (`ev2026secure`) and individual Test User passcodes.</span>
               </div>
               <button
                 type="button"
@@ -1151,7 +1152,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
                     {/* Default Opening Report */}
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        ఓపెన్ కాగానే రావాల్సిన డిఫాల్ట్ రిపోర్ట్ (Default Report)
+                        Default Opening Report
                       </label>
                       <select
                         value={roleConfig.defaultReportByRole[role]}
@@ -1177,7 +1178,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
                     {/* Checkboxes for Built-in Modules */}
                     <div className="space-y-2">
                       <div className="text-[11px] font-black text-slate-500 uppercase tracking-wide">
-                        అనుమతించబడిన రిపోర్ట్స్ (Enabled Modules)
+                        Enabled Report Modules
                       </div>
                       {PORTAL_REPORT_MODULES.map((mod) => {
                         const checked = enabledReports.includes(mod.id);
@@ -1250,10 +1251,10 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                   <Sparkles size={18} className="text-amber-500" />
-                  <span>{editingMixId ? "Robot Mix Recipe మార్చండి" : "కొత్త Zero-Offline Robot Mix Recipe జోడించండి"}</span>
+                  <span>{editingMixId ? "Edit Robot Mix Recipe" : "Add Zero-Offline Robot Mix Recipe"}</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  ఆఫీసర్ కంప్యూటర్‌లో షీట్స్ డౌన్‌లోడ్ చేయాల్సిన అవసరం లేకుండా, రోబో ఒకేసారి 2–5 లైవ్ e-Panchayat లింక్‌ల నుండి డేటా లాగి సెకన్లలో మిక్స్ చేసి Output ఇస్తుంది.
+                  Fetch 2–5 live e-Panchayat report links in parallel and merge output in seconds without downloading offline sheets.
                 </p>
               </div>
               {editingMixId && (
@@ -1276,14 +1277,14 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
                 type="text"
                 value={mixTitle}
                 onChange={(e) => setMixTitle(e.target.value)}
-                placeholder="Recipe Title (ఉదా: MPO DCB + DSR + 14-1 Master)"
+                placeholder="Recipe Title (e.g., MPO DCB + DSR + 14-1 Master)"
                 className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-amber-500"
               />
               <input
                 type="text"
                 value={mixSubtitle}
                 onChange={(e) => setMixSubtitle(e.target.value)}
-                placeholder="చిన్న వివరణ (Optional)"
+                placeholder="Short description (Optional)"
                 className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:border-amber-500"
               />
               <select
@@ -1291,20 +1292,20 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
                 onChange={(e) => setMixMergeMode(e.target.value as RobotMixMergeMode)}
                 className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold outline-none focus:border-amber-500"
               >
-                <option value="join_key">Key Column Join / Mix (పక్కపక్కన కలపడం - GP/Mandal wise)</option>
-                <option value="append_consolidate">Multi-Sheet Consolidation (అన్ని షీట్లు కిందకు + Mandal Abstract)</option>
+                <option value="join_key">Key Column Join / Mix (Side-by-side GP/Mandal wise)</option>
+                <option value="append_consolidate">Multi-Sheet Consolidation (Stack rows + Mandal Abstract)</option>
               </select>
               <input
                 type="text"
                 value={mixJoinKeyHint}
                 onChange={(e) => setMixJoinKeyHint(e.target.value)}
-                placeholder="Common Key Column (ఉదా: GP Name లేదా Mandal)"
+                placeholder="Common Key Column (e.g., GP Name or Mandal)"
                 className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold outline-none focus:border-amber-500"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-slate-600">ఏ హోదా అధికారులకు ఇవ్వాలి:</span>
+              <span className="text-xs font-bold text-slate-600">Visible to Designations:</span>
               {(["gp", "mandal", "dlpo", "district"] as ConfigPortalRole[]).map((role) => (
                 <label
                   key={role}
@@ -1333,7 +1334,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
             <div className="space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-slate-800">
-                  లైవ్ e-Panchayat సోర్స్ లింక్స్ ({mixSources.length}) — రోబో వీటిని Parallel గా మిక్స్ చేస్తుంది:
+                  Live e-Panchayat Source Links ({mixSources.length}) — fetched &amp; merged in parallel:
                 </span>
                 <button
                   type="button"
@@ -1359,7 +1360,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
                         prev.map((item, i) => (i === idx ? { ...item, label: e.target.value } : item))
                       )
                     }
-                    placeholder={`Sheet ${idx + 1} Label (ఉదా: House Tax DCB)`}
+                    placeholder={`Sheet ${idx + 1} Label (e.g., House Tax DCB)`}
                     className="md:col-span-3 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold outline-none"
                   />
                   <input
@@ -1370,7 +1371,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
                         prev.map((item, i) => (i === idx ? { ...item, targetUrl: e.target.value } : item))
                       )
                     }
-                    placeholder="e-Panchayat Report Path / URL (/epmis/... లేదా https://...)"
+                    placeholder="e-Panchayat Report Path / URL (/epmis/... or https://...)"
                     className="md:col-span-6 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono outline-none"
                   />
                   <input
@@ -1770,7 +1771,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
         <div className="flex items-center justify-between">
           <div className="text-sm font-black text-slate-900 flex items-center gap-2">
             {editingId ? <Pencil size={16} className="text-amber-600" /> : <Plus size={16} className="text-emerald-600" />}
-            <span>{editingId ? "లింక్ Edit చేయండి" : "కొత్త e-Panchayat Report / Entry లింక్ జోడించండి"}</span>
+            <span>{editingId ? "Edit Link" : "Add New e-Panchayat Report / Entry Link"}</span>
           </div>
           {editingId && (
             <button
@@ -1796,22 +1797,22 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Title (పేరు) *</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Title *</label>
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="ఉదా: GM-R 14.1 బ్యాలెన్స్ నివేదిక"
+              placeholder="e.g., GM-R 14.1 Balance Report"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-emerald-600"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Subtitle / Note (వివరణ)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Subtitle / Note</label>
             <input
               type="text"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="ఉదా: Thursday Weekly Balance Entry"
+              placeholder="e.g., Thursday Weekly Balance Entry"
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 outline-none focus:border-emerald-600"
             />
           </div>
@@ -1823,7 +1824,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
             type="text"
             value={targetUrl}
             onChange={(e) => setTargetUrl(e.target.value)}
-            placeholder="https://epanchayat.telangana.gov.in/... లేదా /epmis/..."
+            placeholder="https://epanchayat.telangana.gov.in/... or /epmis/..."
             className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs text-slate-800 outline-none focus:border-emerald-600"
           />
         </div>
@@ -1858,7 +1859,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-600">ఎవరికి ఇవ్వాలి:</span>
+            <span className="text-xs font-bold text-slate-600">Visible To:</span>
             {[
               { id: "gp" as PortalRole, label: "PS (GP)" },
               { id: "mandal" as PortalRole, label: "MPO (Mandal)" },
@@ -1898,7 +1899,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
       <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm font-black text-slate-900">
-            సేవ్ చేసిన లింకులు ({filteredLinks.length})
+            Saved Links ({filteredLinks.length})
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[
@@ -1928,7 +1929,7 @@ export function AdminOnlineReportingPanel({ onOpenPortal, userProfile, addToast 
           <div className="p-6 text-center text-xs text-slate-500">Loading saved links...</div>
         ) : filteredLinks.length === 0 ? (
           <div className="p-8 text-center rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">
-            ఈ విభాగంలో ఇంకా లింకులు లేవు. పై ఫారమ్ ద్వారా PS / MPO / DPO లకు లింకులు జోడించండి.
+            No links in this section yet. Use the form above to add links for PS / MPO / DPO.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

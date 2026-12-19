@@ -443,22 +443,22 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
                 </p>
               </div>
               <p className="text-[10px] text-slate-400 font-medium mt-3 italic">
-                గమనిక: గూగుల్ సెర్చ్‌లో మీ వెబ్‌సైట్ శీర్షిక మరియు వివరణ ఇలా కనిపిస్తుంది.
+                Note: This is how your site title and meta description appear in Google Search results.
               </p>
             </div>
 
             <div className="bg-amber-50 p-5 rounded-3xl border border-amber-200/60">
               <h4 className="text-xs font-black text-amber-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Info size={14} className="text-amber-600" /> SEO చిట్కాలు (Tips)
+                <Info size={14} className="text-amber-600" /> SEO Tips
               </h4>
               <ul className="text-xs text-amber-800 space-y-2 font-medium">
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 size={13} className="text-amber-600 shrink-0 mt-0.5" />
-                  <span>శీర్షికలో ప్రధాన కీవర్డ్‌లు ("E-Vedhika", "Panchayath Portal") ఉండాలి.</span>
+                  <span>Include primary keywords (&quot;E-Vedhika&quot;, &quot;Panchayath Portal&quot;) in your title.</span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <CheckCircle2 size={13} className="text-amber-600 shrink-0 mt-0.5" />
-                  <span>వివరణ 140 నుండి 160 అక్షరాల లోపు ఉంటే గూగుల్‌లో కట్ కాకుండా స్పష్టంగా కనిపిస్తుంది.</span>
+                  <span>Keep the description between 140 and 160 characters so it displays cleanly without truncation.</span>
                 </li>
               </ul>
             </div>
@@ -474,24 +474,24 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
               <div>
                 <h3 className="text-base font-black text-[#103052] flex items-center gap-2">
                   <Share2 className="text-indigo-600" size={18} />
-                  OpenGraph & వాట్సాప్ / ఫేస్‌బుక్ మెటా ట్యాగ్స్
+                  OpenGraph &amp; WhatsApp / Facebook Meta Tags
                 </h3>
                 <p className="text-xs text-slate-500 font-medium">
-                  వాట్సాప్, ఫేస్‌బుక్ మరియు ఎక్స్‌లో లింక్ షేర్ చేసినప్పుడు కనిపించే బ్యానర్ ఇమేజ్ మరియు కార్డు సారాంశం.
+                  Banner image and card summary displayed when sharing links on WhatsApp, Facebook, and X.
                 </p>
               </div>
               <button
                 onClick={copySeoToOg}
                 className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs transition-all flex items-center gap-1.5 shrink-0 border border-indigo-200"
               >
-                <Copy size={13} /> SEO నుండి కాపీ చేయి
+                <Copy size={13} /> Copy from SEO
               </button>
             </div>
 
             {/* OG Title */}
             <div>
               <label className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5 block">
-                OpenGraph Title (వాట్సాప్ / సోషల్ మీడియా కార్డ్ శీర్షిక)
+                OpenGraph Title (WhatsApp / Social Media Card Heading)
               </label>
               <input
                 type="text"
@@ -505,13 +505,13 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
             {/* OG Description */}
             <div>
               <label className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5 block">
-                OpenGraph Description (సోషల్ మీడియా కార్డ్ వివరణ)
+                OpenGraph Description (Social Card Summary)
               </label>
               <textarea
                 value={seo.ogDescription}
                 onChange={(e) => handleChange("ogDescription", e.target.value)}
                 rows={3}
-                placeholder="వాట్సాప్‌లో కనిపించే వివరణ సారాంశం..."
+                placeholder="Summary description shown inside WhatsApp link previews..."
                 className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3.5 font-medium text-xs text-slate-800 outline-none focus:border-indigo-600 focus:bg-white transition-all shadow-inner resize-y"
               />
             </div>
@@ -519,7 +519,7 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
             {/* OG Image URL */}
             <div>
               <label className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5 block flex items-center gap-1.5">
-                <ImageIcon size={14} className="text-indigo-600" /> OpenGraph Image Banner URL (సోషల్ షేరింగ్ ఇమేజ్)
+                <ImageIcon size={14} className="text-indigo-600" /> OpenGraph Image Banner URL (Social Share Image)
               </label>
               <input
                 type="text"
@@ -532,7 +532,7 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
               {/* Preset Banners Selection */}
               <div>
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-2">
-                  సిద్ధంగా ఉన్న అధికారిక బ్యానర్‌ల నుండి ఎంచుకోండి (Preset Banners):
+                  Select from Preset Official Banners:
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {PRESET_BANNERS.map((b, idx) => (
@@ -569,15 +569,15 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div>
                 <label className="text-xs font-black text-slate-700 uppercase tracking-wider mb-1.5 block">
-                  Twitter Card Type (ఎక్స్ / ట్విట్టర్ శైలి)
+                  Twitter Card Type
                 </label>
                 <select
                   value={seo.twitterCard}
                   onChange={(e) => handleChange("twitterCard", e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 font-bold text-xs text-slate-800 outline-none focus:border-indigo-600"
                 >
-                  <option value="summary_large_image">🖼️ Large Image Banner (పెద్ద బ్యానర్ ఇమేజ్)</option>
-                  <option value="summary">📄 Standard Summary (చిన్న థంబ్‌నెయిల్)</option>
+                  <option value="summary_large_image">🖼️ Large Image Banner</option>
+                  <option value="summary">📄 Standard Summary</option>
                 </select>
               </div>
 
@@ -643,7 +643,7 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
                 </div>
               </div>
               <p className="text-[10px] text-slate-400 font-medium mt-3 italic">
-                వాట్సాప్‌లో పోర్టల్ లింక్ షేర్ చేసినప్పుడు రిసీవర్‌కి కార్డు ఇలా ప్రదర్శించబడుతుంది.
+                Preview of how the link card renders when shared in WhatsApp chats.
               </p>
             </div>
           </div>
@@ -656,10 +656,10 @@ export function SeoMetaAdmin({ addToast }: { addToast: (msg: string) => void }) 
           <div>
             <h3 className="text-lg font-black text-[#103052] flex items-center gap-2">
               <Eye className="text-blue-600" size={20} />
-              లైవ్ SEO & సోషల్ మీడియా కార్డ్స్ ప్రివ్యూ (Live Preview Hub)
+              Live SEO &amp; Social Media Preview Hub
             </h3>
             <p className="text-xs text-slate-500 font-medium">
-              వివిధ వేదికలలో మీ వెబ్‌సైట్ శీర్షికలు, వివరణలు మరియు ఓపెన్ గ్రాఫ్ ఇమేజ్‌లు ఎలా కనిపిస్తాయో క్రింద సరిచూడండి.
+              Check how your portal titles, descriptions, and OpenGraph images appear across search engines and social apps.
             </p>
           </div>
 

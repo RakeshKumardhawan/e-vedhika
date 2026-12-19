@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { LayoutDashboard, Save, Plus, FileEdit, Trash2, Link as LinkIcon, RefreshCw, Eye, Globe, X } from 'lucide-react';
 import { LiveWebsitesManager } from './LiveWebsitesManager';
+import { useSiteLang, tx } from '../../utils/i18n';
 
 export function VisualCMS() {
+  const { isEn } = useSiteLang();
   const [pages, setPages] = useState([
     { id: 1, title: 'Home', path: '/', status: 'Published', lastUpdated: '2 hours ago' },
     { id: 2, title: 'About Us', path: '/about', status: 'Published', lastUpdated: '1 day ago' },
@@ -190,7 +192,7 @@ export function VisualCMS() {
                   <h5 className="font-bold text-emerald-950 text-xs mb-0.5 flex items-center gap-1.5">
                     <Globe size={13} className="text-emerald-600" /> Hero Live Websites
                   </h5>
-                  <p className="text-[10px] text-emerald-800 font-medium">All Problems One Solution పక్కన కనిపించే లైవ్ వెబ్‌సైట్లు</p>
+                  <p className="text-[10px] text-emerald-800 font-medium">{tx(isEn, "Live portal status badges displayed beside All Problems One Solution", "All Problems One Solution పక్కన కనిపించే లైవ్ వెబ్‌సైట్లు")}</p>
                 </div>
                 <button
                   onClick={() => setShowLiveWebsitesModal(true)}

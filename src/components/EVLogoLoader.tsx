@@ -1,4 +1,5 @@
 import React from 'react';
+import { getSiteLang } from '../utils/i18n';
 
 interface EVLogoLoaderProps {
   size?: number;
@@ -9,10 +10,13 @@ interface EVLogoLoaderProps {
 
 export function EVLogoLoader({
   size = 72,
-  title = "మీ ప్రొఫైల్ వివరాలు తనిఖీ చేయబడుతున్నాయి...",
-  subtitle = "దయచేసి వేచి ఉండండి (Verifying your profile details...)",
+  title,
+  subtitle,
   fullScreen = true,
 }: EVLogoLoaderProps) {
+  const isEn = getSiteLang() === 'en';
+  const resolvedTitle = title ?? (isEn ? "Verifying your profile details..." : "మీ ప్రొఫైల్ వివరాలు తనిఖీ చేయబడుతున్నాయి...");
+  const resolvedSubtitle = subtitle ?? (isEn ? "Please wait..." : "దయచేసి వేచి ఉండండి (Verifying your profile details...)");
   const content = (
     <div className="flex flex-col justify-center items-center p-4 text-center select-none">
       {/* 🌟 EV Logo with Glowing Rings & Animation 🌟 */}

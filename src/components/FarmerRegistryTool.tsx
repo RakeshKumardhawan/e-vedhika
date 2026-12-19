@@ -22,6 +22,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { auth } from "../../firebase";
 import { AuthModal } from "./AuthModal";
 import { requireLoginAlert } from "../App";
+import { useSiteLang, tx } from "../utils/i18n";
 
 interface JobStatus {
   id: string;
@@ -74,6 +75,7 @@ export function FarmerRegistryTool({
   handleGoogleLogin,
   addToast
 }: FarmerRegistryToolProps) {
+  const { isEn } = useSiteLang();
   const [showAuthLocal, setShowAuthLocal] = useState(false);
   const [gpRows, setGpRows] = useState<GPWorkRow[]>([
     {
@@ -94,8 +96,8 @@ export function FarmerRegistryTool({
   ]);
   const [isProcessingPipeline, setIsProcessingPipeline] = useState<boolean>(false);
   const [logs, setLogs] = useState<string[]>([
-    "సిస్టమ్ ఆటోమేటిక్ పైప్‌లైన్ సిద్ధంగా ఉంది ✔",
-    "సహాయం: FILE 1 మరియు FILE 2 లను జత చేసి వెరిఫికేషన్ ప్రారంభించండి."
+    isEn ? "System automatic pipeline is ready ✔" : "సిస్టమ్ ఆటోమేటిక్ పైప్‌లైన్ సిద్ధంగా ఉంది ✔",
+    isEn ? "Help: Attach FILE 1 and FILE 2 to start verification." : "సహాయం: FILE 1 మరియు FILE 2 లను జత చేసి వెరిఫికేషన్ ప్రారంభించండి."
   ]);
   
   const logsEndRef = useRef<HTMLDivElement>(null);
@@ -133,7 +135,7 @@ export function FarmerRegistryTool({
         browserLogs: []
       }
     ]);
-    setLogs(prev => [...prev, `కొత్తగా GP-${nextNum} వర్క్‌స్పేస్ జోడించబడింది.`]);
+    setLogs(prev => [...prev, isEn ? `Added new GP-${nextNum} workspace.` : `కొత్తగా GP-${nextNum} వర్క్‌స్పేస్ జోడించబడింది.`]);
   };
 
   const removeGpRow = (id: string) => {
@@ -188,16 +190,16 @@ export function FarmerRegistryTool({
 
     const itemsToProcess = gpRows.filter(x => x.status === "pending" && x.file1 && x.file2);
     if (itemsToProcess.length === 0) {
-      setLogs(prev => [...prev, "⚠️ క్యూలో ప్రాసెస్ చేయడానికి పూర్తి ఫైల్ జతలు ఏవీ లేవు! దయచేసి FILE 1 మరియు FILE 2 రెండింటినీ ఎంచుకోండి."]);
+      setLogs(prev => [...prev, isEn ? "⚠️ No complete file pairs in queue! Please select both FILE 1 and FILE 2." : "⚠️ క్యూలో ప్రాసెస్ చేయడానికి పూర్తి ఫైల్ జతలు ఏవీ లేవు! దయచేసి FILE 1 మరియు FILE 2 రెండింటినీ ఎంచుకోండి."]);
       return;
     }
 
     setIsProcessingPipeline(true);
-    setLogs(prev => [...prev, "🚀 పైప్‌లైన్ ప్రాసెసింగ్ ప్రారంభమైంది..."]);
+    setLogs(prev => [...prev, isEn ? "🚀 Starting pipeline processing..." : "🚀 పైప్‌లైన్ ప్రాసెసింగ్ ప్రారంభమైంది..."]);
 
     for (const item of itemsToProcess) {
       setGpRows(prev => prev.map(x => x.id === item.id ? { ...x, status: "uploading" } : x));
-      setLogs(prev => [...prev, `ఆటోమేటిక్ మ్యాచింగ్ & ప్రాసెస్ ప్రారంభం: GP: ${item.gpName}...`]);
+      setLogs(prev => [...prev, isEn ? `Starting automatic matching & processing: GP: ${item.gpName}...` : `ఆటోమేటిక్ మ్యాచింగ్ & ప్రాసెస్ ప్రారంభం: GP: ${item.gpName}...`]);
 
       const formData = new FormData();
       formData.append("file1", item.file1!);
@@ -219,7 +221,7 @@ export function FarmerRegistryTool({
 
         if (!resp.ok) {
           const errData = await resp.json();
-          throw new Error(errData.error || "సర్వర్ లోపం సంభవించింది");
+          throw new Error(errData.error || (isEn ? "Server error occurred" : "సర్వర్ లోపం సంభవించింది"));
         }
 
         const data = await resp.json();
@@ -235,14 +237,16 @@ export function FarmerRegistryTool({
 
         setLogs(prev => [
           ...prev,
-          `GP ${item.gpName}: ఫైళ్లు విలీనం చేయబడి తాత్కాలిక FILE 3 క్రియేట్ చేయబడింది. క్యూ జాబ్ ఐడి: ${data.jobId}`
+          isEn
+            ? `GP ${item.gpName}: Files merged and temporary FILE 3 created. Queue Job ID: ${data.jobId}`
+            : `GP ${item.gpName}: ఫైళ్లు విలీనం చేయబడి తాత్కాలిక FILE 3 క్రియేట్ చేయబడింది. క్యూ జాబ్ ఐడి: ${data.jobId}`
         ]);
 
       } catch (err: any) {
         setGpRows(prev => prev.map(x => 
           x.id === item.id ? { ...x, status: "failed", error: err.message } : x
         ));
-        setLogs(prev => [...prev, `❌ విఫలమైంది (${item.gpName}): ${err.message}`]);
+        setLogs(prev => [...prev, isEn ? `❌ Failed (${item.gpName}): ${err.message}` : `❌ విఫలమైంది (${item.gpName}): ${err.message}`]);
       }
     }
 
@@ -282,17 +286,23 @@ export function FarmerRegistryTool({
                   if (jobStatus.status === "completed") {
                     setLogs(l => [
                       ...l, 
-                      `✅ విజయవంతంగా పూర్తయింది! GP ${x.gpName}: ${jobStatus.totalRecords} రికార్డుల నమోదు లైవ్ చెక్ చేయబడింది. FILE 4 డౌన్లోడ్ చేయడానికి సిద్ధంగా ఉంది!`
+                      isEn
+                        ? `✅ Completed! GP ${x.gpName}: ${jobStatus.totalRecords} records live-checked. FILE 4 is ready to download!`
+                        : `✅ విజయవంతంగా పూర్తయింది! GP ${x.gpName}: ${jobStatus.totalRecords} రికార్డుల నమోదు లైవ్ చెక్ చేయబడింది. FILE 4 డౌన్లోడ్ చేయడానికి సిద్ధంగా ఉంది!`
                     ]);
                   } else if (jobStatus.status === "failed") {
                     setLogs(l => [
                       ...l,
-                      `❌ బ్యాక్‌గ్రౌండ్ వెరిఫికేషన్ వైఫల్యం (${x.gpName}): ${jobStatus.error || "తేలియని సర్వర్ లోపం."}`
+                      isEn
+                        ? `❌ Background verification failed (${x.gpName}): ${jobStatus.error || "Unknown server error."}`
+                        : `❌ బ్యాక్‌గ్రౌండ్ వెరిఫికేషన్ వైఫల్యం (${x.gpName}): ${jobStatus.error || "తేలియని సర్వర్ లోపం."}`
                     ]);
                   } else if (jobStatus.status === "paused_captcha") {
                     setLogs(l => [
                       ...l,
-                      `⚠️ సెక్యూరిటీ బ్లాక్ (${x.gpName}): వెబ్‌సైట్ CAPTCHA తగిలింది! ఒపెరేటర్ పరిష్కారం కొరకు నిలిపివేయబడింది.`
+                      isEn
+                        ? `⚠️ Security Block (${x.gpName}): Website CAPTCHA triggered! Paused for operator input.`
+                        : `⚠️ సెక్యూరిటీ బ్లాక్ (${x.gpName}): వెబ్‌సైట్ CAPTCHA తగిలింది! ఒపెరేటర్ పరిష్కారం కొరకు నిలిపివేయబడింది.`
                     ]);
                   }
                 }
@@ -323,7 +333,7 @@ export function FarmerRegistryTool({
 
   const solveCaptchaValue = async (rowId: string, jobId: string, code: string) => {
     if (!code) {
-      alert("దయచేసి CAPTCHA కోడ్ ఎంటర్ చేయండి.");
+      alert(isEn ? "Please enter the CAPTCHA code." : "దయచేసి CAPTCHA కోడ్ ఎంటర్ చేయండి.");
       return;
     }
 
@@ -340,7 +350,7 @@ export function FarmerRegistryTool({
 
       const resData = await resp.json();
       if (!resp.ok) {
-        throw new Error(resData.error || "CAPTCHA సబ్మిషన్ విఫలమైంది.");
+        throw new Error(resData.error || (isEn ? "CAPTCHA submission failed." : "CAPTCHA సబ్మిషన్ విఫలమైంది."));
       }
 
       setGpRows(current => current.map(x => 
@@ -353,7 +363,7 @@ export function FarmerRegistryTool({
         } : x
       ));
 
-      setLogs(l => [...l, `✅ CAPTCHA విజయవంతంగా పరిష్కరించబడింది. జాబ్ ${jobId} పునఃప్రారంభించబడుతోంది`]);
+      setLogs(l => [...l, isEn ? `✅ CAPTCHA solved successfully. Resuming job ${jobId}` : `✅ CAPTCHA విజయవంతంగా పరిష్కరించబడింది. జాబ్ ${jobId} పునఃప్రారంభించబడుతోంది`]);
       startGlobalPolling();
     } catch (err: any) {
       alert(err.message);
@@ -403,7 +413,7 @@ export function FarmerRegistryTool({
       // Fallback: Copy to clipboard
       try {
         await navigator.clipboard.writeText(shareText);
-        alert("రిపోర్ట్ లింక్ కాపీ చేయబడింది! (Link copied to clipboard)");
+        alert(isEn ? "Report link copied to clipboard!" : "రిపోర్ట్ లింక్ కాపీ చేయబడింది!");
       } catch (err) {
         window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank");
       }
@@ -431,8 +441,8 @@ export function FarmerRegistryTool({
     ]);
     setIsProcessingPipeline(false);
     setLogs([
-      "వర్క్‌స్పేస్ పునఃప్రారంభించబడింది.",
-      "ప్రభుత్వ రైతు రిజిస్ట్రీ నుండి నేరుగా డేటా క్రాస్-వెరిఫికేషన్ సిద్ధంగా ఉంది."
+      isEn ? "Workspace reset." : "వర్క్‌స్పేస్ పునఃప్రారంభించబడింది.",
+      isEn ? "Ready for direct cross-verification from the official Farmer Registry portal." : "ప్రభుత్వ రైతు రిజిస్ట్రీ నుండి నేరుగా డేటా క్రాస్-వెరిఫికేషన్ సిద్ధంగా ఉంది."
     ]);
   };
 
@@ -457,7 +467,7 @@ export function FarmerRegistryTool({
               </h1>
               <div className="flex flex-wrap items-center gap-3 mt-3">
                 <p className="text-sm text-slate-300 font-bold tracking-normal">
-                  రైతు రిజిస్ట్రీ ఎన్‌రోల్‌మెంట్ ఆటోమేటిక్ ల్యాండ్ విలీనం మరియు లైవ్ వెరిఫికేషన్ నివేదిక సాధనం
+                  {tx(isEn, "Farmer Registry Automatic Land Merging & Live Verification Report Tool", "రైతు రిజిస్ట్రీ ఎన్‌రోల్‌మెంట్ ఆటోమేటిక్ ల్యాండ్ విలీనం మరియు లైవ్ వెరిఫికేషన్ నివేదిక సాధనం")}
                 </p>
                 <div className="flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg">
                   <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -480,10 +490,11 @@ export function FarmerRegistryTool({
             <RefreshCw size={24} />
           </div>
           <div>
-            <h4 className="text-sm font-black text-indigo-900 uppercase tracking-tight">ముఖ్య గమనిక (Status Tracking Guide)</h4>
+            <h4 className="text-sm font-black text-indigo-900 uppercase tracking-tight">
+              {tx(isEn, "Status Tracking Guide", "ముఖ్య గమనిక (Status Tracking Guide)")}
+            </h4>
             <p className="text-xs text-indigo-800 font-bold mt-1 leading-relaxed">
-              మీరు అప్లోడ్ చేసిన ఫైల్స్ యొక్క స్టేటస్ ను ఇప్పుడు 100% ఈ వెబ్సైట్ ద్వారానే నేరుగా చూసుకోవచ్చు. 
-              ప్రతి రికార్డు వెరిఫికేషన్ ప్రోగ్రెస్ ను రియల్-టైమ్ లో ట్రాక్ చేయబడుతుంది.
+              {tx(isEn, "You can now track the status of your uploaded files 100% directly on this website. Every record verification progress is tracked in real time.", "మీరు అప్లోడ్ చేసిన ఫైల్స్ యొక్క స్టేటస్ ను ఇప్పుడు 100% ఈ వెబ్సైట్ ద్వారానే నేరుగా చూసుకోవచ్చు. ప్రతి రికార్డు వెరిఫికేషన్ ప్రోగ్రెస్ ను రియల్-టైమ్ లో ట్రాక్ చేయబడుతుంది.")}
             </p>
           </div>
         </motion.div>
@@ -494,8 +505,12 @@ export function FarmerRegistryTool({
             
             <div className="flex justify-between items-center">
               <div>
-                <h2 className="text-lg font-black text-slate-800 tracking-tight">గ్రామ పంచాయతీల జాబితా (GPs Workflow Setup)</h2>
-                <p className="text-xs text-slate-400 font-medium">కింది ప్రతి పంచాయతీకి జంటగా ఫైల్స్ జతచేయండి.</p>
+                <h2 className="text-lg font-black text-slate-800 tracking-tight">
+                  {tx(isEn, "Gram Panchayat Workflow Setup", "గ్రామ పంచాయతీల జాబితా (GPs Workflow Setup)")}
+                </h2>
+                <p className="text-xs text-slate-400 font-medium">
+                  {tx(isEn, "Attach the file pair for each Gram Panchayat below.", "కింది ప్రతి పంచాయతీకి జంటగా ఫైల్స్ జతచేయండి.")}
+                </p>
               </div>
 
               <button
@@ -504,7 +519,7 @@ export function FarmerRegistryTool({
                 className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 disabled:opacity-50 text-xs font-extrabold rounded-xl transition-colors flex items-center gap-1 border border-indigo-100"
               >
                 <Plus size={14} />
-                GP జోడించు
+                {tx(isEn, "Add GP", "GP జోడించు")}
               </button>
             </div>
 
@@ -526,7 +541,9 @@ export function FarmerRegistryTool({
                           {idx + 1}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-black text-slate-400 uppercase tracking-widest">పంచాయతీ: </span>
+                          <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
+                            {tx(isEn, "Panchayat:", "పంచాయతీ:")}{" "}
+                          </span>
                           <input
                             type="text"
                             disabled={row.status !== "pending"}
@@ -549,14 +566,14 @@ export function FarmerRegistryTool({
                             ? "bg-indigo-100 text-indigo-700 animate-pulse"
                             : "bg-slate-200 text-slate-500"
                         }`}>
-                          {row.status === "pending" ? "వారధి సిద్ధంగా ఉంది" : row.status.replace('_', ' ')}
+                          {row.status === "pending" ? tx(isEn, "READY", "వారధి సిద్ధంగా ఉంది") : row.status.replace('_', ' ')}
                         </span>
 
                         {gpRows.length > 1 && row.status === "pending" && (
                           <button
                             onClick={() => removeGpRow(row.id)}
                             className="p-1.5 text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
-                            title="ఈ పంచాయతీని తొలగించు"
+                            title={isEn ? "Remove this Panchayat" : "ఈ పంచాయతీని తొలగించు"}
                           >
                             <Trash2 size={13} />
                           </button>
@@ -572,15 +589,17 @@ export function FarmerRegistryTool({
                               <Lock size={18} />
                             </div>
                             <div>
-                              <p className="text-xs font-black text-slate-700">ముందుగా లాగిన్ చేయండి</p>
-                              <p className="text-[10px] text-slate-400 font-medium mt-1">ముందుకు సాగడానికి మరియు ఫైల్స్ అప్లోడ్ చేయడానికి దయచేసి లాగిన్ అవ్వండి.</p>
+                              <p className="text-xs font-black text-slate-700">{tx(isEn, "Sign in First", "ముందుగా లాగిన్ చేయండి")}</p>
+                              <p className="text-[10px] text-slate-400 font-medium mt-1">
+                                {tx(isEn, "Please sign in to upload files and proceed.", "ముందుకు సాగడానికి మరియు ఫైల్స్ అప్లోడ్ చేయడానికి దయచేసి లాగిన్ అవ్వండి.")}
+                              </p>
                             </div>
                             <button
                               type="button"
                               onClick={onLoginClick}
                               className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold uppercase tracking-wider shadow-md hover:shadow-indigo-500/15 cursor-pointer transition-all hover:-translate-y-0.5 active:translate-y-0"
                             >
-                              లాగిన్ చేసి ముందుకు సాగండి (Login to Continue)
+                              {tx(isEn, "Login to Continue", "లాగిన్ చేసి ముందుకు సాగండి (Login to Continue)")}
                             </button>
                           </div>
                         ) : (
@@ -593,17 +612,17 @@ export function FarmerRegistryTool({
                                     FILE 1 (Main/Land)
                                   </span>
                                   <div className="text-[11px] font-bold text-slate-500 mt-1">
-                                    ఆటో-మ్యాచింగ్ కోసం <b>BucketID</b> ఉండే ఫైల్
+                                    {tx(isEn, <>File containing <b>BucketID</b> for auto-matching</>, <>ఆటో-మ్యాచింగ్ కోసం <b>BucketID</b> ఉండే ఫైల్</>)}
                                   </div>
                                 </div>
 
                                 <div className="w-full flex items-center justify-between gap-2 mt-1">
                                   <span className="text-[11px] font-medium text-slate-400 truncate max-w-44">
-                                    {row.file1 ? row.file1.name : "ఫైల్ సెలెక్ట్ చేయలేదు"}
+                                    {row.file1 ? row.file1.name : tx(isEn, "No file selected", "ఫైల్ సెలెక్ట్ చేయలేదు")}
                                   </span>
                                   <label className="px-2.5 py-1.5 bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 rounded-lg text-xs font-bold cursor-pointer transition-colors flex items-center gap-1 border border-slate-200 hover:border-sky-200">
                                     <FileUp size={12} />
-                                    చూస్
+                                    {tx(isEn, "Choose", "చూస్")}
                                     <input
                                       type="file"
                                       accept=".xlsx, .xls, .csv"
@@ -621,17 +640,17 @@ export function FarmerRegistryTool({
                                     FILE 2 (Checklist)
                                   </span>
                                   <div className="text-[11px] font-bold text-slate-500 mt-1">
-                                    ఆధార్ కోసం <b>PPBNO & AadhaarId</b> ఉండే ఫైల్
+                                    {tx(isEn, <>File containing <b>PPBNO &amp; AadhaarId</b></>, <>ఆధార్ కోసం <b>PPBNO &amp; AadhaarId</b> ఉండే ఫైల్</>)}
                                   </div>
                                 </div>
 
                                 <div className="w-full flex items-center justify-between gap-2 mt-1">
                                   <span className="text-[11px] font-medium text-slate-400 truncate max-w-44">
-                                    {row.file2 ? row.file2.name : "ఫైల్ సెలెక్ట్ చేయలేదు"}
+                                    {row.file2 ? row.file2.name : tx(isEn, "No file selected", "ఫైల్ సెలెక్ట్ చేయలేదు")}
                                   </span>
                                   <label className="px-2.5 py-1.5 bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 rounded-lg text-xs font-bold cursor-pointer transition-colors flex items-center gap-1 border border-slate-200 hover:border-emerald-200">
                                     <FileUp size={12} />
-                                    చూస్
+                                    {tx(isEn, "Choose", "చూస్")}
                                     <input
                                       type="file"
                                       accept=".xlsx, .xls, .csv"
@@ -647,13 +666,17 @@ export function FarmerRegistryTool({
                             <div className="bg-white border border-slate-150 rounded-2xl p-4 space-y-3 shadow-inner">
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div>
-                                  <span className="text-xs font-black text-slate-700 block text-emerald-700">అధికారిక డేటా క్రాస్-వెరిఫికేషన్ (Official Portal Cross-Verification)</span>
-                                  <span className="text-[10px] text-slate-400 font-bold block">ప్రభుత్వ రైతు రిజిస్ట్రీ పోర్టల్ నుండి నేరుగా డేటా ప్రాసెస్ చేయబడుతుంది.</span>
+                                  <span className="text-xs font-black text-slate-700 block text-emerald-700">
+                                    {tx(isEn, "Official Portal Cross-Verification", "అధికారిక డేటా క్రాస్-వెరిఫికేషన్ (Official Portal Cross-Verification)")}
+                                  </span>
+                                  <span className="text-[10px] text-slate-400 font-bold block">
+                                    {tx(isEn, "Data is processed directly against the government Farmer Registry portal.", "ప్రభుత్వ రైతు రిజిస్ట్రీ పోర్టల్ నుండి నేరుగా డేటా ప్రాసెస్ చేయబడుతుంది.")}
+                                  </span>
                                 </div>
                                 <div className="flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
                                   <span className="px-3.5 py-1.5 text-[11px] font-extrabold rounded-md bg-emerald-600 text-white shadow-sm flex items-center gap-1.5">
                                     <ShieldCheck size={12} />
-                                    లైవ్ వెరిఫైడ్ (LIVE)
+                                    {tx(isEn, "LIVE VERIFIED", "లైవ్ వెరిఫైడ్ (LIVE)")}
                                   </span>
                                 </div>
                               </div>
@@ -661,21 +684,23 @@ export function FarmerRegistryTool({
                               <div className="pt-2 border-t border-slate-100 space-y-3">
                                 <div className="space-y-1">
                                   <div className="flex justify-between items-center">
-                                    <span className="text-[10px] text-slate-500 font-bold">ధృవీకరణ వేగం (Verification Speed):</span>
+                                    <span className="text-[10px] text-slate-500 font-bold">
+                                      {tx(isEn, "Verification Speed:", "ధృవీకరణ వేగం (Verification Speed):")}
+                                    </span>
                                     <span className="text-[10px] bg-emerald-50 text-emerald-700 font-black px-2 py-0.5 rounded border border-emerald-150 flex items-center gap-1">
                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                                      గరిష్ట వేగం (Full Speed - 100% Website Tracking)
+                                      {tx(isEn, "Full Speed (100% Website Tracking)", "గరిష్ట వేగం (Full Speed - 100% Website Tracking)")}
                                     </span>
                                   </div>
                                   <p className="text-[10px] text-slate-400 font-medium leading-relaxed mt-1">
-                                    వెబ్సైట్ ద్వారానే 100% పారదర్శకంగా తనిఖీ ప్రక్రియను పర్యవేక్షించవచ్చు.
+                                    {tx(isEn, "Monitor the verification process transparently directly through the website.", "వెబ్సైట్ ద్వారానే 100% పారదర్శకంగా తనిఖీ ప్రక్రియను పర్యవేక్షించవచ్చు.")}
                                   </p>
                                 </div>
 
                                 <div className="text-[10px] bg-emerald-50 rounded-xl p-3 border border-emerald-200/50 flex gap-2 text-emerald-850 font-medium leading-relaxed">
                                   <Info size={14} className="flex-shrink-0 text-emerald-700 mt-0.5" />
                                   <div>
-                                    <b>స్మార్ట్ ఆటోమేషన్:</b> మీరు అప్లోడ్ చేసిన ఫైల్స్ ను సిస్టిమ్ ఆటోమేటిక్ గా అగ్రిస్టాక్ వెబ్సైట్ తో పోల్చి చూస్తుంది. దీనివల్ల మీరు మ్యాన్యువల్ గా చెక్ చేయవలసిన అవసరం లేదు.
+                                    {tx(isEn, <><b>Smart Automation:</b> The system automatically compares your uploaded files against the AgriStack website so you do not have to check manually.</>, <><b>స్మార్ట్ ఆటోమేషన్:</b> మీరు అప్లోడ్ చేసిన ఫైల్స్ ను సిస్టిమ్ ఆటోమేటిక్ గా అగ్రిస్టాక్ వెబ్సైట్ తో పోల్చి చూస్తుంది. దీనివల్ల మీరు మ్యాన్యువల్ గా చెక్ చేయవలసిన అవసరం లేదు.</>)}
                                   </div>
                                 </div>
                               </div>
@@ -703,11 +728,11 @@ export function FarmerRegistryTool({
                             <div>
                                <div className="flex items-center gap-2">
                                   <p className="text-sm font-black text-slate-800">
-                                    {row.status === "uploading" && "శాటిలైట్ ఫైళ్లు విలీనం చేయబడుతున్నాయి..."}
-                                    {row.status === "queued" && `వెరిఫికేషన్ క్యూలో ఉంది...`}
-                                    {row.status === "processing" && `అగ్రిస్టాక్ పోర్టల్‌లో లైవ్ చెక్...`}
-                                    {row.status === "completed" && "పూర్తిగా నివేదిక సిద్ధంగా ఉంది!"}
-                                    {row.status === "failed" && "ప్రక్రియ విఫలమైంది."}
+                                    {row.status === "uploading" && tx(isEn, "Merging files & uploading...", "శాటిలైట్ ఫైళ్లు విలీనం చేయబడుతున్నాయి...")}
+                                    {row.status === "queued" && tx(isEn, "Queued for verification...", "వెరిఫికేషన్ క్యూలో ఉంది...")}
+                                    {row.status === "processing" && tx(isEn, "Checking live on AgriStack portal...", "అగ్రిస్టాక్ పోర్టల్‌లో లైవ్ చెక్...")}
+                                    {row.status === "completed" && tx(isEn, "Verification report ready!", "పూర్తిగా నివేదిక సిద్ధంగా ఉంది!")}
+                                    {row.status === "failed" && tx(isEn, "Process failed.", "ప్రక్రియ విఫలమైంది.")}
                                   </p>
                                   {row.status === "processing" && (
                                     <span className="text-[10px] font-black text-indigo-600 animate-pulse bg-indigo-50 px-1.5 py-0.5 rounded">WEBSITE TRACKING LIVE</span>
@@ -732,7 +757,7 @@ export function FarmerRegistryTool({
                                 <button
                                   onClick={() => shareReport(row)}
                                   className="p-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-[14px] transition-all hover:-translate-y-1 active:scale-95 border border-indigo-100"
-                                  title="రిపోర్ట్ షేర్ చేయండి (Share Status)"
+                                  title={isEn ? "Share report status" : "రిపోర్ట్ షేర్ చేయండి (Share Status)"}
                                 >
                                   <Share2 size={16} />
                                 </button>
@@ -748,7 +773,9 @@ export function FarmerRegistryTool({
                                     <RefreshCw size={20} />
                                   </div>
                                   <div>
-                                    <p className="text-xs font-black text-indigo-900">మీకు మా సేవ నచ్చిందా? (Did you like our service?)</p>
+                                    <p className="text-xs font-black text-indigo-900">
+                                      {tx(isEn, "Did you like our service?", "మీకు మా సేవ నచ్చిందా? (Did you like our service?)")}
+                                    </p>
                                     <div className="flex gap-4 mt-3">
                                       <button 
                                         onClick={async () => {
@@ -763,12 +790,12 @@ export function FarmerRegistryTool({
                                               body: JSON.stringify({ feedback: "yes" })
                                             });
                                           } catch (e) {}
-                                          addToast("ధన్యవాదాలు! (Thank you for your feedback!)");
+                                          addToast(isEn ? "Thank you for your feedback!" : "ధన్యవాదాలు! (Thank you for your feedback!)");
                                           setShowFeedback(null);
                                         }}
                                         className="px-4 py-1.5 bg-white border border-indigo-200 text-indigo-600 rounded-xl text-[10px] font-black hover:bg-indigo-600 hover:text-white transition-all shadow-sm"
                                       >
-                                        అవును (Yes) 👍
+                                        {tx(isEn, "Yes 👍", "అవును (Yes) 👍")}
                                       </button>
                                       <button 
                                         onClick={async () => {
@@ -783,12 +810,12 @@ export function FarmerRegistryTool({
                                               body: JSON.stringify({ feedback: "no" })
                                             });
                                           } catch (e) {}
-                                          addToast("మేము మా సేవను మెరుగుపరుస్తాము. (We will improve our service.)");
+                                          addToast(isEn ? "We will improve our service." : "మేము మా సేవను మెరుగుపరుస్తాము. (We will improve our service.)");
                                           setShowFeedback(null);
                                         }}
                                         className="px-4 py-1.5 bg-white border border-indigo-200 text-slate-500 rounded-xl text-[10px] font-black hover:bg-slate-100 transition-all shadow-sm"
                                       >
-                                        లేదు (No) 👎
+                                        {tx(isEn, "No 👎", "లేదు (No) 👎")}
                                       </button>
                                     </div>
                                   </div>
@@ -801,7 +828,9 @@ export function FarmerRegistryTool({
                             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3 shadow-md border-b-4 border-b-amber-500">
                                <div className="flex items-center gap-2">
                                   <Lock size={16} className="text-amber-600" />
-                                  <span className="text-xs font-black text-amber-900 uppercase">సెక్యూరిటీ వెరిఫికేషన్ (Solve CAPTCHA)</span>
+                                  <span className="text-xs font-black text-amber-900 uppercase">
+                                    {tx(isEn, "Security Verification (Solve CAPTCHA)", "సెక్యూరిటీ వెరిఫికేషన్ (Solve CAPTCHA)")}
+                                  </span>
                                </div>
                                <div className="flex flex-col sm:flex-row items-center gap-3">
                                   <div className="bg-white p-2 rounded-lg border border-amber-200 shadow-inner">
@@ -810,7 +839,7 @@ export function FarmerRegistryTool({
                                   <div className="flex-1 w-full sm:w-auto">
                                      <input 
                                         type="text"
-                                        placeholder="కోడ్ ఎంటర్ చేయండి"
+                                        placeholder={isEn ? "Enter CAPTCHA code" : "కోడ్ ఎంటర్ చేయండి"}
                                         value={row.captchaSolutionText || ""}
                                         onChange={(e) => {
                                            const val = e.target.value;
@@ -835,8 +864,12 @@ export function FarmerRegistryTool({
                           <div className="space-y-2 mt-1 px-1">
                             <div className="flex justify-between items-end">
                               <div>
-                                 <span className="text-[11px] font-black text-slate-600 block">రియల్-టైమ్ ప్రోగ్రెస్</span>
-                                 <span className="text-[10px] font-bold text-slate-400">ప్రస్తుత రికార్డు: {row.processedRecords} / {row.totalRecords || "?"}</span>
+                                 <span className="text-[11px] font-black text-slate-600 block">
+                                   {tx(isEn, "Real-Time Progress", "రియల్-టైమ్ ప్రోగ్రెస్")}
+                                 </span>
+                                 <span className="text-[10px] font-bold text-slate-400">
+                                   {tx(isEn, "Current record:", "ప్రస్తుత రికార్డు:")} {row.processedRecords} / {row.totalRecords || "?"}
+                                 </span>
                               </div>
                               <div className="text-right">
                                 <motion.span 
@@ -871,7 +904,7 @@ export function FarmerRegistryTool({
 
                         {row.status === "failed" && (
                           <div className="text-[11px] text-rose-500 font-bold bg-rose-50 p-2.5 rounded-lg border border-rose-100">
-                            వైద్యి లోపం: {row.error || "ఆధార్ కాలమ్ తప్పుగా ఉంది లేదా PPBNO మ్యాచ్ కాలేదు."}
+                            {tx(isEn, "Verification Error:", "వైద్యి లోపం:")} {row.error || tx(isEn, "Invalid Aadhaar column or PPBNO mismatch.", "ఆధార్ కాలమ్ తప్పుగా ఉంది లేదా PPBNO మ్యాచ్ కాలేదు.")}
                           </div>
                         )}
                       </div>
@@ -898,7 +931,7 @@ export function FarmerRegistryTool({
                   className="px-5 py-4 bg-white hover:bg-slate-50 text-slate-500 disabled:opacity-50 text-xs font-black uppercase tracking-wider rounded-2xl transition-all flex items-center justify-center gap-2 border border-slate-200 shadow-sm active:scale-95"
                 >
                   <RefreshCw size={14} className={isProcessingPipeline ? "animate-spin" : ""} />
-                  సర్వం రీసెట్ చేయి
+                  {tx(isEn, "Reset All", "సర్వం రీసెట్ చేయి")}
                 </button>
 
                 {user ? (
@@ -914,14 +947,14 @@ export function FarmerRegistryTool({
                     {isProcessingPipeline ? (
                       <>
                         <Loader2 className="animate-spin text-indigo-400" size={18} />
-                        <span>పైప్‌లైన్ ప్రాసెసింగ్ లో ఉంది...</span>
+                        <span>{tx(isEn, "Pipeline processing...", "పైప్‌లైన్ ప్రాసెసింగ్ లో ఉంది...")}</span>
                       </>
                     ) : (
                       <>
                         <span className="w-7 h-7 bg-indigo-500 rounded-full flex items-center justify-center text-white shadow-lg">
                           <Play size={12} className="ml-0.5" />
                         </span>
-                        <span>ఆటోమేటిక్ పైప్‌లైన్ ప్రారంభించు (START PIPELINE)</span>
+                        <span>{tx(isEn, "Start Automatic Pipeline", "ఆటోమేటిక్ పైప్‌లైన్ ప్రారంభించు (START PIPELINE)")}</span>
                       </>
                     )}
                   </button>
@@ -931,7 +964,7 @@ export function FarmerRegistryTool({
                     className="flex-1 py-4 rounded-2xl text-[13px] font-black uppercase tracking-widest text-center flex items-center justify-center gap-3 transition-all shadow-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/15 hover:-translate-y-1 animate-pulse"
                   >
                     <Lock size={16} />
-                    <span>లాగిన్ అవ్వండి (Login to Start Pipeline)</span>
+                    <span>{tx(isEn, "Login to Start Pipeline", "లాగిన్ అవ్వండి (Login to Start Pipeline)")}</span>
                   </button>
                 )}
               </div>
@@ -947,37 +980,50 @@ export function FarmerRegistryTool({
               </div>
               <div>
                 <h3 className="text-xs font-black text-slate-800 uppercase tracking-widest">
-                  పూర్తిగా ఆటోమేటిక్ పైప్‌లైన్ పద్ధతి (Automatic Pipeline Workflow)
+                  {tx(isEn, "Automatic Pipeline Workflow", "పూర్తిగా ఆటోమేటిక్ పైప్‌లైన్ పద్ధతి (Automatic Pipeline Workflow)")}
                 </h3>
-                <p className="text-[10px] text-emerald-700 font-bold">మ్యాన్యువల్ శ్రమ లేకుండా 100% ఆటో-మ్యాచింగ్ వెరిఫికేషన్</p>
+                <p className="text-[10px] text-emerald-700 font-bold">
+                  {tx(isEn, "100% auto-matching verification with zero manual effort", "మ్యాన్యువల్ శ్రమ లేకుండా 100% ఆటో-మ్యాచింగ్ వెరిఫికేషన్")}
+                </p>
               </div>
             </div>
 
             <p className="text-xs text-slate-600 font-semibold leading-relaxed">
-              ఈ వ్యవస్థ ద్వారా <b>FILE 1 మరియు FILE 2</b> ల నుండి <b>BucketID = PPBNO</b> ఆధారంగా ఆటోమేటిక్ విలీన ప్రక్రియను పూర్తి చేస్తుంది. 
-              మీకు ఎటువంటి మ్యాన్యువల్ విలీనాలు లేదా తాత్కాలిక ఫైల్ అప్‌లోడ్స్ అవసరం లేదు.
+              {tx(
+                isEn,
+                <>This system automatically merges <b>FILE 1 and FILE 2</b> using <b>BucketID = PPBNO</b>. No manual merging or temporary uploads are required.</>,
+                <>ఈ వ్యవస్థ ద్వారా <b>FILE 1 మరియు FILE 2</b> ల నుండి <b>BucketID = PPBNO</b> ఆధారంగా ఆటోమేటిక్ విలీన ప్రక్రియను పూర్తి చేస్తుంది. మీకు ఎటువంటి మ్యాన్యువల్ విలీనాలు లేదా తాత్కాలిక ఫైల్ అప్‌లోడ్స్ అవసరం లేదు.</>
+              )}
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div className="bg-white/60 rounded-2xl p-4 border border-emerald-100/50 space-y-2.5">
                 <div className="flex gap-2.5">
                   <span className="w-5 h-5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center justify-center flex-shrink-0 mt-0.5">1</span>
-                  <p className="text-xs text-slate-600 font-medium">GP పేరుతో పాటు <b>FILE 1 (Main/Land) మరియు FILE 2 (Checklist)</b> ని జోడించండి.</p>
+                  <p className="text-xs text-slate-600 font-medium">
+                    {tx(isEn, <>Attach <b>FILE 1 (Main/Land) and FILE 2 (Checklist)</b> along with the GP name.</>, <>GP పేరుతో పాటు <b>FILE 1 (Main/Land) మరియు FILE 2 (Checklist)</b> ని జోడించండి.</>)}
+                  </p>
                 </div>
                 <div className="flex gap-2.5">
                   <span className="w-5 h-5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center justify-center flex-shrink-0 mt-0.5">2</span>
-                  <p className="text-xs text-slate-600 font-medium">సిస్టమ్ <b>FILE1.BucketID = FILE2.PPBNO</b> ద్వారా ఫైళ్లను ఆటోమేటిక్‌గా విలీనం (Merge) చేస్తుంది.</p>
+                  <p className="text-xs text-slate-600 font-medium">
+                    {tx(isEn, <>The system automatically merges files using <b>FILE1.BucketID = FILE2.PPBNO</b>.</>, <>సిస్టమ్ <b>FILE1.BucketID = FILE2.PPBNO</b> ద్వారా ఫైళ్లను ఆటోమేటిక్‌గా విలీనం (Merge) చేస్తుంది.</>)}
+                  </p>
                 </div>
               </div>
 
               <div className="bg-white/60 rounded-2xl p-4 border border-emerald-100/50 space-y-2.5">
                 <div className="flex gap-2.5">
                   <span className="w-5 h-5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center justify-center flex-shrink-0 mt-0.5">3</span>
-                  <p className="text-xs text-slate-600 font-medium">సర్వర్ అంతర్గతంగా తాత్కాలిక <b>FILE 3</b> ని సృష్టించి, అందులోని ఆధార్ నంబర్లను ఎంచుకుంటుంది (యూజర్‌కు ఇది కనిపించదు).</p>
+                  <p className="text-xs text-slate-600 font-medium">
+                    {tx(isEn, <>The server creates a temporary <b>FILE 3</b> internally and extracts Aadhaar numbers automatically.</>, <>సర్వర్ అంతర్గతంగా తాత్కాలిక <b>FILE 3</b> ని సృష్టించి, అందులోని ఆధార్ నంబర్లను ఎంచుకుంటుంది (యూజర్‌కు ఇది కనిపించదు).</>)}
+                  </p>
                 </div>
                 <div className="flex gap-2.5">
                   <span className="w-5 h-5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-black flex items-center justify-center flex-shrink-0 mt-0.5">4</span>
-                  <p className="text-xs text-slate-600 font-medium">చివరగా అన్ని వివరాలతో కూడిన <b>FINAL FILE 4</b> ని నివేదికగా అందిస్తుంది, దీనిని మీరు నేరుగా డౌన్‌లోడ్ చేసుకోవచ్చు.</p>
+                  <p className="text-xs text-slate-600 font-medium">
+                    {tx(isEn, <>Finally, it generates <b>FINAL FILE 4</b> with full verification details ready for direct download.</>, <>చివరగా అన్ని వివరాలతో కూడిన <b>FINAL FILE 4</b> ని నివేదికగా అందిస్తుంది, దీనిని మీరు నేరుగా డౌన్‌లోడ్ చేసుకోవచ్చు.</>)}
+                  </p>
                 </div>
               </div>
             </div>

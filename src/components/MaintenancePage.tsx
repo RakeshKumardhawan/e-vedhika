@@ -6,6 +6,7 @@ import {
 import { doc, getDoc } from "firebase/firestore";
 import { db, auth } from "../../firebase";
 import { signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword } from "firebase/auth";
+import { useSiteLang, tx } from "../utils/i18n";
 
 export interface MaintenancePageProps {
   isAdmin?: boolean;
@@ -22,14 +23,15 @@ export interface MaintenancePageProps {
 export function MaintenancePage({
   isAdmin,
   message,
-  estimatedTime = "దాదాపు 2 గంటలు (Approx. 2 Hours)",
-  reason = "షెడ్యూల్డ్ సిస్టమ్ అప్‌గ్రేడ్ & గవర్నెన్స్ క్లౌడ్ సెక్యూరిటీ అప్‌డేట్ (Scheduled Platform Security & Performance Upgrade)",
+  estimatedTime = "Approx. 2 Hours",
+  reason = "Scheduled Platform Security & Performance Upgrade",
   contactEmail = "support@evedhika.gov.in",
   contactPhone = "+91 1800-425-2244",
   version = "V1.4.8 Enterprise",
   onRefreshCheck,
   onAdminLoginSuccess
 }: MaintenancePageProps) {
+  const { isEn } = useSiteLang();
   const [checking, setChecking] = useState(false);
   const [refreshStatus, setRefreshStatus] = useState<string | null>(null);
 
@@ -59,7 +61,7 @@ export function MaintenancePage({
           return;
         }
       }
-      setRefreshStatus("🟠 సిస్టమ్ ఇంకా మెయింటెనెన్స్‌లో ఉంది (System is still under active maintenance).");
+      setRefreshStatus(tx(isEn, "🟠 System is still under active maintenance.", "🟠 సిస్టమ్ ఇంకా మెయింటెనెన్స్‌లో ఉంది (System is still under active maintenance)."));
     } catch (e: any) {
       setRefreshStatus("⚠️ Status check complete: System is under maintenance.");
     } finally {
@@ -79,7 +81,7 @@ export function MaintenancePage({
     } catch (e: any) {
       const msg = e.message || "";
       if (msg.includes("internal-error")) {
-        setAuthError("Firebase App Check లోపం: Firebase Console > App Check > APIs లో Identity Toolkit ని 'Unenforce' చేయండి.");
+        setAuthError(tx(isEn, "Firebase App Check error: Please 'Unenforce' Identity Toolkit in Firebase Console > App Check > APIs.", "Firebase App Check లోపం: Firebase Console > App Check > APIs లో Identity Toolkit ని 'Unenforce' చేయండి."));
       } else {
         setAuthError(msg || "Authentication failed");
       }
@@ -101,9 +103,9 @@ export function MaintenancePage({
     } catch (e: any) {
       const msg = e.message || "";
       if (msg.includes("internal-error")) {
-        setAuthError("Firebase App Check లోపం: Firebase Console > App Check > APIs లో Identity Toolkit ని 'Unenforce' చేయండి.");
+        setAuthError(tx(isEn, "Firebase App Check error: Please 'Unenforce' Identity Toolkit in Firebase Console > App Check > APIs.", "Firebase App Check లోపం: Firebase Console > App Check > APIs లో Identity Toolkit ని 'Unenforce' చేయండి."));
       } else {
-        setAuthError("అడ్మిన్ లాగిన్ విఫలమైంది: " + (msg || "Invalid Admin Credentials"));
+        setAuthError(tx(isEn, "Admin login failed: ", "అడ్మిన్ లాగిన్ విఫలమైంది: ") + (msg || "Invalid Admin Credentials"));
       }
     } finally {
       setAuthLoading(false);
@@ -114,7 +116,7 @@ export function MaintenancePage({
   const handlePinBypass = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth.currentUser) {
-      setAuthError("దయచేసి ముందుగా పై Google / Admin Account తో లాగిన్ చేయండి. (Sign in with Admin account first)");
+      setAuthError(tx(isEn, "Please sign in with an Admin account first.", "దయచేసి ముందుగా పై Google / Admin Account తో లాగిన్ చేయండి. (Sign in with Admin account first)"));
       return;
     }
     try {
@@ -134,10 +136,10 @@ export function MaintenancePage({
         if (onAdminLoginSuccess) onAdminLoginSuccess();
         window.location.reload();
       } else {
-        setAuthError(data?.error || "తప్పు సెక్యూరిటీ పిన్ (Invalid Admin Security PIN)");
+        setAuthError(data?.error || tx(isEn, "Invalid Admin Security PIN", "తప్పు సెక్యూరిటీ పిన్ (Invalid Admin Security PIN)"));
       }
     } catch {
-      setAuthError("పిన్ ధృవీకరణ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి.");
+      setAuthError(tx(isEn, "PIN verification failed. Please try again.", "పిన్ ధృవీకరణ విఫలమైంది. దయచేసి మళ్లీ ప్రయత్నించండి."));
     } finally {
       setAuthLoading(false);
     }
@@ -151,15 +153,15 @@ export function MaintenancePage({
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-rose-600 p-0.5 shadow-lg shadow-rose-950/50">
             <div className="w-full h-full bg-slate-950 rounded-[14px] flex items-center justify-center font-black text-amber-400 text-lg">
-              ఈ
+              {tx(isEn, "EV", "ఈ")}
             </div>
           </div>
           <div>
             <h1 className="text-base font-black tracking-tight text-white flex items-center gap-2">
-              E-VEDHIKA <span className="text-amber-400 font-bold text-xs">ఈ-వేదిక</span>
+              E-VEDHIKA {!isEn && <span className="text-amber-400 font-bold text-xs">ఈ-వేదిక</span>}
             </h1>
             <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
-              Digital Governance Portal
+              Digital Services Portal
             </p>
           </div>
         </div>
@@ -190,7 +192,7 @@ export function MaintenancePage({
         <div className="space-y-2 max-w-2xl">
           <p className="text-xs font-black uppercase tracking-widest text-amber-400 flex items-center justify-center gap-2">
             <ShieldAlert size={16} />
-            <span>సిస్టమ్ రక్షణ & నిర్వహణ మోడ్</span>
+            <span>{tx(isEn, "System Protection & Maintenance Mode", "సిస్టమ్ రక్షణ & నిర్వహణ మోడ్")}</span>
           </p>
           <h2 className="text-3xl md:text-5xl font-black text-white tracking-tight leading-tight">
             System Maintenance Underway
@@ -200,7 +202,12 @@ export function MaintenancePage({
         {/* Custom Maintenance Message */}
         <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-8 max-w-2xl shadow-xl text-slate-300 space-y-3 backdrop-blur-md">
           <p className="text-base md:text-lg font-bold text-slate-100 leading-relaxed">
-            {message || "ఈ-వేదిక డిజిటల్ పరిపాలనా పోర్టల్ మెరుగైన ప్రదర్శన మరియు రక్షణ కొరకు షెడ్యూల్డ్ నిర్వహణలో ఉంది. అతి త్వరలో తిరిగి అందుబాటులోకి వస్తుంది."}
+            {message ||
+              tx(
+                isEn,
+                "E-Vedhika Digital Portal is undergoing scheduled maintenance for enhanced performance and security. We will be back online shortly.",
+                "ఈ-వేదిక డిజిటల్ పరిపాలనా పోర్టల్ మెరుగైన ప్రదర్శన మరియు రక్షణ కొరకు షెడ్యూల్డ్ నిర్వహణలో ఉంది. అతి త్వరలో తిరిగి అందుబాటులోకి వస్తుంది.",
+              )}
           </p>
           <p className="text-xs text-slate-400 font-medium">
             We are performing scheduled maintenance & system optimizations. Normal operations will resume shortly.
@@ -216,7 +223,7 @@ export function MaintenancePage({
               <Clock size={20} />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Estimated Time (అంచనా సమయం)</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{tx(isEn, "Estimated Time", "Estimated Time (అంచనా సమయం)")}</p>
               <p className="text-sm font-black text-amber-300 mt-0.5">{estimatedTime}</p>
             </div>
           </div>
@@ -227,7 +234,7 @@ export function MaintenancePage({
               <Sparkles size={20} />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Reason (నిర్వహణ కారణం)</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{tx(isEn, "Reason", "Reason (నిర్వహణ కారణం)")}</p>
               <p className="text-xs font-bold text-slate-200 mt-0.5 leading-snug">{reason}</p>
             </div>
           </div>
@@ -238,7 +245,7 @@ export function MaintenancePage({
               <Phone size={20} />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Admin Helpdesk (సహాయక కేంద్రం)</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{tx(isEn, "Admin Helpdesk", "Admin Helpdesk (సహాయక కేంద్రం)")}</p>
               <p className="text-xs font-bold text-slate-200 mt-0.5">{contactPhone} | {contactEmail}</p>
             </div>
           </div>
@@ -249,7 +256,7 @@ export function MaintenancePage({
               <ShieldCheck size={20} />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Portal Version (వెర్షన్)</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{tx(isEn, "Portal Version", "Portal Version (వెర్షన్)")}</p>
               <p className="text-xs font-mono font-bold text-slate-200 mt-0.5">{version}</p>
             </div>
           </div>
@@ -266,7 +273,7 @@ export function MaintenancePage({
             className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black rounded-2xl transition-all shadow-lg shadow-amber-950/40 flex items-center justify-center gap-2 text-sm disabled:opacity-50"
           >
             <RefreshCw size={18} className={checking ? "animate-spin" : ""} />
-            <span>{checking ? "పరిశీలిస్తోంది..." : "మళ్ళీ ప్రయత్నించు (Refresh Live Status)"}</span>
+            <span>{checking ? tx(isEn, "Checking Status...", "పరిశీలిస్తోంది...") : tx(isEn, "Refresh Live Status", "మళ్ళీ ప్రయత్నించు (Refresh Live Status)")}</span>
           </button>
 
           {/* Admin Login Bypass Button */}
@@ -288,7 +295,7 @@ export function MaintenancePage({
               className="w-full sm:w-auto px-6 py-3.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-2xl transition-all border border-slate-700 flex items-center justify-center gap-2 text-sm"
             >
               <LogIn size={18} className="text-indigo-400" />
-              <span>అడ్మిన్ లాగిన్ (Admin Login Access)</span>
+              <span>{tx(isEn, "Admin Login Access", "అడ్మిన్ లాగిన్ (Admin Login Access)")}</span>
             </button>
           )}
 
@@ -362,7 +369,7 @@ export function MaintenancePage({
                 type="submit"
                 className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-2xl text-xs transition-all shadow-md"
               >
-                Access Admin Console (పిన్ ద్వారా నమస్కారం)
+                {tx(isEn, "Access Admin Console", "Access Admin Console (పిన్ ద్వారా నమస్కారం)")}
               </button>
             </form>
 

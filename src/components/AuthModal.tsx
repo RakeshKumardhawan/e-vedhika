@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { X, Loader2, ShieldCheck, UserCheck } from "lucide-react";
 import { auth } from "../../firebase";
 import { onAuthStateChanged } from "firebase/auth";
+import { useSiteLang, tx } from "../utils/i18n";
 
 interface AuthModalProps {
   onClose: () => void;
@@ -15,6 +16,7 @@ export function AuthModal({
   onClose,
   handleGoogleLogin,
 }: AuthModalProps) {
+  const { isEn } = useSiteLang();
   const [googleLoading, setGoogleLoading] = useState(false);
 
   useEffect(() => {
@@ -111,7 +113,7 @@ export function AuthModal({
             E<span style={{ color: "#facc15" }}>-</span>VEDHIKA
           </h2>
           <p className="text-[11px] font-bold text-cyan-200/90 tracking-wide">
-            గూగుల్ ఖాతాతో లాగిన్ • Google Sign In
+            {tx(isEn, "Sign in with Google Account", "గూగుల్ ఖాతాతో లాగిన్ • Google Sign In")}
           </p>
         </div>
 
@@ -124,11 +126,15 @@ export function AuthModal({
                 <UserCheck size={14} />
               </span>
               <span className="text-[11px] font-black uppercase tracking-wider text-amber-900">
-                ముఖ్య గమనిక (Profile Step)
+                {tx(isEn, "Important Notice (Profile Step)", "ముఖ్య గమనిక (Profile Step)")}
               </span>
             </div>
             <p className="text-[11px] leading-relaxed text-amber-950/85 font-medium pl-6">
-              Google తో లాగిన్ అయిన తర్వాత మీ ప్రొఫైల్ వివరాలు అసంపూర్తిగా ఉంటే, ముందుగా ప్రొఫైల్ పూర్తి చేసిన తర్వాతే పోర్టల్ సేవలు ప్రారంభమవుతాయి.
+              {tx(
+                isEn,
+                "After signing in with Google, if your profile details are incomplete, please complete your profile first to unlock portal services.",
+                "Google తో లాగిన్ అయిన తర్వాత మీ ప్రొఫైల్ వివరాలు అసంపూర్తిగా ఉంటే, ముందుగా ప్రొఫైల్ పూర్తి చేసిన తర్వాతే పోర్టల్ సేవలు ప్రారంభమవుతాయి.",
+              )}
             </p>
           </div>
 
@@ -158,7 +164,7 @@ export function AuthModal({
             {googleLoading ? (
               <>
                 <Loader2 className="animate-spin text-blue-600" size={19} />
-                <span className="font-semibold text-slate-600">గూగుల్‌తో కనెక్ట్ అవుతోంది...</span>
+                <span className="font-semibold text-slate-600">{tx(isEn, "Connecting with Google...", "గూగుల్‌తో కనెక్ట్ అవుతోంది...")}</span>
               </>
             ) : (
               <>
@@ -180,7 +186,7 @@ export function AuthModal({
                     fill="#EA4335"
                   />
                 </svg>
-                <span className="tracking-wide">Google తో లాగిన్ అవ్వండి (Continue with Google)</span>
+                <span className="tracking-wide">{tx(isEn, "Continue with Google", "Google తో లాగిన్ అవ్వండి (Continue with Google)")}</span>
               </>
             )}
           </button>
@@ -188,7 +194,7 @@ export function AuthModal({
           {/* Secure Trust Badge */}
           <div className="pt-1 flex items-center justify-center gap-1.5 text-slate-400 text-[10px] font-semibold">
             <ShieldCheck size={13} className="text-emerald-500" />
-            <span>సురక్షితమైన అధికారిక లాగిన్ (100% Verified &amp; Secure)</span>
+            <span>{tx(isEn, "Verified & Secure Authentication", "సురక్షితమైన అధికారిక లాగిన్ (100% Verified & Secure)")}</span>
           </div>
         </div>
       </motion.div>

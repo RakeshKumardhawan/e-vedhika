@@ -31,6 +31,7 @@ import {
   LiveWebsitesManager,
 } from "./admin/LiveWebsitesManager";
 import { checkPortalsBatch } from "../utils/portalHealth";
+import { useSiteLang, tx } from "../utils/i18n";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   Settings,
@@ -88,6 +89,7 @@ interface RoyalWelcomeHeroCardProps {
   currentUser?: any;
   setCurrentTab: (tab: string) => void;
   dataLoading?: boolean;
+  siteConfig?: any;
 }
 
 export function RoyalWelcomeHeroCard({
@@ -95,7 +97,9 @@ export function RoyalWelcomeHeroCard({
   currentUser,
   setCurrentTab,
   dataLoading = false,
+  siteConfig,
 }: RoyalWelcomeHeroCardProps) {
+  const { isEn } = useSiteLang();
   const navigate = useNavigate();
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -360,6 +364,14 @@ export function RoyalWelcomeHeroCard({
 
   return (
     <div className="w-full max-w-[1600px] mx-auto mb-4 space-y-2.5">
+      {siteConfig?.tickerEnabled && siteConfig?.tickerText && (
+        <div className="w-full rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-slate-950 px-4 py-2 shadow-md border border-amber-300 flex items-center gap-2.5 overflow-hidden">
+          <span className="px-2 py-0.5 rounded-lg bg-slate-950 text-amber-300 text-[10px] font-black uppercase tracking-wider shrink-0">
+            LIVE NOTICE
+          </span>
+          <span className="text-xs font-black truncate">{siteConfig.tickerText}</span>
+        </div>
+      )}
       {/* Royal Card Container - Sweet, Sleek, Compact & Luxury */}
       <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl border border-amber-400/25 bg-gradient-to-br from-[#030d22] via-[#08183a] to-[#040f26] text-white">
         {/* Soft Ambient Gold & Cyan Glows */}
@@ -375,7 +387,7 @@ export function RoyalWelcomeHeroCard({
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900/90 border border-amber-400/25 backdrop-blur-md shadow-sm">
                 <GreetingIcon size={13} className="text-amber-400 animate-pulse" />
                 <span className={`text-xs font-bold bg-gradient-to-r ${greetingColor} bg-clip-text text-transparent`}>
-                  {greetingTe} • {greetingEn}!
+                  {isEn ? `${greetingEn}!` : `${greetingTe} • ${greetingEn}!`}
                 </span>
               </div>
 
@@ -400,7 +412,11 @@ export function RoyalWelcomeHeroCard({
                   <Sparkles className="text-amber-400 w-5 h-5 sm:w-6 sm:h-6 inline-block animate-pulse" />
                 </h1>
                 <p className="text-xs sm:text-sm font-medium text-cyan-300">
-                  ఈ-వేదిక (E-Vedhika) • TS పంచాయతీ సాంకేతిక సేవల కేంద్రం
+                  {tx(
+                    isEn,
+                    `E-Vedhika • ${siteConfig?.heroSubTaglineEn || "TS Panchayat Technical Services Hub"}`,
+                    `ఈ-వేదిక (E-Vedhika) • ${siteConfig?.heroSubTagline || "TS పంచాయతీ సాంకేతిక సేవల కేంద్రం"}`,
+                  )}
                 </p>
               </div>
 
@@ -419,9 +435,24 @@ export function RoyalWelcomeHeroCard({
                       ? "offline"
                       : liveCheck?.status || "checking";
                     const latencyMs = liveCheck?.latencyMs;
-                    const downReason = site.manualOverrideDown
+                    const rawName = String(site.name || "");
+                    const displaySiteName = !isEn
+                      ? rawName
+                      : rawName
+                          .replace(/TG-PRRD\s*\(ఈ-పంచాయతీ\)/i, "TG-PRRD (e-Panchayat)")
+                          .replace(/UBD\s*\(జనన\/మరణ\)/i, "UBD (Birth/Death)")
+                          .replace(/ఈ-గ్రామస్వరాజ్\s*\(eGramSwaraj\)/i, "eGramSwaraj")
+                          .replace(/PFMS\s*పోర్టల్/i, "PFMS Portal");
+                    const rawDownReason = site.manualOverrideDown
                       ? "Manual Override"
                       : liveCheck?.downReason || "";
+                    const downReason = !isEn
+                      ? rawDownReason
+                      : /సెకన్లలో స్పందించలేదు|Timeout/i.test(rawDownReason)
+                      ? "Server timed out (>8s)"
+                      : /[\u0C00-\u0C7F]/.test(rawDownReason)
+                      ? "Server unreachable"
+                      : rawDownReason;
                     const shortReason = site.manualOverrideDown
                       ? "Manual"
                       : liveCheck?.shortReason || "";
@@ -454,12 +485,12 @@ export function RoyalWelcomeHeroCard({
                         }`}
                         title={
                           isChecking
-                            ? `${site.name} లైవ్ కనెక్టివిటీ చెక్ అవుతోంది...`
+                            ? `${displaySiteName} ${tx(isEn, "checking live connectivity...", "లైవ్ కనెక్టివిటీ చెక్ అవుతోంది...")}`
                             : isDown
-                            ? `⚠️ ${site.name} సర్వర్ స్పందించడం లేదు (${downReason || "Down"}) • Checked: ${lastChecked || "Now"}`
+                            ? `⚠️ ${displaySiteName} ${tx(isEn, `server not responding (${downReason || "Down"})`, `సర్వర్ స్పందించడం లేదు (${downReason || "Down"})`)} • Checked: ${lastChecked || "Now"}`
                             : isSlow
-                            ? `🟡 ${site.name} సర్వర్ నెమ్మదిగా ఉంది (${latencyMs}ms) • Checked: ${lastChecked || "Now"}`
-                            : `${site.name} • Live (${latencyMs || 0}ms) • Checked: ${lastChecked || "Now"}`
+                            ? `🟡 ${displaySiteName} ${tx(isEn, `server response slow (${latencyMs}ms)`, `సర్వర్ నెమ్మదిగా ఉంది (${latencyMs}ms)`)} • Checked: ${lastChecked || "Now"}`
+                            : `${displaySiteName} • Live (${latencyMs || 0}ms) • Checked: ${lastChecked || "Now"}`
                         }
                       >
                         <span className="relative flex h-2 w-2 shrink-0">
@@ -483,7 +514,7 @@ export function RoyalWelcomeHeroCard({
                               : "text-emerald-100 group-hover:text-white"
                           }`}
                         >
-                          {site.name}
+                          {displaySiteName}
                         </span>
                         {isChecking ? (
                           <span className="text-[9px] px-1 py-0.2 rounded bg-slate-700/70 text-slate-300 font-bold">
@@ -492,9 +523,9 @@ export function RoyalWelcomeHeroCard({
                         ) : isDown ? (
                           <span
                             className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/30 text-rose-200 font-black border border-rose-500/50"
-                            title={downReason || "సర్వర్ రెస్పాండ్ కావడం లేదు"}
+                            title={downReason || tx(isEn, "Server is not responding", "సర్వర్ రెస్పాండ్ కావడం లేదు")}
                           >
-                            🔴 డౌన్{shortReason ? ` · ${shortReason}` : ""}
+                            {tx(isEn, "🔴 Down", "🔴 డౌన్")}{shortReason ? ` · ${shortReason}` : ""}
                           </span>
                         ) : isSlow ? (
                           <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/30 text-amber-200 font-bold">
@@ -521,10 +552,10 @@ export function RoyalWelcomeHeroCard({
                     type="button"
                     onClick={() => setShowAdminModal(true)}
                     className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-950/60 hover:bg-amber-900/90 border border-amber-500/40 hover:border-amber-300 text-amber-300 hover:text-amber-100 text-[10px] font-black tracking-wide shadow-xs transition-all cursor-pointer active:scale-95"
-                    title="లైవ్ వెబ్‌సైట్లను సవరించండి (Admin Only)"
+                    title={tx(isEn, "Edit live websites (Admin Only)", "లైవ్ వెబ్‌సైట్లను సవరించండి (Admin Only)")}
                   >
                     <Settings size={11} className="text-amber-400 animate-spin-slow" />
-                    <span>+ లైవ్ వెబ్సైట్లు మేనేజ్ చేయండి</span>
+                    <span>{tx(isEn, "+ Manage Live Portals", "+ లైవ్ వెబ్సైట్లు మేనేజ్ చేయండి")}</span>
                   </button>
                 )}
               </div>
@@ -619,7 +650,7 @@ export function RoyalWelcomeHeroCard({
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-400" />
               </span>
               <span className="font-semibold text-amber-200 text-xs">
-                పోర్టల్ సమాచారం &amp; తాజా ఉత్తర్వులు లోడ్ అవుతున్నాయి...
+                {tx(isEn, "Loading portal news & latest circulars...", "పోర్టల్ సమాచారం & తాజా ఉత్తర్వులు లోడ్ అవుతున్నాయి...")}
               </span>
             </div>
             <div className="w-full sm:w-40 bg-slate-800 rounded-full h-1 overflow-hidden border border-amber-400/30">
@@ -631,11 +662,15 @@ export function RoyalWelcomeHeroCard({
             <div className="flex items-center gap-2 text-slate-300">
               <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span className="font-medium text-slate-200 text-[11px] sm:text-xs">
-                Telangana &amp; AP e-Panchayat Digital Suite
+                {siteConfig?.heroSuiteTitle || "Telangana & AP e-Panchayat Digital Suite"}
               </span>
               <span className="text-slate-600 hidden sm:inline">•</span>
               <span className="text-[11px] text-amber-300/90 hidden sm:inline font-medium">
-                💻 డిజిటల్ సహాయ వేదిక
+                {tx(
+                  isEn,
+                  siteConfig?.heroTaglineEn || "💻 Digital Support Hub",
+                  siteConfig?.heroTagline || "💻 డిజిటల్ సహాయ వేదిక",
+                )}
               </span>
             </div>
             <div className="flex items-center gap-2">

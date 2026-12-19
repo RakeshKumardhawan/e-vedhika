@@ -8,8 +8,110 @@ import remarkBreaks from "remark-breaks";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize from "rehype-sanitize";
 import { PracticalTutorialsHub } from "./KnowledgeHub";
+import { useSiteLang, tx } from "../utils/i18n";
 
-// Default Static Data
+// Default Static Data (English Default + Telugu Fallback)
+export const DEFAULT_STATIC_CONTENT_EN = {
+  privacy: `### 1. Introduction & Information Collection
+We are committed to protecting the personal privacy of Gram Panchayat Secretaries, e-Panchayat Computer Operators, Technical Assistants, and Citizens visiting **E-Vedhika (https://www.e-vedhika.in/)**.
+* **Account Details (Google Sign-In & Firebase Authentication):** Only when you voluntarily sign in or register do we collect your name, email address, phone number (optional), designation, and district/mandal details.
+* **100% Client-Side File Processing Security:** Excel and PDF files uploaded into DSR Analyzer, Multi-Day Attendance, MAS, Excel Merger, Excel A4 Print, or PDF Compress tools are processed locally inside your browser memory and are not permanently stored on our servers.
+* **Technical Logs:** Standard browser type, device type, and page view metrics may be recorded strictly for cybersecurity and portal performance analysis.
+
+### 2. How We Use Information
+Collected details are used strictly to:
+* Personalize online utilities, community forum threads, and support ticket tracking.
+* Respond to technical issues or suggestions submitted by you.
+* Deliver important portal updates and security notifications.
+
+### 3. Cookies & Google AdSense DART Cookie Policy
+This website uses **Google AdSense** advertisements to support free operations and server costs:
+* Third-party vendors including Google use cookies (such as the **DART Cookie**) to serve ads based on prior visits to this and other websites.
+* Users may opt out of personalized advertising anytime by visiting [Google Ads Settings](https://adssettings.google.com).
+
+### 4. Data Security & User Rights
+We use encrypted security standards via Google Firebase Authentication and Cloud Firestore (SSL/TLS Encryption & Firestore Security Rules). We never sell or misuse your personal details. You can request account updates or deletion anytime via **support@e-vedhika.in**.`,
+
+  terms: `### 1. Acceptance of Terms
+By accessing **E-Vedhika (https://www.e-vedhika.in/)** and using its online tools, you agree to comply with the following Terms & Conditions.
+
+### 2. Independent Non-Governmental Status
+* E-Vedhika is an **Independent Private Technical & Educational Utility Portal** built to assist field-level Panchayat staff and citizens.
+* It is NOT an official website of the Government of Telangana, Government of Andhra Pradesh, Panchayat Raj Department, or NIC.
+
+### 3. User Conduct & Content Moderation
+* Online utilities (DSR Analyzer, Multi-Day Attendance, GPDP Planning, Farmer Registry, Excel Print, PDF Compress) are designed solely to simplify office administrative workflows.
+* Public posts or issues submitted by users enter a **Pending Admin Review** queue and are published only after verification.
+* Posting unlawful content, abusive remarks, fabricated government orders, or private third-party data is strictly prohibited.
+
+### 4. Intellectual Property
+Custom software code, analyzer algorithms, tutorials, and UI designs belong to **E-Vedhika**. Government Orders (GOs) and Acts remain in the public domain belonging to their respective departments.`,
+
+  disclaimer: `### 1. Non-Governmental Independent Platform Disclaimer
+**E-Vedhika (https://www.e-vedhika.in/)** is an independent technical knowledge and online utility portal. It has no official affiliation with the Central Government, State Governments of Telangana or Andhra Pradesh, or the Department of Panchayat Raj & Rural Development.
+
+### 2. Accuracy & Official Verification
+* Government Orders (GOs), PR Act summaries, UBD/DSC troubleshooting guides, and updates are provided strictly for educational awareness and quick reference.
+* Always cross-check original Gazettes and official portals (**epanchayat.telangana.gov.in**, **ubd.telangana.gov.in**, **egramswaraj.gov.in**, **goir.telangana.gov.in**) before taking official, financial, or statutory decisions.
+
+### 3. Use of Tools & Drivers
+* Operators and Secretaries should verify auto-generated reports against raw source data before submitting to higher authorities.
+* E-Vedhika holds no responsibility for external government portal content or downtime.`,
+
+  cookies: `### 1. What Are Cookies?
+Cookies are small text files stored in your computer or mobile browser when visiting websites. They help preserve login sessions and site preferences.
+
+### 2. How E-Vedhika Uses Cookies
+* **Essential & Authentication Cookies:** Used to keep your Firebase Google Sign-In session secure and remember text zoom/language preferences.
+* **Advertising Cookies (Google AdSense & DoubleClick DART Cookies):** Used by Google AdSense to serve relevant ads.
+
+### 3. Managing & Disabling Cookies
+You can clear or block cookies anytime from your browser settings (Chrome / Edge / Firefox -> Privacy & Security -> Cookies).`,
+
+  editorial: `### 1. Editorial Mission & Core Values
+Every technical tutorial, GO summary, and Gram Panchayat guide published on **E-Vedhika** is crafted to deliver practical, actionable solutions for field employees and citizens.
+
+### 2. Source Verification
+* We never publish speculative GO numbers or unverified circulars.
+* Official orders and statutory information are sourced strictly from verified portals (GOIR Telangana, e-Panchayat, eGramSwaraj, CRS/UBD) and explained clearly.
+* We maintain a clear boundary between statutory rules and independent troubleshooting tips.
+
+### 3. AI Assistance & Human Editorial Verification Policy
+* While AI tools may assist with formatting or translation, every technical tutorial is tested on real computers and verified by **Human Editorial Reviewers** before publishing.
+* User submissions go through Admin Moderation before public visibility.
+
+### 4. Corrections & Update Policy
+Tutorials are regularly updated whenever government portals or driver versions change, marked with a **Last Verified Date**. Report any correction to **support@e-vedhika.in** for review within 24 hours.`,
+
+  about: `### 🌟 Why Was E-Vedhika Started?
+Gram Panchayat Secretaries and e-Panchayat Computer Operators work across multiple portals daily (Mana Panchayati, UBD, eGramSwaraj, House Tax, Farmer Registry). To eliminate manual repetition, DSR formatting overhead, large Excel printing issues, and UBD DSC signing/Java/Edge IE Mode hurdles, **E-Vedhika** was created with the vision: **"All Problems One Solution at One Place"**.
+
+### 👥 Who Is This Portal Built For?
+* **Panchayat Secretaries:** Daily DSR workflows, Birth/Death (UBD) references, GPDP budget planning, PR Act 2018 guides, and office formats.
+* **e-Panchayat Computer Operators:** DSR Analyzer, Multi-Day Attendance, MAS Report, Excel Merger, Excel A4 Print, PDF Studio, and DSC/Java troubleshooting.
+* **Technical Assistants, Sarpanches & Staff:** GPDP plans, GOs, and Panchayat record guides.
+* **Citizens:** Birth/Death application guides, House Tax rules, blank application forms, and emergency helplines.
+
+### 🛠️ Key Tools & Services
+1. **Digital Workspace Tools:** Daily DSR Analyzer, Multi-Day Attendance Consolidator, Monthly Activity (MAS) Formatter, Multi-File Excel Merger, GPDP Budget Allocation Tool, Farmer Registry Verification, Smart Excel A4 Printer, and 10-in-1 Client-Side PDF Studio.
+2. **UBD & DSC Technical Knowledge Hub:** Telangana & AP UBD portal workflows, WatchData ProxKey, HYP2003/ePass2003 setup, Java 32-bit, and Microsoft Edge IE Mode 11-point practical tutorials.
+3. **GOs, Formats & PR Act Guide:** Telangana Panchayat Raj Act 2018 bilingual guide and downloadable office formats library.
+
+### 👨‍💻 Founder & Developer
+Hello! I am **Rakesh Kumar Dhawan**. Working on the ground as an e-Panchayat Computer Operator and experiencing daily administrative and technical bottlenecks firsthand, I built E-Vedhika to save time for fellow operators and Panchayat Secretaries.
+
+### ⚖️ Non-Governmental Transparency Notice
+**E-Vedhika (https://www.e-vedhika.in/)** is strictly an independent technical and educational utility website and not an official government portal.`,
+
+  contact: `If you have questions, suggestions, or technical support requests regarding **E-Vedhika**, UBD/DSC guides, or workspace tools, reach us through the channels below or via the **Contact Form**:
+
+* **Official Support Helpdesk:** [support@e-vedhika.in](mailto:support@e-vedhika.in)
+* **Alternate Support Email:** [evedhikasupport@gmail.com](mailto:evedhikasupport@gmail.com)
+* **WhatsApp / Phone Helpdesk:** +91 99854 02310
+* **Telegram Support Bot:** [@e_vedhika_alerts_bot](https://t.me/e_vedhika_alerts_bot)
+* **Working Hours:** Monday to Saturday (09:30 AM – 06:30 PM IST)`
+};
+
 export const DEFAULT_STATIC_CONTENT = {
   privacy: `### 1. పరిచయం & సమాచార సేకరణ (Introduction & Information Collection)
 **ఈ-వేదిక (E-Vedhika - https://www.e-vedhika.in/)** పోర్టల్‌ను సందర్శించే గ్రామ పంచాయతీ కార్యదర్శులు, ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు, టెక్నికల్ అసిస్టెంట్లు మరియు సామాన్య పౌరుల వ్యక్తిగత గోప్యతను రక్షించడానికి మేము పూర్తిగా కట్టుబడి ఉన్నాము.
@@ -112,8 +214,14 @@ export const DEFAULT_STATIC_CONTENT = {
 };
 
 export function useStaticPageContent(pageKey: keyof typeof DEFAULT_STATIC_CONTENT) {
-  const [content, setContent] = useState<string>(DEFAULT_STATIC_CONTENT[pageKey]);
+  const { isEn } = useSiteLang();
+  const defaultText = isEn ? DEFAULT_STATIC_CONTENT_EN[pageKey] : DEFAULT_STATIC_CONTENT[pageKey];
+  const [content, setContent] = useState<string>(defaultText);
   const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    setContent(isEn ? DEFAULT_STATIC_CONTENT_EN[pageKey] : DEFAULT_STATIC_CONTENT[pageKey]);
+  }, [pageKey, isEn]);
 
   useEffect(() => {
     let isMounted = true;
@@ -123,7 +231,12 @@ export function useStaticPageContent(pageKey: keyof typeof DEFAULT_STATIC_CONTEN
         const snap = await getDoc(docRef);
         if (snap.exists() && isMounted) {
           const data = snap.data();
-          if (data && data[pageKey] && String(data[pageKey]).trim().length > 80) {
+          const enKey = `${pageKey}_en`;
+          if (isEn) {
+            if (data && data[enKey] && String(data[enKey]).trim().length > 80) {
+              setContent(data[enKey]);
+            }
+          } else if (data && data[pageKey] && String(data[pageKey]).trim().length > 80) {
             setContent(data[pageKey]);
           }
         }
@@ -137,7 +250,7 @@ export function useStaticPageContent(pageKey: keyof typeof DEFAULT_STATIC_CONTEN
     return () => {
       isMounted = false;
     };
-  }, [pageKey]);
+  }, [pageKey, isEn]);
 
   return { content, loading };
 }
@@ -154,6 +267,7 @@ const PageWrapper = ({
   children: React.ReactNode;
 }) => {
   const navigate = useNavigate();
+  const { isEn } = useSiteLang();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -168,7 +282,7 @@ const PageWrapper = ({
             onClick={() => navigate("/")}
             className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all mb-6 cursor-pointer"
           >
-            <ArrowLeft size={16} /> హోమ్ పేజీకి వెళ్ళండి (Back to Home)
+            <ArrowLeft size={16} /> {tx(isEn, "Back to Home", "హోమ్ పేజీకి వెళ్ళండి (Back to Home)")}
           </button>
           <div className="flex items-center gap-4">
             <div className="p-3 bg-white/10 rounded-2xl backdrop-blur-sm">
@@ -197,11 +311,12 @@ const PageWrapper = ({
 };
 
 const MarkdownRenderer = ({ content, loading }: { content: string; loading: boolean }) => {
+  const { isEn } = useSiteLang();
   if (loading) {
     return (
       <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
         <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs font-bold uppercase tracking-wider">లోడ్ అవుతోంది (Loading...)</span>
+        <span className="text-xs font-bold uppercase tracking-wider">{tx(isEn, "Loading...", "లోడ్ అవుతోంది (Loading...)")}</span>
       </div>
     );
   }
@@ -230,10 +345,11 @@ const MarkdownRenderer = ({ content, loading }: { content: string; loading: bool
 
 export function PrivacyPolicyPage() {
   const { content, loading } = useStaticPageContent("privacy");
+  const { isEn } = useSiteLang();
   return (
     <PageWrapper
-      title="గోప్యతా విధానం (Privacy Policy)"
-      subtitle="E-Vedhika యూజర్ డేటా భద్రత, బ్రౌజర్-సైడ్ ఫైల్ ప్రాసెసింగ్ మరియు Google AdSense కుకీ నిబంధనలు"
+      title={isEn ? "Privacy Policy" : "గోప్యతా విధానం (Privacy Policy)"}
+      subtitle={isEn ? "E-Vedhika user data safety, client-side processing, and Google AdSense cookie rules" : "E-Vedhika యూజర్ డేటా భద్రత, బ్రౌజర్-సైడ్ ఫైల్ ప్రాసెసింగ్ మరియు Google AdSense కుకీ నిబంధనలు"}
       icon={Shield}
     >
       <MarkdownRenderer content={content} loading={loading} />
@@ -243,10 +359,11 @@ export function PrivacyPolicyPage() {
 
 export function TermsPage() {
   const { content, loading } = useStaticPageContent("terms");
+  const { isEn } = useSiteLang();
   return (
     <PageWrapper
-      title="నిబంధనలు & షరతులు (Terms & Conditions)"
-      subtitle="E-Vedhika పోర్టల్ మరియు ఆన్‌లైన్ టూల్స్ వినియోగ నియమాలు"
+      title={isEn ? "Terms & Conditions" : "నిబంధనలు & షరతులు (Terms & Conditions)"}
+      subtitle={isEn ? "Usage guidelines for E-Vedhika portal and online utilities" : "E-Vedhika పోర్టల్ మరియు ఆన్‌లైన్ టూల్స్ వినియోగ నియమాలు"}
       icon={FileText}
     >
       <MarkdownRenderer content={content} loading={loading} />
@@ -256,10 +373,11 @@ export function TermsPage() {
 
 export function DisclaimerPage() {
   const { content, loading } = useStaticPageContent("disclaimer");
+  const { isEn } = useSiteLang();
   return (
     <PageWrapper
-      title="బాధ్యతా రాహిత్య ప్రకటన (Non-Governmental Disclaimer)"
-      subtitle="E-Vedhika స్వతంత్ర వేదిక హోదా మరియు అధికారిక ప్రభుత్వ సమాచార నిర్ధారణ ప్రకటన"
+      title={isEn ? "Non-Governmental Disclaimer" : "బాధ్యతా రాహిత్య ప్రకటన (Non-Governmental Disclaimer)"}
+      subtitle={isEn ? "E-Vedhika independent platform status and official information verification notice" : "E-Vedhika స్వతంత్ర వేదిక హోదా మరియు అధికారిక ప్రభుత్వ సమాచార నిర్ధారణ ప్రకటన"}
       icon={Shield}
     >
       <MarkdownRenderer content={content} loading={loading} />
@@ -269,10 +387,11 @@ export function DisclaimerPage() {
 
 export function CookiePolicyPage() {
   const { content, loading } = useStaticPageContent("cookies");
+  const { isEn } = useSiteLang();
   return (
     <PageWrapper
-      title="కుకీ విధానం (Cookie Policy)"
-      subtitle="E-Vedhika కుకీల వినియోగం, Firebase Auth మరియు Google AdSense DART కుకీల సమాచారం"
+      title={isEn ? "Cookie Policy" : "కుకీ విధానం (Cookie Policy)"}
+      subtitle={isEn ? "How E-Vedhika uses cookies, Firebase Auth sessions, and Google AdSense DART cookies" : "E-Vedhika కుకీల వినియోగం, Firebase Auth మరియు Google AdSense DART కుకీల సమాచారం"}
       icon={FileText}
     >
       <MarkdownRenderer content={content} loading={loading} />
@@ -282,10 +401,11 @@ export function CookiePolicyPage() {
 
 export function EditorialPolicyPage() {
   const { content, loading } = useStaticPageContent("editorial");
+  const { isEn } = useSiteLang();
   return (
     <PageWrapper
-      title="ఎడిటోరియల్ పాలసీ (Editorial & Verification Policy)"
-      subtitle="E-Vedhika కంటెంట్ నాణ్యతా ప్రమాణాలు, ప్రామాణిక వనరుల పరిశీలన మరియు మానవ సంపాదకీయ ధృవీకరణ"
+      title={isEn ? "Editorial & Verification Policy" : "ఎడిటోరియల్ పాలసీ (Editorial & Verification Policy)"}
+      subtitle={isEn ? "E-Vedhika content quality standards, source verification, and human editorial review" : "E-Vedhika కంటెంట్ నాణ్యతా ప్రమాణాలు, ప్రామాణిక వనరుల పరిశీలన మరియు మానవ సంపాదకీయ ధృవీకరణ"}
       icon={FileText}
     >
       <MarkdownRenderer content={content} loading={loading} />
@@ -295,9 +415,10 @@ export function EditorialPolicyPage() {
 
 export function AboutPage({ landingPageData }: { landingPageData?: any }) {
   const { content, loading } = useStaticPageContent("about");
+  const { isEn } = useSiteLang();
   return (
     <PageWrapper
-      title="మా గురించి (About E-Vedhika)"
+      title={isEn ? "About E-Vedhika" : "మా గురించి (About E-Vedhika)"}
       subtitle="E-Vedhika - All Problems One Solution at One Place (Digital Governance & e-Panchayat Utility Portal)"
       icon={Info}
     >
@@ -305,7 +426,7 @@ export function AboutPage({ landingPageData }: { landingPageData?: any }) {
       {landingPageData && (landingPageData.heroTitle || landingPageData.aboutText) && (
         <section className="mt-6 pt-6 border-t border-slate-200 space-y-2">
           <h2 className="text-lg font-bold text-slate-900">
-            {landingPageData.heroTitle || "పోర్టల్ విశేషాలు"}
+            {landingPageData.heroTitle || (isEn ? "Portal Highlights" : "పోర్టల్ విశేషాలు")}
           </h2>
           {landingPageData.aboutText && <p className="text-slate-600">{landingPageData.aboutText}</p>}
         </section>
@@ -316,6 +437,7 @@ export function AboutPage({ landingPageData }: { landingPageData?: any }) {
 
 export function ContactPage() {
   const { content, loading } = useStaticPageContent("contact");
+  const { isEn } = useSiteLang();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -333,19 +455,19 @@ export function ContactPage() {
     }
     const lastSub = Number(sessionStorage.getItem("ev_contact_ts") || "0");
     if (Date.now() - lastSub < 15000) {
-      setErrorMsg("దయచేసి మరో 15 సెకన్ల తర్వాత మళ్ళీ సందేశం పంపండి.");
+      setErrorMsg(isEn ? "Please wait 15 seconds before sending another message." : "దయచేసి మరో 15 సెకన్ల తర్వాత మళ్ళీ సందేశం పంపండి.");
       setSubmitStatus("error");
       return;
     }
     if (!name.trim() || !email.trim() || !subject.trim() || !message.trim()) {
-      setErrorMsg("దయచేసి అన్ని వివరాలను (పేరు, ఇమెయిల్, విషయం, సందేశం) నింపండి.");
+      setErrorMsg(isEn ? "Please fill in all fields (Name, Email, Subject, Message)." : "దయచేసి అన్ని వివరాలను (పేరు, ఇమెయిల్, విషయం, సందేశం) నింపండి.");
       setSubmitStatus("error");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email.trim())) {
-      setErrorMsg("దయచేసి చెల్లుబాటు అయ్యే ఇమెయిల్ చిరునామాను (Valid Email Address) నమోదు చేయండి.");
+      setErrorMsg(isEn ? "Please enter a valid email address." : "దయచేసి చెల్లుబాటు అయ్యే ఇమెయిల్ చిరునామాను (Valid Email Address) నమోదు చేయండి.");
       setSubmitStatus("error");
       return;
     }
@@ -385,7 +507,7 @@ export function ContactPage() {
       setMessage("");
     } catch (err: any) {
       console.error("Contact form submission error:", err);
-      setErrorMsg("సందేశం పంపడంలో సాంకేతిక లోపం ఏర్పడింది. దయచేసి support@e-vedhika.in కు నేరుగా ఇమెయిల్ చేయండి.");
+      setErrorMsg(isEn ? "Technical error sending message. Please email support@e-vedhika.in directly." : "సందేశం పంపడంలో సాంకేతిక లోపం ఏర్పడింది. దయచేసి support@e-vedhika.in కు నేరుగా ఇమెయిల్ చేయండి.");
       setSubmitStatus("error");
     } finally {
       setSubmitting(false);
@@ -394,8 +516,8 @@ export function ContactPage() {
 
   return (
     <PageWrapper
-      title="మమ్మల్ని సంప్రదించండి (Contact Us & Technical Helpdesk)"
-      subtitle="సహాయం, సాంకేతిక సందేహాలు, సవరణలు మరియు సూచనల కోసం E-Vedhika సపోర్ట్ విభాగం"
+      title={isEn ? "Contact Us & Technical Helpdesk" : "మమ్మల్ని సంప్రదించండి (Contact Us & Technical Helpdesk)"}
+      subtitle={isEn ? "E-Vedhika Support Desk for technical queries, corrections, and suggestions" : "సహాయం, సాంకేతిక సందేహాలు, సవరణలు మరియు సూచనల కోసం E-Vedhika సపోర్ట్ విభాగం"}
       icon={Mail}
     >
       <MarkdownRenderer content={content} loading={loading} />
@@ -405,7 +527,7 @@ export function ContactPage() {
         <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-start gap-3">
           <Mail className="text-blue-600 shrink-0 mt-0.5" size={20} />
           <div>
-            <h3 className="text-xs font-black uppercase tracking-wider text-blue-950">ఇమెయిల్ హెల్ప్‌డెస్క్</h3>
+            <h3 className="text-xs font-black uppercase tracking-wider text-blue-950">{tx(isEn, "Email Helpdesk", "ఇమెయిల్ హెల్ప్‌డెస్క్")}</h3>
             <a href="mailto:support@e-vedhika.in" className="text-xs font-bold text-blue-700 underline block mt-1">
               support@e-vedhika.in
             </a>
@@ -417,7 +539,7 @@ export function ContactPage() {
         <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex items-start gap-3">
           <Phone className="text-emerald-600 shrink-0 mt-0.5" size={20} />
           <div>
-            <h3 className="text-xs font-black uppercase tracking-wider text-emerald-950">వాట్సాప్ & టెలిగ్రామ్</h3>
+            <h3 className="text-xs font-black uppercase tracking-wider text-emerald-950">{tx(isEn, "WhatsApp & Telegram", "వాట్సాప్ & టెలిగ్రామ్")}</h3>
             <p className="text-xs font-bold text-emerald-800 mt-1">+91 99854 02310</p>
             <a
               href="https://t.me/e_vedhika_alerts_bot"
@@ -432,8 +554,8 @@ export function ContactPage() {
         <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 flex items-start gap-3">
           <Clock className="text-amber-600 shrink-0 mt-0.5" size={20} />
           <div>
-            <h3 className="text-xs font-black uppercase tracking-wider text-amber-950">సపోర్ట్ పని వేళలు</h3>
-            <p className="text-xs font-bold text-amber-900 mt-1">సోమవారం – శనివారం</p>
+            <h3 className="text-xs font-black uppercase tracking-wider text-amber-950">{tx(isEn, "Support Hours", "సపోర్ట్ పని వేళలు")}</h3>
+            <p className="text-xs font-bold text-amber-900 mt-1">{tx(isEn, "Monday – Saturday", "సోమవారం – శనివారం")}</p>
             <p className="text-[11px] font-semibold text-slate-600">09:30 AM – 06:30 PM (IST)</p>
           </div>
         </div>
@@ -448,10 +570,14 @@ export function ContactPage() {
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black text-slate-900">
-                సంప్రదింపు ఫారమ్ (Send Us a Message)
+                {tx(isEn, "Send Us a Message", "సంప్రదింపు ఫారమ్ (Send Us a Message)")}
               </h2>
               <p className="text-xs text-slate-500 font-semibold">
-                మీ సాంకేతిక సందేహాలు, అభిప్రాయాలు లేదా సవరణ సూచనలను ఇక్కడ నేరుగా పంపండి (24 గంటల్లోపు సమాధానం ఇవ్వబడుతుంది).
+                {tx(
+                  isEn,
+                  "Send your technical questions, feedback, or correction requests directly here (replies within 24 hours).",
+                  "మీ సాంకేతిక సందేహాలు, అభిప్రాయాలు లేదా సవరణ సూచనలను ఇక్కడ నేరుగా పంపండి (24 గంటల్లోపు సమాధానం ఇవ్వబడుతుంది)."
+                )}
               </p>
             </div>
           </div>
@@ -460,9 +586,9 @@ export function ContactPage() {
             <div className="my-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start gap-3">
               <CheckCircle2 className="text-emerald-600 shrink-0 mt-0.5" size={20} />
               <div className="text-xs sm:text-sm">
-                <p className="font-black">ధన్యవాదాలు! మీ సందేశం విజయవంతంగా నమోదు చేయబడింది.</p>
+                <p className="font-black">{tx(isEn, "Thank you! Your message has been received.", "ధన్యవాదాలు! మీ సందేశం విజయవంతంగా నమోదు చేయబడింది.")}</p>
                 <p className="font-medium mt-0.5">
-                  మా సపోర్ట్ బృందం మీ సందేశాన్ని పరిశీలించి, మీరు అందించిన ఇమెయిల్ చిరునామాకు త్వరలో సమాధానం పంపుతుంది.
+                  {tx(isEn, "Our support team will review your request and reply to your email shortly.", "మా సపోర్ట్ బృందం మీ సందేశాన్ని పరిశీలించి, మీరు అందించిన ఇమెయిల్ చిరునామాకు త్వరలో సమాధానం పంపుతుంది.")}
                 </p>
               </div>
             </div>
@@ -490,20 +616,20 @@ export function ContactPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-black text-slate-700 mb-1.5">
-                  1. పేరు (Your Name) <span className="text-rose-500">*</span>
+                  {tx(isEn, "1. Your Name", "1. పేరు (Your Name)")} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="మీ పూర్తి పేరు టైప్ చేయండి"
+                  placeholder={isEn ? "Enter your full name" : "మీ పూర్తి పేరు టైప్ చేయండి"}
                   className="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-600"
                 />
               </div>
               <div>
                 <label className="block text-xs font-black text-slate-700 mb-1.5">
-                  2. ఇమెయిల్ (Email Address) <span className="text-rose-500">*</span>
+                  {tx(isEn, "2. Email Address", "2. ఇమెయిల్ (Email Address)")} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="email"
@@ -518,28 +644,28 @@ export function ContactPage() {
 
             <div>
               <label className="block text-xs font-black text-slate-700 mb-1.5">
-                3. విషయం (Subject) <span className="text-rose-500">*</span>
+                {tx(isEn, "3. Subject", "3. విషయం (Subject)")} <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                placeholder="ఉదా: UBD DSC Signer సమస్య / DSR Analyzer సందేహం / వెబ్‌సైట్ సూచన"
+                placeholder={isEn ? "e.g., UBD DSC Signer Issue / DSR Analyzer Help / Portal Feedback" : "ఉదా: UBD DSC Signer సమస్య / DSR Analyzer సందేహం / వెబ్‌సైట్ సూచన"}
                 className="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-600"
               />
             </div>
 
             <div>
               <label className="block text-xs font-black text-slate-700 mb-1.5">
-                4. సందేశం (Message) <span className="text-rose-500">*</span>
+                {tx(isEn, "4. Message", "4. సందేశం (Message)")} <span className="text-rose-500">*</span>
               </label>
               <textarea
                 rows={4}
                 required
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="మీ సమస్య లేదా సూచన వివరాలను ఇక్కడ స్పష్టంగా రాయండి..."
+                placeholder={isEn ? "Describe your issue or suggestion clearly here..." : "మీ సమస్య లేదా సూచన వివరాలను ఇక్కడ స్పష్టంగా రాయండి..."}
                 className="w-full px-4 py-3 rounded-xl bg-white border border-slate-300 text-sm font-medium text-slate-900 focus:outline-none focus:border-blue-600 resize-y"
               />
             </div>
@@ -550,7 +676,7 @@ export function ContactPage() {
               className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#00609C] hover:bg-[#0d3b66] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-md transition-all cursor-pointer disabled:opacity-60"
             >
               <Send size={16} />
-              <span>{submitting ? "పంపబడుతోంది (Sending...)" : "సందేశం పంపండి (Submit Message)"}</span>
+              <span>{submitting ? tx(isEn, "Sending...", "పంపబడుతోంది (Sending...)") : tx(isEn, "Submit Message", "సందేశం పంపండి (Submit Message)")}</span>
             </button>
           </form>
         </div>
@@ -561,6 +687,7 @@ export function ContactPage() {
 
 export function SitemapContent({ onNavigate }: { onNavigate?: () => void }) {
   const navigate = useNavigate();
+  const { isEn } = useSiteLang();
 
   const handleNav = (path: string) => {
     navigate(path);
@@ -569,46 +696,46 @@ export function SitemapContent({ onNavigate }: { onNavigate?: () => void }) {
 
   const sections = [
     {
-      title: "1. ప్రధాన పబ్లిక్ పేజీలు (Main Portal Pages)",
+      title: isEn ? "1. Main Portal Pages" : "1. ప్రధాన పబ్లిక్ పేజీలు (Main Portal Pages)",
       links: [
-        { name: "హోమ్ పేజీ & తాజా అప్‌డేట్స్ (Home)", path: "/" },
-        { name: "మన పంచాయతీ డిజిటల్ వర్క్‌స్పేస్ (Workspace)", path: "/workspace" },
-        { name: "ప్రభుత్వ జీవోలు & ఆఫీస్ ఫార్మాట్లు (GOs & Formats)", path: "/gos_formats" },
-        { name: "సాఫ్ట్‌వేర్ & డ్రైవర్స్ హబ్ (Software Hub)", path: "/software_hub" },
-        { name: "UBD లైవ్ ట్రాకర్ & ఆఫీస్ కోడ్ డైరెక్టరీ (UBD Tracker)", path: "/ubd_tracker" },
-        { name: "రైతు రిజిస్ట్రీ ల్యాండ్ వెరిఫికేషన్ (Farmer Registry)", path: "/farmer_registry" },
-        { name: "ముఖ్యమైన ప్రభుత్వ పోర్టల్ లింకులు (Useful Links)", path: "/useful_links" },
-        { name: "అత్యవసర హెల్ప్‌లైన్ నంబర్లు (Emergency Contacts)", path: "/priority_services/emergency" },
-        { name: "సూచనలు & టెక్నికల్ హెల్ప్‌డెస్క్ (Suggestions)", path: "/suggestions" },
-        { name: "సిస్టమ్ అప్‌డేట్స్ చరిత్ర (Changelog)", path: "/changelog" },
+        { name: isEn ? "Home & Recent Updates" : "హోమ్ పేజీ & తాజా అప్‌డేట్స్ (Home)", path: "/" },
+        { name: isEn ? "Mana Panchayath Digital Workspace" : "మన పంచాయతీ డిజిటల్ వర్క్‌స్పేస్ (Workspace)", path: "/workspace" },
+        { name: isEn ? "Government Orders & Official Formats" : "ప్రభుత్వ జీవోలు & ఆఫీస్ ఫార్మాట్లు (GOs & Formats)", path: "/gos_formats" },
+        { name: isEn ? "Software & Drivers Hub" : "సాఫ్ట్‌వేర్ & డ్రైవర్స్ హబ్ (Software Hub)", path: "/software_hub" },
+        { name: isEn ? "UBD Live Tracker & Office Directory" : "UBD లైవ్ ట్రాకర్ & ఆఫీస్ కోడ్ డైరెక్టరీ (UBD Tracker)", path: "/ubd_tracker" },
+        { name: isEn ? "Farmer Registry Live Verification" : "రైతు రిజిస్ట్రీ ల్యాండ్ వెరిఫికేషన్ (Farmer Registry)", path: "/farmer_registry" },
+        { name: isEn ? "Useful Portal Links" : "ముఖ్యమైన ప్రభుత్వ పోర్టల్ లింకులు (Useful Links)", path: "/useful_links" },
+        { name: isEn ? "Emergency Helplines" : "అత్యవసర హెల్ప్‌లైన్ నంబర్లు (Emergency Contacts)", path: "/priority_services/emergency" },
+        { name: isEn ? "Suggestions & Technical Helpdesk" : "సూచనలు & టెక్నికల్ హెల్ప్‌డెస్క్ (Suggestions)", path: "/suggestions" },
+        { name: isEn ? "System Changelog & Updates" : "సిస్టమ్ అప్‌డేట్స్ చరిత్ర (Changelog)", path: "/changelog" },
       ]
     },
     {
-      title: "2. ఆన్‌లైన్ టూల్స్ & టెక్నికల్ నాలెడ్జ్ హబ్ (Workspace Tools & Guides)",
+      title: isEn ? "2. Online Workspace Tools & Technical Guides" : "2. ఆన్‌లైన్ టూల్స్ & టెక్నికల్ నాలెడ్జ్ హబ్ (Workspace Tools & Guides)",
       links: [
-        { name: "డైలీ DSR & హాజరు అనలైజర్ (Daily DSR Analyzer)", path: "/workspace/dsr" },
-        { name: "మల్టీ-డే హాజరు విశ్లేషణ (Multi-Day Attendance)", path: "/workspace/multiday" },
-        { name: "డిజిటల్ ట్రైనింగ్ & 11-అంశాల ట్యుటోరియల్స్ (Digital Training)", path: "/workspace/training" },
-        { name: "తెలంగాణ పంచాయతీరాజ్ చట్టం 2018 గైడ్ (Knowledge Hub)", path: "/workspace/pract" },
-        { name: "మాసాంతపు యాక్టివిటీ రిపోర్ట్ (Monthly Activity MAS)", path: "/workspace/monthly-activity" },
-        { name: "మల్టీ-ఫైల్ ఎక్సెల్ మెర్జర్ (Excel File Merger)", path: "/workspace/excel-merge" },
-        { name: "GPDP బడ్జెట్ కేటాయింపు టూల్ (GPDP Planning)", path: "/workspace/gpdp-planning" },
-        { name: "ఎక్సెల్ A4 ప్రింట్ ఫార్మాటర్ (Excel A4 Print)", path: "/excel_print" },
-        { name: "ఆన్‌లైన్ PDF కంప్రెసర్ (PDF Compress)", path: "/pdf_compress" },
-        { name: "UBD, DSC, ProxKey & Edge IE Mode ట్రబుల్‌షూటింగ్ గైడ్", path: "/ubd-settings-dsk-issues" },
+        { name: isEn ? "Daily DSR & Attendance Analyzer" : "డైలీ DSR & హాజరు అనలైజర్ (Daily DSR Analyzer)", path: "/workspace/dsr" },
+        { name: isEn ? "Multi-Day Attendance Consolidator" : "మల్టీ-డే హాజరు విశ్లేషణ (Multi-Day Attendance)", path: "/workspace/multiday" },
+        { name: isEn ? "Digital Training & 11-Point Tutorials" : "డిజిటల్ ట్రైనింగ్ & 11-అంశాల ట్యుటోరియల్స్ (Digital Training)", path: "/workspace/training" },
+        { name: isEn ? "Telangana PR Act 2018 Guide (Knowledge Hub)" : "తెలంగాణ పంచాయతీరాజ్ చట్టం 2018 గైడ్ (Knowledge Hub)", path: "/workspace/pract" },
+        { name: isEn ? "Monthly Activity Sheet (MAS) Report" : "మాసాంతపు యాక్టివిటీ రిపోర్ట్ (Monthly Activity MAS)", path: "/workspace/monthly-activity" },
+        { name: isEn ? "Multi-File Excel Merger" : "మల్టీ-ఫైల్ ఎక్సెల్ మెర్జర్ (Excel File Merger)", path: "/workspace/excel-merge" },
+        { name: isEn ? "GPDP Budget Allocation Tool" : "GPDP బడ్జెట్ కేటాయింపు టూల్ (GPDP Planning)", path: "/workspace/gpdp-planning" },
+        { name: isEn ? "Smart Excel A4 Print Formatter" : "ఎక్సెల్ A4 ప్రింట్ ఫార్మాటర్ (Excel A4 Print)", path: "/excel_print" },
+        { name: isEn ? "Client-Side PDF Studio & Compressor" : "ఆన్‌లైన్ PDF కంప్రెసర్ (PDF Compress)", path: "/pdf_compress" },
+        { name: isEn ? "UBD, DSC, ProxKey & Edge IE Mode Troubleshooting" : "UBD, DSC, ProxKey & Edge IE Mode ట్రబుల్‌షూటింగ్ గైడ్", path: "/ubd-settings-dsk-issues" },
       ]
     },
     {
-      title: "3. విధానాలు, పారదర్శకత & సహాయం (Policies & Transparency)",
+      title: isEn ? "3. Policies, Transparency & Legal" : "3. విధానాలు, పారదర్శకత & సహాయం (Policies & Transparency)",
       links: [
-        { name: "మా గురించి (About Us)", path: "/about" },
-        { name: "మమ్మల్ని సంప్రదించండి & Contact Form (Contact Us)", path: "/contact" },
-        { name: "గోప్యతా విధానం (Privacy Policy)", path: "/privacy" },
-        { name: "నిబంధనలు & షరతులు (Terms & Conditions)", path: "/terms" },
-        { name: "బాధ్యతా రాహిత్య ప్రకటన (Disclaimer)", path: "/disclaimer" },
-        { name: "కుకీ విధానం (Cookie Policy)", path: "/cookie-policy" },
-        { name: "ఎడిటోరియల్ పాలసీ (Editorial Policy)", path: "/editorial-policy" },
-        { name: "సైట్‌మ్యాప్ డైరెక్టరీ (Sitemap)", path: "/sitemap" },
+        { name: isEn ? "About Us" : "మా గురించి (About Us)", path: "/about" },
+        { name: isEn ? "Contact Us & Support Form" : "మమ్మల్ని సంప్రదించండి & Contact Form (Contact Us)", path: "/contact" },
+        { name: isEn ? "Privacy Policy" : "గోప్యతా విధానం (Privacy Policy)", path: "/privacy" },
+        { name: isEn ? "Terms & Conditions" : "నిబంధనలు & షరతులు (Terms & Conditions)", path: "/terms" },
+        { name: isEn ? "Non-Governmental Disclaimer" : "బాధ్యతా రాహిత్య ప్రకటన (Disclaimer)", path: "/disclaimer" },
+        { name: isEn ? "Cookie Policy" : "కుకీ విధానం (Cookie Policy)", path: "/cookie-policy" },
+        { name: isEn ? "Editorial & Verification Policy" : "ఎడిటోరియల్ పాలసీ (Editorial Policy)", path: "/editorial-policy" },
+        { name: isEn ? "Sitemap Directory" : "సైట్‌మ్యాప్ డైరెక్టరీ (Sitemap)", path: "/sitemap" },
       ]
     }
   ];
@@ -616,7 +743,11 @@ export function SitemapContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="space-y-8">
       <p className="text-slate-600 text-sm sm:text-base">
-        <strong>ఈ-వేదిక (E-Vedhika)</strong> పోర్టల్‌లోని అన్ని పబ్లిక్ పేజీలు, ఆన్‌లైన్ వర్క్‌స్పేస్ టూల్స్, ప్రాక్టికల్ ట్యుటోరియల్స్ మరియు చట్టబద్ధమైన పాలసీ పేజీల పూర్తి జాబితా క్రింద ఇవ్వబడింది:
+        {tx(
+          isEn,
+          <>Complete directory of all public pages, workspace utilities, practical tutorials, and legal policy pages on <strong>E-Vedhika</strong>:</>,
+          <><strong>ఈ-వేదిక (E-Vedhika)</strong> పోర్టల్‌లోని అన్ని పబ్లిక్ పేజీలు, ఆన్‌లైన్ వర్క్‌స్పేస్ టూల్స్, ప్రాక్టికల్ ట్యుటోరియల్స్ మరియు చట్టబద్ధమైన పాలసీ పేజీల పూర్తి జాబితా క్రింద ఇవ్వబడింది:</>
+        )}
       </p>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -646,10 +777,11 @@ export function SitemapContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function SitemapPage() {
+  const { isEn } = useSiteLang();
   return (
     <PageWrapper
-      title="సైట్‌మ్యాప్ (Sitemap)"
-      subtitle="E-Vedhika పోర్టల్‌లోని అన్ని పబ్లిక్ పేజీలు, టూల్స్ మరియు ట్యుటోరియల్ విభాగాల జాబితా"
+      title={isEn ? "Sitemap" : "సైట్‌మ్యాప్ (Sitemap)"}
+      subtitle={isEn ? "Complete list of all public pages, workspace utilities, and tutorial sections on E-Vedhika" : "E-Vedhika పోర్టల్‌లోని అన్ని పబ్లిక్ పేజీలు, టూల్స్ మరియు ట్యుటోరియల్ విభాగాల జాబితా"}
       icon={Map}
     >
       <SitemapContent />
@@ -659,6 +791,7 @@ export function SitemapPage() {
 
 export function UbdDskTroubleshootingPage() {
   const navigate = useNavigate();
+  const { isEn } = useSiteLang();
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -672,17 +805,21 @@ export function UbdDskTroubleshootingPage() {
             onClick={() => navigate("/")}
             className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all mb-6 cursor-pointer"
           >
-            <ArrowLeft size={16} /> హోమ్ పేజీకి వెళ్ళండి (Back to Home)
+            <ArrowLeft size={16} /> {tx(isEn, "Back to Home", "హోమ్ పేజీకి వెళ్ళండి (Back to Home)")}
           </button>
           <div className="space-y-3">
             <span className="inline-block px-3 py-1 bg-amber-400/20 text-amber-300 border border-amber-400/30 rounded-full text-xs font-bold uppercase tracking-wider">
-              Comprehensive Technical Guide & 11-Point Tutorials
+              Comprehensive Technical Guide &amp; 11-Point Tutorials
             </span>
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-              UBD Portal Settings, DSC Digital Signature, ProxKey, HYP2003 & Edge IE Mode Complete Troubleshooting Guide
+              UBD Portal Settings, DSC Digital Signature, ProxKey, HYP2003 &amp; Edge IE Mode Complete Troubleshooting Guide
             </h1>
             <p className="text-blue-100 text-sm sm:text-base max-w-4xl font-medium">
-              తెలంగాణ & ఆంధ్రప్రదేశ్ గ్రామ పంచాయతీ కార్యదర్శులు మరియు ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్ల కోసం UBD జనన మరణ నమోదు, డిజిటల్ సిగ్నేచర్ (DSC), Java 32-bit, మరియు Microsoft Edge IE Mode సమస్యల సంపూర్ణ పరిష్కార మార్గదర్శిని.
+              {tx(
+                isEn,
+                "Complete troubleshooting guide for UBD Birth/Death Registration, Digital Signature (DSC), Java 32-bit, and Microsoft Edge IE Mode for Panchayat Secretaries & e-Panchayat Computer Operators.",
+                "తెలంగాణ & ఆంధ్రప్రదేశ్ గ్రామ పంచాయతీ కార్యదర్శులు మరియు ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్ల కోసం UBD జనన మరణ నమోదు, డిజిటల్ సిగ్నేచర్ (DSC), Java 32-bit, మరియు Microsoft Edge IE Mode సమస్యల సంపూర్ణ పరిష్కార మార్గదర్శిని."
+              )}
             </p>
           </div>
         </div>
@@ -697,10 +834,14 @@ export function UbdDskTroubleshootingPage() {
           <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-2xl border border-blue-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <h2 className="text-lg font-black text-slate-900">
-                ఆల్-ఇన్-వన్ డ్రైవర్లు & ఆన్‌లైన్ UBD ట్రాకర్ (Software Hub & UBD Live Tracker)
+                {tx(isEn, "All-in-One Drivers & UBD Live Tracker", "ఆల్-ఇన్-వన్ డ్రైవర్లు & ఆన్‌లైన్ UBD ట్రాకర్ (Software Hub & UBD Live Tracker)")}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 font-medium">
-                గ్రామ పంచాయతీ కంప్యూటర్ ఆపరేటర్లు మరియు పంచాయతీ కార్యదర్శుల కోసం ధృవీకరించబడిన DSC టోకెన్ డ్రైవర్లు, Java JRE 8 మరియు UBD ట్రాకర్ ఇక్కడ అందుబాటులో ఉన్నాయి.
+                {tx(
+                  isEn,
+                  "Verified DSC token drivers, Java JRE 8, and the UBD Tracker are available here for Gram Panchayat Computer Operators and Secretaries.",
+                  "గ్రామ పంచాయతీ కంప్యూటర్ ఆపరేటర్లు మరియు పంచాయతీ కార్యదర్శుల కోసం ధృవీకరించబడిన DSC టోకెన్ డ్రైవర్లు, Java JRE 8 మరియు UBD ట్రాకర్ ఇక్కడ అందుబాటులో ఉన్నాయి."
+                )}
               </p>
             </div>
             <div className="flex flex-wrap gap-3 shrink-0">
@@ -708,13 +849,13 @@ export function UbdDskTroubleshootingPage() {
                 onClick={() => navigate("/software_hub")}
                 className="bg-[#00609C] hover:bg-[#0d3b66] text-white px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer"
               >
-                డ్రైవర్స్ డౌన్‌లోడ్ (Software Hub)
+                {tx(isEn, "Download Drivers (Software Hub)", "డ్రైవర్స్ డౌన్‌లోడ్ (Software Hub)")}
               </button>
               <button
                 onClick={() => navigate("/ubd_tracker")}
                 className="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
               >
-                UBD Live Tracker ఓపెన్ చేయండి
+                {tx(isEn, "Open UBD Live Tracker", "UBD Live Tracker ఓపెన్ చేయండి")}
               </button>
             </div>
           </div>

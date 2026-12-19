@@ -1,5 +1,6 @@
 import React, { createContext, useContext } from 'react';
 import Swal from 'sweetalert2';
+import { getSiteLang } from '../utils/i18n';
 
 interface ToastContextType {
   showSuccess: (msg: string, title?: string) => void;
@@ -11,7 +12,7 @@ const defaultToastValue: ToastContextType = {
   showSuccess: (msg: string, title?: string) => {
     Swal.fire({
       icon: 'success',
-      title: title || 'విజయం (Success)',
+      title: title || (getSiteLang() === 'te' ? 'విజయం (Success)' : 'Success'),
       text: msg,
       toast: true,
       position: 'top-end',
@@ -22,7 +23,7 @@ const defaultToastValue: ToastContextType = {
   showError: (msg: string, title?: string) => {
     Swal.fire({
       icon: 'error',
-      title: title || 'లోపం (Error)',
+      title: title || (getSiteLang() === 'te' ? 'లోపం (Error)' : 'Error'),
       text: msg,
       toast: true,
       position: 'top-end',
@@ -33,7 +34,7 @@ const defaultToastValue: ToastContextType = {
   showInfo: (msg: string, title?: string) => {
     Swal.fire({
       icon: 'info',
-      title: title || 'సమాచారం (Info)',
+      title: title || (getSiteLang() === 'te' ? 'సమాచారం (Info)' : 'Info'),
       text: msg,
       toast: true,
       position: 'top-end',

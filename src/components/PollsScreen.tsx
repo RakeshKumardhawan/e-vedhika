@@ -3,6 +3,7 @@ import { collection, query, orderBy, onSnapshot, addDoc, doc, updateDoc, deleteD
 import { db } from "../../firebase";
 import { Plus, Vote, X, Share2, Trash2 } from "lucide-react";
 import Swal from "sweetalert2";
+import { useSiteLang, tx } from "../utils/i18n";
 
 const getFriendlyError = (err: any) => {
   const code = err.code;
@@ -22,6 +23,7 @@ export function PollsScreen({
   isAdmin?: boolean;
   addToast: (msg: string) => void;
 }) {
+  const { isEn } = useSiteLang();
   const [polls, setPolls] = useState<any[]>([]);
   const [newPollQuestion, setNewPollQuestion] = useState("");
   const [newPollOptions, setNewPollOptions] = useState(["", ""]);
@@ -46,7 +48,7 @@ export function PollsScreen({
     e.preventDefault();
     if (!user) { window.dispatchEvent(new Event("open-login-modal")); return; }
     if (!newPollQuestion.trim() || newPollOptions.some((opt) => !opt.trim()))
-      return addToast("అన్ని వివరాలు నింపండి (Fill all fields)");
+      return addToast(tx(isEn, "Please fill in all fields", "అన్ని వివరాలు నింపండి (Fill all fields)"));
 
     try {
       await addDoc(collection(db, "polls"), {
@@ -58,7 +60,7 @@ export function PollsScreen({
       });
       setNewPollQuestion("");
       setNewPollOptions(["", ""]);
-      addToast("పోల్ విజయవంతంగా సృష్టించబడింది (Poll created)");
+      addToast(tx(isEn, "Poll created successfully", "పోల్ విజయవంతంగా సృష్టించబడింది (Poll created)"));
     } catch (err: any) {
       addToast(getFriendlyError(err));
     }
@@ -71,7 +73,7 @@ export function PollsScreen({
   ) => {
     if (!user) { window.dispatchEvent(new Event("open-login-modal")); return; }
     if (currentPoll.votedBy[user.uid] !== undefined)
-      return addToast("మీరు ఇప్పటికే ఓటు వేశారు (Already voted)");
+      return addToast(tx(isEn, "You have already voted", "మీరు ఇప్పటికే ఓటు వేశారు (Already voted)"));
 
     try {
       const pollRef = doc(db, "polls", pollId);
@@ -82,7 +84,7 @@ export function PollsScreen({
         options: newOptions,
         [`votedBy.${user.uid}`]: optionIndex,
       });
-      addToast("మీ ఓటు నమోదైంది (Vote recorded)");
+      addToast(tx(isEn, "Vote recorded", "మీ ఓటు నమోదైంది (Vote recorded)"));
     } catch (err: any) {
       addToast(getFriendlyError(err));
     }
@@ -91,19 +93,19 @@ export function PollsScreen({
   const handleDeletePoll = async (pollId: string) => {
     if (!isAdmin) return;
     const res = await Swal.fire({
-      title: "పోల్ తొలగించాలా?",
-      text: "ఈ పోల్ శాశ్వతంగా తొలగించబడుతుంది.",
+      title: tx(isEn, "Delete this poll?", "పోల్ తొలగించాలా?"),
+      text: tx(isEn, "This poll will be permanently deleted.", "ఈ పోల్ శాశ్వతంగా తొలగించబడుతుంది."),
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "తొలగించు (Delete)",
-      cancelButtonText: "రద్దు చేయి (Cancel)",
+      confirmButtonText: tx(isEn, "Delete", "తొలగించు (Delete)"),
+      cancelButtonText: tx(isEn, "Cancel", "రద్దు చేయి (Cancel)"),
       confirmButtonColor: "#ef4444",
     });
     
     if (res.isConfirmed) {
       try {
         await deleteDoc(doc(db, "polls", pollId));
-        addToast("పోల్ తొలగించబడింది (Poll deleted)");
+        addToast(tx(isEn, "Poll deleted", "పోల్ తొలగించబడింది (Poll deleted)"));
       } catch (err: any) {
         addToast(getFriendlyError(err));
       }
@@ -118,7 +120,7 @@ export function PollsScreen({
         </div>
         <div>
           <h2 className="text-2xl font-black text-slate-800 tracking-tight">
-            ప్రజాభిప్రాయ సేకరణ (Polls)
+            {tx(isEn, "Public Polls", "ప్రజాభిప్రాయ సేకరణ (Polls)")}
           </h2>
           <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
             Village Voting & Opinions
@@ -128,15 +130,14 @@ export function PollsScreen({
 
       <div className="bg-white p-5 sm:p-6 rounded-3xl border border-slate-100 shadow-sm mb-8">
         <h3 className="text-sm font-black text-slate-700 uppercase tracking-widest mb-4 flex items-center gap-2">
-          <Plus size={16} className="text-primary" /> కొత్త పోల్ సృష్టించండి
-          (Create Poll)
+          <Plus size={16} className="text-primary" /> {tx(isEn, "Create New Poll", "కొత్త పోల్ సృష్టించండి (Create Poll)")}
         </h3>
         <form onSubmit={handleCreatePoll} className="space-y-4">
           <input
             type="text"
             value={newPollQuestion}
             onChange={(e) => setNewPollQuestion(e.target.value)}
-            placeholder="ప్రశ్న (ఉదా: ముందుగా ఏ పని చేయాలి? పార్క్ లేదా రోడ్డు?)"
+            placeholder={tx(isEn, "Question (e.g., Which work should we prioritize next?)", "ప్రశ్న (ఉదా: ముందుగా ఏ పని చేయాలి? పార్క్ లేదా రోడ్డు?)")}
             className="w-full bg-slate-50 border-slate-100 rounded-2xl p-4 text-sm font-bold placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-primary/20"
             required
           />
@@ -151,7 +152,7 @@ export function PollsScreen({
                     newOpts[i] = e.target.value;
                     setNewPollOptions(newOpts);
                   }}
-                  placeholder={`ఆప్షన్ (Option) ${i + 1}`}
+                  placeholder={tx(isEn, `Option ${i + 1}`, `ఆప్షన్ (Option) ${i + 1}`)}
                   className="flex-1 bg-slate-50 border-slate-100 rounded-2xl p-4 text-sm font-bold placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-primary/20"
                   required
                 />
@@ -176,13 +177,13 @@ export function PollsScreen({
             onClick={() => setNewPollOptions([...newPollOptions, ""])}
             className="text-[10px] font-black text-primary hover:text-blue-700 transition-colors flex items-center gap-1 uppercase tracking-widest pl-1 mt-2"
           >
-            <Plus size={14} /> యాడ్ ఆప్షన్ (Add Option)
+            <Plus size={14} /> {tx(isEn, "Add Option", "యాడ్ ఆప్షన్ (Add Option)")}
           </button>
           <button
             type="submit"
             className="w-full mt-4 bg-primary text-white py-4 rounded-2xl font-black shadow-lg shadow-primary/20 hover:scale-[1.02] transition-transform uppercase tracking-widest text-sm"
           >
-            పబ్లిష్ చేయండి (Publish Poll)
+            {tx(isEn, "Publish Poll", "పబ్లిష్ చేయండి (Publish Poll)")}
           </button>
         </form>
       </div>
@@ -194,7 +195,7 @@ export function PollsScreen({
           </div>
         ) : polls.length === 0 ? (
           <div className="text-center py-12 text-slate-400 font-bold">
-            ఇంకా ఎటువంటి పోల్స్ లేవు (No polls yet)
+            {tx(isEn, "No polls available yet", "ఇంకా ఎటువంటి పోల్స్ లేవు (No polls yet)")}
           </div>
         ) : (
           polls.map((poll) => {
@@ -269,7 +270,11 @@ export function PollsScreen({
                   </span>
                   <button
                     onClick={() => {
-                      const shareText = `దయచేసి ఈ పోల్ లో పాల్గొనండి:\n*${poll.question}*\n\nమా గ్రామం యాప్ లో ఓటు వేయడానికి కింది లింక్ ద్వారా వెళ్ళండి:\n${window.location.origin}`;
+                      const shareText = tx(
+                        isEn,
+                        `Please vote in this poll:\n*${poll.question}*\n\nCast your vote on E-Vedhika:\n${window.location.origin}`,
+                        `దయచేసి ఈ పోల్ లో పాల్గొనండి:\n*${poll.question}*\n\nమా గ్రామం యాప్ లో ఓటు వేయడానికి కింది లింక్ ద్వారా వెళ్ళండి:\n${window.location.origin}`
+                      );
                       if (navigator.share) {
                         navigator
                           .share({ title: "Vote in Poll", text: shareText })

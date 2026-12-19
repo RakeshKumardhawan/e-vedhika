@@ -14,12 +14,14 @@ import {
   Database
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { useSiteLang, tx } from '../utils/i18n';
 
 interface UnsupportedExcelViewerProps {
   addToast: (msg: string) => void;
 }
 
 export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps) {
+  const { isEn } = useSiteLang();
   const [fileData, setFileData] = useState<any[][]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
   const [fileName, setFileName] = useState<string>('');
@@ -47,7 +49,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
       setHeaders(sampleHtmlData[0]);
       setFileData(sampleHtmlData.slice(1));
       setIsLoading(false);
-      addToast('సఫలీకృతమైంది! సాంపుల్ గవర్నమెంట్ HTML .xls ఫైల్ లోడ్ చేయబడింది.');
+      addToast(tx(isEn, 'Success! Sample Government HTML .xls file loaded.', 'సఫలీకృతమైంది! సాంపుల్ గవర్నమెంట్ HTML .xls ఫైల్ లోడ్ చేయబడింది.'));
     }, 400);
   };
 
@@ -100,7 +102,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
               if (extractedRows.length > 0) {
                 setHeaders(extractedRows[0]);
                 setFileData(extractedRows.slice(1));
-                addToast(`విజయవంతంగా ${extractedRows.length - 1} రికార్డులు ఎక్స్‌ట్రాక్ట్ చేయబడ్డాయి!`);
+                addToast(tx(isEn, `Successfully extracted ${extractedRows.length - 1} records!`, `విజయవంతంగా ${extractedRows.length - 1} రికార్డులు ఎక్స్‌ట్రాక్ట్ చేయబడ్డాయి!`));
               } else {
                 throw new Error('No table rows found in HTML');
               }
@@ -118,7 +120,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
           }
         } catch (err: any) {
           console.error(err);
-          addToast('ఫైల్ పార్సింగ్ ఎర్రర్: ఇది వాలిడ్ HTML లేదా ఎక్సెల్ టేబుల్ కాదు.');
+          addToast(tx(isEn, 'File parsing error: Not a valid HTML or Excel table.', 'ఫైల్ పార్సింగ్ ఎర్రర్: ఇది వాలిడ్ HTML లేదా ఎక్సెల్ టేబుల్ కాదు.'));
           setFileTypeDetected('Unsupported / Corrupted Format');
         } finally {
           setIsLoading(false);
@@ -139,11 +141,11 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
           if (json.length > 0) {
             setHeaders(json[0].map(String));
             setFileData(json.slice(1).filter(row => row.some(cell => cell !== '')));
-            addToast('బైనరీ ఎక్సెల్ ఫైల్ విజయవంతంగా ఓపెన్ చేయబడింది!');
+            addToast(tx(isEn, 'Binary Excel file opened successfully!', 'బైనరీ ఎక్సెల్ ఫైల్ విజయవంతంగా ఓపెన్ చేయబడింది!'));
           }
         } catch (err: any) {
           console.error(err);
-          addToast('బైనరీ ఎక్సెల్ ఫైల్ రీడ్ చేయడంలో విఫలమైంది.');
+          addToast(tx(isEn, 'Failed to read binary Excel file.', 'బైనరీ ఎక్సెల్ ఫైల్ రీడ్ చేయడంలో విఫలమైంది.'));
           setFileTypeDetected('Corrupted or Encrypted Excel');
         } finally {
           setIsLoading(false);
@@ -160,7 +162,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
 
   const exportCleanExcel = () => {
     if (fileData.length === 0) {
-      addToast('ఎక్స్పోర్ట్ చేయడానికి డేటా లేదు!');
+      addToast(tx(isEn, 'No data to export!', 'ఎక్స్పోర్ట్ చేయడానికి డేటా లేదు!'));
       return;
     }
     const wsData = [headers, ...fileData];
@@ -168,7 +170,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "ConvertedSheet");
     XLSX.writeFile(wb, `E_Vedhika_Converted_${fileName || 'report'}.xlsx`);
-    addToast('క్లీన్ .xlsx ఫైల్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది!');
+    addToast(tx(isEn, 'Clean .xlsx file downloaded successfully!', 'క్లీన్ .xlsx ఫైల్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది!'));
   };
 
   const exportCleanCsv = () => {
@@ -181,7 +183,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
     link.href = URL.createObjectURL(blob);
     link.download = `E_Vedhika_Converted_${fileName || 'report'}.csv`;
     link.click();
-    addToast('CSV ఫైల్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది!');
+    addToast(tx(isEn, 'CSV file downloaded successfully!', 'CSV ఫైల్ విజయవంతంగా డౌన్‌లోడ్ చేయబడింది!'));
   };
 
   return (
@@ -190,13 +192,17 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
       <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-xs font-bold uppercase tracking-wider">
-            <FileSpreadsheet size={14} /> ప్రభుత్వ పోర్టల్ HTML .xls వ్యూయర్ & కన్వర్టర్
+            <FileSpreadsheet size={14} /> {tx(isEn, "Government Portal HTML .xls Viewer & Converter", "ప్రభుత్వ పోర్టల్ HTML .xls వ్యూయర్ & కన్వర్టర్")}
           </div>
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
             Unsupported / HTML Excel File Viewer
           </h2>
           <p className="text-slate-300 text-xs sm:text-sm max-w-2xl font-medium leading-relaxed">
-            గ్రామ పంచాయతీ మరియు ప్రభుత్వ పోర్టల్స్ నుండి డౌన్‌లోడ్ చేసినప్పుడు సాధారణ MS Excel లో ఓపెన్ అవ్వకుండా "File format and extension don't match" అని ఎర్రర్ వచ్చే HTML-based .xls, Binary .xls మరియు .xlsx ఫైళ్లను బ్రౌజర్‌లో నేరుగా ఓపెన్ చేసి క్లీన్ .xlsx లేదా CSV గా మార్చుకోండి.
+            {tx(
+              isEn,
+              'Open HTML-based .xls, Binary .xls, and .xlsx files downloaded from Panchayat & Government portals directly in the browser without MS Excel extension errors, and convert cleanly to .xlsx or CSV.',
+              'గ్రామ పంచాయతీ మరియు ప్రభుత్వ పోర్టల్స్ నుండి డౌన్‌లోడ్ చేసినప్పుడు సాధారణ MS Excel లో ఓపెన్ అవ్వకుండా "File format and extension don\'t match" అని ఎర్రర్ వచ్చే HTML-based .xls, Binary .xls మరియు .xlsx ఫైళ్లను బ్రౌజర్‌లో నేరుగా ఓపెన్ చేసి క్లీన్ .xlsx లేదా CSV గా మార్చుకోండి.'
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -204,7 +210,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
             onClick={loadSampleHtmlXls}
             className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-lg transition-all flex items-center gap-2 cursor-pointer"
           >
-            <RefreshCw size={15} /> సాంపుల్ HTML .xls లోడ్ చేయండి
+            <RefreshCw size={15} /> {tx(isEn, "Load Sample HTML .xls", "సాంపుల్ HTML .xls లోడ్ చేయండి")}
           </button>
         </div>
       </div>
@@ -214,7 +220,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="w-full md:w-auto flex-1">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
-              ఎక్సెల్ లేదా HTML .xls ఫైల్‌ని ఎంచుకోండి (Select File)
+              {tx(isEn, "Select Excel or HTML .xls File", "ఎక్సెల్ లేదా HTML .xls ఫైల్‌ని ఎంచుకోండి (Select File)")}
             </label>
             <input
               type="file"
@@ -225,8 +231,8 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
           </div>
           {fileName && (
             <div className="flex flex-col gap-1 px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl">
-              <span className="text-[11px] font-bold text-slate-500">ఫైల్ పేరు (File Name): <strong className="text-slate-900">{fileName}</strong></span>
-              <span className="text-[11px] font-bold text-blue-700">గుర్తించిన ఫార్మాట్: <strong>{fileTypeDetected}</strong></span>
+              <span className="text-[11px] font-bold text-slate-500">{tx(isEn, "File Name:", "ఫైల్ పేరు (File Name):")} <strong className="text-slate-900">{fileName}</strong></span>
+              <span className="text-[11px] font-bold text-blue-700">{tx(isEn, "Detected Format:", "గుర్తించిన ఫార్మాట్:")} <strong>{fileTypeDetected}</strong></span>
             </div>
           )}
         </div>
@@ -234,7 +240,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
         {isLoading && (
           <div className="py-12 flex flex-col items-center justify-center gap-3">
             <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-            <p className="text-xs font-bold text-slate-600">ఫైల్ విశ్లేషించబడుతోంది (Parsing file contents)...</p>
+            <p className="text-xs font-bold text-slate-600">{tx(isEn, "Parsing file contents...", "ఫైల్ విశ్లేషించబడుతోంది (Parsing file contents)...")}</p>
           </div>
         )}
 
@@ -246,7 +252,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
                 <Search size={16} className="text-slate-400 shrink-0" />
                 <input
                   type="text"
-                  placeholder="ఫైల్‌లో డేటాను వెతకండి (Search records)..."
+                  placeholder={tx(isEn, "Search records inside file...", "ఫైల్‌లో డేటాను వెతకండి (Search records)...")}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
@@ -255,25 +261,25 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
 
               <div className="flex items-center gap-2.5">
                 <span className="text-xs font-bold text-slate-600">
-                  మొత్తం రికార్డులు: <strong className="text-blue-700">{filteredData.length}</strong>
+                  {tx(isEn, "Total Records:", "మొత్తం రికార్డులు:")} <strong className="text-blue-700">{filteredData.length}</strong>
                 </span>
                 <button
                   onClick={exportCleanExcel}
                   className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
                 >
-                  <Download size={14} /> క్లీన్ .xlsx డౌన్‌లోడ్
+                  <Download size={14} /> {tx(isEn, "Download Clean .xlsx", "క్లీన్ .xlsx డౌన్‌లోడ్")}
                 </button>
                 <button
                   onClick={exportCleanCsv}
                   className="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
                 >
-                  <FileText size={14} /> CSV డౌన్‌లోడ్
+                  <FileText size={14} /> {tx(isEn, "Download CSV", "CSV డౌన్‌లోడ్")}
                 </button>
                 <button
                   onClick={() => window.print()}
                   className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-1.5 transition-all cursor-pointer"
                 >
-                  <Printer size={14} /> ప్రింట్
+                  <Printer size={14} /> {tx(isEn, "Print", "ప్రింట్")}
                 </button>
               </div>
             </div>
@@ -308,7 +314,7 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
               </table>
               {filteredData.length > 100 && (
                 <div className="p-3 bg-slate-50 text-center text-xs font-bold text-slate-500 border-t border-slate-200">
-                  ప్రదర్శన కోసం మొదటి 100 రికార్డులు మాత్రమే చూపబడుతున్నాయి (మొత్తం: {filteredData.length}). పూర్తి డేటా కోసం .xlsx డౌన్‌లోడ్ చేయండి.
+                  {tx(isEn, `Showing first 100 records for preview (Total: ${filteredData.length}). Download .xlsx for the complete dataset.`, `ప్రదర్శన కోసం మొదటి 100 రికార్డులు మాత్రమే చూపబడుతున్నాయి (మొత్తం: ${filteredData.length}). పూర్తి డేటా కోసం .xlsx డౌన్‌లోడ్ చేయండి.`)}
                 </div>
               )}
             </div>
@@ -320,15 +326,15 @@ export function UnsupportedExcelViewer({ addToast }: UnsupportedExcelViewerProps
             <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center mb-3">
               <Database size={32} />
             </div>
-            <h3 className="text-base font-black text-slate-800 mb-1">ఫైల్ ఇంకా ఎంచుకోబడలేదు</h3>
+            <h3 className="text-base font-black text-slate-800 mb-1">{tx(isEn, "No File Selected Yet", "ఫైల్ ఇంకా ఎంచుకోబడలేదు")}</h3>
             <p className="text-xs text-slate-500 max-w-sm mb-4">
-              పైన ఉన్న ఫైల్ అప్‌లోడ్ బాక్స్ ద్వారా లేదా "సాంపుల్ HTML .xls లోడ్ చేయండి" బటన్ ద్వారా మీ నివేదికను పరిశీలించండి.
+              {tx(isEn, 'Upload a file above or click "Load Sample HTML .xls" to inspect your report.', 'పైన ఉన్న ఫైల్ అప్‌లోడ్ బాక్స్ ద్వారా లేదా "సాంపుల్ HTML .xls లోడ్ చేయండి" బటన్ ద్వారా మీ నివేదికను పరిశీలించండి.')}
             </p>
             <button
               onClick={loadSampleHtmlXls}
               className="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
             >
-              సాంపుల్ ఫైల్‌తో టెస్ట్ చేయండి
+              {tx(isEn, "Test with Sample File", "సాంపుల్ ఫైల్‌తో టెస్ట్ చేయండి")}
             </button>
           </div>
         )}

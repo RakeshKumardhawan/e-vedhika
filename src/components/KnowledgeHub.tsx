@@ -27,6 +27,7 @@ import {
   ClipboardCheck
 } from 'lucide-react';
 import { LearningCenterTracks, PrActInteractiveAssistant } from './LearningCenterTracks';
+import { useSiteLang, tx } from '../utils/i18n';
 
 export interface PracticalTutorial {
   id: string;
@@ -725,16 +726,342 @@ const PR_ACT_SECTIONS: ActSection[] = [
   }
 ];
 
+const PRACTICAL_TUTORIALS_EN_CONTENT: Record<string, {
+  intro: string;
+  problemStatement: string;
+  prerequisites: string[];
+  stepByStep: { stepTitle: string; detail: string }[];
+  uiCheckpoints: string[];
+  expectedResult: string;
+  commonErrors: { error: string; cause: string }[];
+  troubleshootingFixes: string[];
+  precautions: string[];
+  lastVerified: string;
+}> = {
+  'telangana-ap-ubd-birth-death-workflow': {
+    intro: 'Under the Registration of Births and Deaths Act, 1969 (RBD Act), every birth and death within Gram Panchayat limits must be registered online (ubd.telangana.gov.in in Telangana / crsorgi.gov.in in AP) within the statutory period and issued with a digitally signed certificate.',
+    problemStatement: 'Operators and Panchayat Secretaries often face confusion between Normal (within 21 days) vs Delayed Registration slabs (21–30 days, 30 days to 1 year, >1 year), supporting PDFs, and bilingual spelling accuracy.',
+    prerequisites: [
+      'Official Gram Panchayat UBD / CRS Operator and Registrar (Panchayat Secretary) credentials.',
+      'Hospital Discharge Summary / Form-1 (Birth Report) or Form-2 (Death Report), plus Parents / Deceased Aadhaar copies.',
+      'For delayed entries (>1 year): RDO / Sub-Collector Proceedings, Non-Availability Certificate (NAC), and Notary Affidavit (<200 KB PDF).',
+      'Valid Class-3 DSC USB Token of the Panchayat Secretary (ProxKey or HYP2003 / ePass2003).'
+    ],
+    stepByStep: [
+      { stepTitle: 'Step 1: Identify Time Slab for Registration', detail: 'Within 21 days: Free Normal Registration. 21–30 days: Delayed fee with GP Registrar approval. 30 days to 1 year: MPDO / authorized officer permission required. Beyond 1 year: RDO / Executive Magistrate proceedings mandatory.' },
+      { stepTitle: 'Step 2: UBD Portal Login & Form Selection', detail: 'Open ubd.telangana.gov.in in Microsoft Edge (IE Mode) and sign in with GP RLB credentials. Navigate to Birth Registration -> Add Birth Registration (or Death Registration -> Add Death Registration).' },
+      { stepTitle: 'Step 3: Enter Child / Deceased & Parent Details', detail: 'Enter Date of Birth/Death, Gender, Place of event (Institution/House), Father/Mother name, and permanent address accurately matching Aadhaar records in both English and Unicode Telugu.' },
+      { stepTitle: 'Step 4: Upload Documents & Verify Draft Preview', detail: 'Upload hospital proof or RDO Proceedings PDF (<200 KB), print a Draft Preview, and confirm zero spelling mistakes with the applicant before submitting.' },
+      { stepTitle: 'Step 5: Digital Signing via DSC USB Token', detail: 'Open Approve / Sign, connect the Secretary DSC USB token, choose the certificate in the Digital Signer popup, and enter the Token PIN to generate the QR-verified certificate.' }
+    ],
+    uiCheckpoints: [
+      'Verify the small Internet Explorer ("e") icon appears in the Microsoft Edge address bar on the UBD login page.',
+      'Confirm Telugu text renders clearly in Unicode without broken characters.',
+      'Check that DSK / Digital Signer is active in the Windows System Tray when clicking Approve.'
+    ],
+    expectedResult: 'The application is approved and an official Birth/Death certificate PDF with QR Code and Digital Signature downloads immediately.',
+    commonErrors: [
+      { error: 'File Size Exceeds Maximum Limit / Invalid PDF Format', cause: 'Uploaded RDO proceedings or Aadhaar PDF exceeds 200 KB or contains special characters (@, #, &, spaces) in the filename.' },
+      { error: 'Session Expired / Blank Page After Submit', cause: 'Form took longer than 15 minutes to complete or Edge IE5 Document Mode is disabled.' }
+    ],
+    troubleshootingFixes: [
+      'Use E-Vedhika’s "PDF Compress" tool to shrink PDFs below 180 KB and rename using simple English letters/underscores (e.g., RDO_Order_123.pdf).',
+      'Check session activity in another portal tab before hitting Submit.'
+    ],
+    precautions: [
+      'Once signed with DSC, correcting a name or date requires a formal correction workflow—always double-check twice before signing.',
+      'Record the online application reference number alongside the offline register serial number.'
+    ],
+    lastVerified: '14 November 2026'
+  },
+  'dsc-digital-signer-java-port-troubleshooting': {
+    intro: 'To digitally sign certificates and bills on government portals (UBD, eGramSwaraj, IFMIS), "Digital Signer / DSK Service" and "Java JRE 8 (32-bit)" act as the local bridge between your browser and USB DSC token.',
+    problemStatement: 'Field computers frequently display "Error in Signing", "DSC Signer Service Not Running", "Port 8080/8443 Connection Refused", or "Java Application Blocked by Security" even when the USB token is plugged in.',
+    prerequisites: [
+      'Windows 7 (SP1) / Windows 10 / Windows 11 with Administrator privileges.',
+      'Java JRE 8 Update 202 or 301 (strictly x86 / 32-bit edition — even on 64-bit Windows).',
+      'UBD Digital Signer (DSK Signer) installer and USB Token driver.'
+    ],
+    stepByStep: [
+      { stepTitle: 'Step 1: Remove Conflicting Java & Install 32-bit Java', detail: 'Uninstall broken or conflicting Java versions via Control Panel -> Programs and Features, then install Java JRE 8 (32-bit / i586) from E-Vedhika Software Hub using "Run as Administrator".' },
+      { stepTitle: 'Step 2: Configure Java -> Add Exception Site List', detail: 'Open "Configure Java" from Start Menu -> Security tab -> Edit Site List, and add https://ubd.telangana.gov.in, http://ubd.telangana.gov.in, https://ubdmis.telangana.gov.in, and http://127.0.0.1:8080.' },
+      { stepTitle: 'Step 3: Run DSK / Digital Signer as Administrator', detail: 'Install DSK Signer, right-click the desktop shortcut and choose "Run as Administrator", then confirm the Signer icon stays active in the taskbar tray.' },
+      { stepTitle: 'Step 4: Trust Localhost Loopback & Clear SSL State', detail: 'Open http://127.0.0.1:8080 or https://127.0.0.1:8443 and accept "Advanced -> Proceed to 127.0.0.1", then click "Clear SSL State" inside Internet Options -> Content.' }
+    ],
+    uiCheckpoints: [
+      'Digital Signer / Java icon must remain visible and active in the Windows System Tray.',
+      'Configure Java -> Security should show High level with UBD URLs listed under Exception Site List.',
+      'In services.msc, "Smart Card (SCardSvr)" must be Running with Automatic startup.'
+    ],
+    expectedResult: 'Clicking "Sign / Approve" in UBD opens the DSC certificate selector within 2 seconds and completes signing immediately after entering PIN.',
+    commonErrors: [
+      { error: 'Failed to validate certificate / Application Blocked by Java Security', cause: 'Certificate revocation checks enabled in Configure Java -> Advanced, or portal URL missing from Exception Site List.' },
+      { error: 'Signer Server Not Connected (127.0.0.1 Refused to Connect)', cause: 'Antivirus/firewall blocking port 8080 or DSK Signer not launched as Administrator.' }
+    ],
+    troubleshootingFixes: [
+      'In Configure Java -> Advanced, set "Perform signed code certificate revocation checks on" to "Do not check" and click Apply.',
+      'Run E-Vedhika UBD Setting Manager (v1.0.9) "17-Step Auto Configure" to apply all Java, Registry, and Firewall rules in 30 seconds.'
+    ],
+    precautions: [
+      'Never plug in two DSC USB tokens simultaneously on the same PC while signing.',
+      'Disable Java Auto-Update so an unexpected upgrade does not break legacy applets.'
+    ],
+    lastVerified: '14 November 2026'
+  },
+  'watchdata-proxkey-token-installation-guide': {
+    intro: 'WatchData ProxKey USB Tokens require the proper Middleware driver and Windows Smart Card service so portals can detect the certificate cleanly.',
+    problemStatement: 'Even though the ProxKey LED turns on when plugged in, systems report "No Token Detected" or WDProxKey fails to list the DSC certificate.',
+    prerequisites: [
+      'WatchData ProxKey USB Token with an active Class-3 DSC certificate.',
+      'ProxKey Middleware Setup (Windows 7/10/11 compatible).',
+      'User PIN for the USB token.'
+    ],
+    stepByStep: [
+      { stepTitle: 'Step 1: Connect Token & Check Drive', detail: 'Plug the ProxKey token directly into a rear motherboard USB port, or download the latest WatchData ProxKey driver from E-Vedhika Software Hub.' },
+      { stepTitle: 'Step 2: Install Driver as Administrator', detail: 'Right-click Setup.exe -> "Run as Administrator" and keep the token plugged in until setup finishes.' },
+      { stepTitle: 'Step 3: Register Certificate in WDProxKey', detail: 'Launch "WDProxKey", open the Certificate tab, verify the holder name and validity dates, select the certificate, and click "Register Certificate".' },
+      { stepTitle: 'Step 4: Confirm in Internet Options', detail: 'Press Win+R -> run "inetcpl.cpl" -> Content -> Certificates -> Personal tab to confirm your DSC certificate appears in the Windows store.' }
+    ],
+    uiCheckpoints: [
+      'Bottom-left status in WDProxKey must show green "Token Status: Connected".',
+      'Valid From / Valid To dates must cover today’s date.',
+      'Diagnostic tab must report CSP and PKCS#11 modules as "OK".'
+    ],
+    expectedResult: 'The certificate registers in the Windows Certificate Store and signs documents seamlessly across UBD and eGramSwaraj.',
+    commonErrors: [
+      { error: 'Token Locked / Incorrect PIN Remaining Attempts: 0', cause: 'Entering an incorrect User PIN more than 6 consecutive times locks the token chip.' },
+      { error: 'Smart Card Resource Manager is Not Running', cause: 'Windows SCardSvr service is stopped or disabled.' }
+    ],
+    troubleshootingFixes: [
+      'Open Command Prompt (Admin) and run: sc config SCardSvr start= auto & net start SCardSvr.',
+      'If locked, contact your DSC issuing vendor (eMudhra / Capricorn / Pantasign / VSign) to unlock via Admin SO PIN.'
+    ],
+    precautions: [
+      'Never unplug the USB token mid-signing—doing so can corrupt the token chip.',
+      'Renew expiring DSC certificates at least 15 days before expiry.'
+    ],
+    lastVerified: '14 November 2026'
+  },
+  'hyp2003-epass2003-auto-token-configuration': {
+    intro: 'Feitian ePass2003Auto and Hypersecu HYP2003 are FIPS 140-2 USB tokens widely used across government portals requiring clean CSP configuration.',
+    problemStatement: 'Certificates appear inside Token Manager, yet browsers throw "Private Key Not Found" or "Cannot Acquire Context" during signing.',
+    prerequisites: [
+      'ePass2003Auto or HYP2003 USB Token.',
+      'ePass2003-Setup / HYP2003 Token Manager installer (available in Software Hub).',
+      'Windows Administrator rights.'
+    ],
+    stepByStep: [
+      { stepTitle: 'Step 1: Clean Old Driver & Install Fresh Setup', detail: 'Uninstall older ePass2003 versions, reboot Windows, and install the latest ePass2003 / HYP2003 setup as Administrator.' },
+      { stepTitle: 'Step 2: Select Private CSP Option', detail: 'During installation, pick "Private CSP (EnterSafe / HyperPKI)" so both Java Signer and Edge IE Mode detect the token.' },
+      { stepTitle: 'Step 3: Login & Register in Token Manager', detail: 'Open "ePass2003 Token Manager", click Login, enter your User PIN, select your certificate, and click "Register".' }
+    ],
+    uiCheckpoints: [
+      'Token serial number and certificate details must both appear inside ePass2003 Token Manager.',
+      'Logging in with User PIN should unlock key pair details without errors.'
+    ],
+    expectedResult: 'HYP2003 / ePass2003 works reliably via Windows CryptoAPI and PKCS#11 on UBD, eGramSwaraj, and IFMIS.',
+    commonErrors: [
+      { error: 'Keyset does not exist / Private Key cannot be accessed', cause: 'Certificate not registered via Token Manager or expired duplicate certificates lingering in the Personal Store.' }
+    ],
+    troubleshootingFixes: [
+      'Remove expired certificates under Internet Options -> Content -> Certificates -> Personal, then click Register again inside Token Manager.'
+    ],
+    precautions: [
+      'NEVER click "Initialize Token" inside ePass2003 Token Manager—doing so permanently wipes the digital certificate from the hardware token!'
+    ],
+    lastVerified: '14 November 2026'
+  },
+  'microsoft-edge-ie-mode-ie5-configuration': {
+    intro: 'With Internet Explorer 11 retired on Windows 10 and 11, legacy portals (especially Telangana UBD) require Microsoft Edge "IE Mode" and "IE5 Document Mode".',
+    problemStatement: 'Opening UBD in standard Chrome or Edge prevents menu buttons from clicking, logs users out immediately, or stops working when Edge’s 30-day manual IE list expires.',
+    prerequisites: [
+      'Up-to-date Microsoft Edge on Windows 10 or Windows 11.',
+      'Internet connection and Windows Administrator privileges.'
+    ],
+    stepByStep: [
+      { stepTitle: 'Step 1: Open Edge Default Browser Settings', detail: 'Open Microsoft Edge and navigate to "edge://settings/defaultbrowser" in the address bar.' },
+      { stepTitle: 'Step 2: Enable Internet Explorer Mode', detail: 'Set "Allow sites to be reloaded in Internet Explorer mode (IE mode)" to "Allow" and click Restart.' },
+      { stepTitle: 'Step 3: Add UBD URLs to IE Mode Pages', detail: 'After restarting, click "Add" under Internet Explorer mode pages and add https://ubd.telangana.gov.in/ and https://ubdmis.telangana.gov.in/.' },
+      { stepTitle: 'Step 4: Enable Compatibility View & IE5 Mode', detail: 'When UBD opens, click the "e" (IE) icon in the address bar and enable Compatibility View; if layout aligns poorly, set Document Mode to IE5 via F12 IEChooser.' }
+    ],
+    uiCheckpoints: [
+      'Small blue Internet Explorer "e" badge must appear on the left side of the address bar.',
+      'Left navigation menus (Birth, Death, Search, Reports) should expand normally after login.'
+    ],
+    expectedResult: 'Legacy menus, print pop-ups, and DSC signing work identically to classic Internet Explorer 11.',
+    commonErrors: [
+      { error: 'IE Mode Pages Expired After 30 Days', cause: 'Edge clears manual user-added IE Mode entries after 30 days by default.' },
+      { error: 'Certificate Print Pop-up Window Not Opening', cause: 'Pop-up Blocker is enabled inside Internet Options.' }
+    ],
+    troubleshootingFixes: [
+      'Use an Enterprise Site List XML policy (configured automatically by E-Vedhika UBD Setting Manager v1.0.9) to prevent 30-day expiry.',
+      'Press Win+R -> inetcpl.cpl -> Privacy tab -> uncheck "Turn on Pop-up Blocker" and Apply.'
+    ],
+    precautions: [
+      'Use IE Mode strictly for legacy government portals; keep modern apps (e-vedhika.in, Gmail) in standard Edge or Chrome.'
+    ],
+    lastVerified: '14 November 2026'
+  },
+  'windows-troubleshooting-ssl-tls-firewall-guide': {
+    intro: 'When government sites show "This page can’t be displayed" or "Secure connection failed", Windows Internet Options and Security protocols need updating.',
+    problemStatement: 'Even on fast internet, government portals fail to load, ActiveX controls stay blocked, or invalid system clocks cause SSL errors.',
+    prerequisites: [
+      'Windows 7 / 8.1 / 10 / 11 PC.',
+      'Access to Control Panel -> Internet Options.'
+    ],
+    stepByStep: [
+      { stepTitle: 'Step 1: Verify System Date & IST Time Zone', detail: 'An incorrect CMOS clock breaks every HTTPS site. Confirm Time Zone is "(UTC+05:30) Chennai, Kolkata, Mumbai, New Delhi" and click "Sync now".' },
+      { stepTitle: 'Step 2: Enable TLS 1.0, TLS 1.1 & TLS 1.2', detail: 'Press Win+R -> run "inetcpl.cpl" -> Advanced tab -> check Use TLS 1.0, Use TLS 1.1, and Use TLS 1.2 -> click Apply.' },
+      { stepTitle: 'Step 3: Add Trusted Sites & Enable ActiveX', detail: 'Under Security -> Trusted Sites -> Sites, add *.telangana.gov.in and *.gov.in, then enable ActiveX controls under Custom Level.' }
+    ],
+    uiCheckpoints: [
+      'TLS 1.0, 1.1, and 1.2 checkboxes checked in Internet Options -> Advanced.',
+      'Official government domains added to Trusted Sites.'
+    ],
+    expectedResult: 'SSL/TLS handshake failures disappear and government portals + DSC applets load smoothly.',
+    commonErrors: [
+      { error: 'Your clock is ahead / behind (NET::ERR_CERT_DATE_INVALID)', cause: 'PC date or year is out of sync.' }
+    ],
+    troubleshootingFixes: [
+      'If the date resets after every power-off, replace the CR2032 CMOS battery on the motherboard.'
+    ],
+    precautions: [
+      'Add only trusted government domains (*.gov.in, *.nic.in) to Trusted Sites.'
+    ],
+    lastVerified: '14 November 2026'
+  },
+  'gpdp-planning-panchayat-documentation-guide': {
+    intro: 'Every Gram Panchayat must identify local priorities, obtain Gram Sabha approval, and upload its annual Gram Panchayat Development Plan (GPDP) on eGramSwaraj.',
+    problemStatement: 'Delays frequently occur due to 15th Finance Commission Tied (60%) vs Untied (40%) split rules, LSDG 9 Theme mapping, and eGramSwaraj-PFMS maker/checker workflows.',
+    prerequisites: [
+      'Gram Sabha resolution copy and Panchayat Nirnay meeting upload.',
+      'GP population data and annual Resource Envelope.',
+      'eGramSwaraj Maker, Checker (Secretary), Approver (Sarpanch) credentials & DSC.'
+    ],
+    stepByStep: [
+      { stepTitle: 'Step 1: Select Priority LSDG Theme in Gram Sabha', detail: 'Pass the Sankalp resolution across the 9 LSDG themes (Clean & Green Village, Water Sufficient Village, Healthy Village, etc.).' },
+      { stepTitle: 'Step 2: Split 15th FC Tied (60%) vs Untied (40%) Grants', detail: 'Allocate at least 30% to Sanitation/ODF and 30% to Drinking Water/Rainwater Harvesting (60% Tied total), and up to 40% Untied for street lights, internal roads, and drains.' },
+      { stepTitle: 'Step 3: Pre-Calculate Using E-Vedhika GPDP Planning Tool', detail: 'Enter your GP grant figures in E-Vedhika’s GPDP Planning Tool to validate Tied/Untied percentages automatically before portal entry.' },
+      { stepTitle: 'Step 4: Upload & Approve Action Plan on eGramSwaraj', detail: 'Enter activities under Planning -> Action Plan on egramswaraj.gov.in, attach the Gram Sabha resolution, and approve.' }
+    ],
+    uiCheckpoints: [
+      'Tied Sanitation >= 30% and Tied Drinking Water >= 30% verified.',
+      'Each work properly mapped to estimated cost and fund source (15th FC / SFC / General Fund).'
+    ],
+    expectedResult: 'The annual GPDP passes portal validation cleanly and becomes ready for sanctions and PFMS e-Payments.',
+    commonErrors: [
+      { error: 'Allocated amount in Tied Grant is less than mandatory 30% limit', cause: 'Sanitation or Drinking Water Tied allocation is below the 30% threshold.' },
+      { error: 'Vendor / DSC Mismatch in eGramSwaraj PFMS Payment', cause: 'Checker or Approver DSC certificate is not approved or synced with PFMS.' }
+    ],
+    troubleshootingFixes: [
+      'Validate figures in E-Vedhika’s GPDP Budget Calculator beforehand to avoid portal percentage rejections.'
+    ],
+    precautions: [
+      'Always follow latest Ministry of Panchayati Raj (egramswaraj.gov.in / auditonline.gov.in) circulars for official plan approval and audit compliance.'
+    ],
+    lastVerified: '14 November 2026'
+  }
+};
+
+const PR_ACT_SECTIONS_EN_CONTENT: Record<string, {
+  summary: string;
+  details: string;
+  keyPoints: string[];
+  importantNote?: string;
+}> = {
+  'sec-4': {
+    summary: 'Overview of forming new Gram Panchayats, population thresholds, and statutory corporate status.',
+    details: 'Under the Telangana Panchayat Raj Act, 2018, the Commissioner/Government may notify any revenue village, hamlet, or thanda as a Gram Panchayat. Every Gram Panchayat is a body corporate with perpetual succession and a common seal.',
+    keyPoints: [
+      'Special recognition for Scheduled Area (PESA) thandas and tribal habitations.',
+      'Power to acquire/hold property and enter into contracts in the GP’s corporate name.',
+      'Ward division scaled by population (minimum 5 up to 20 wards).'
+    ]
+  },
+  'sec-6': {
+    summary: 'Gram Sabha membership, mandatory meeting schedule, quorum norms, and core powers.',
+    details: 'Every person registered on the Gram Panchayat voter roll is a member of the Gram Sabha. A Gram Sabha must be convened at least once every 2 months (minimum 6 meetings per year), presided over by the Sarpanch.',
+    keyPoints: [
+      'Minimum voter quorum (scaled 50 to 500 depending on GP population) is mandatory.',
+      'Agenda covers annual budget, audit reports, tax collections, and beneficiary selection.',
+      'Failure to convene mandatory Gram Sabhas without valid reason attracts action against Sarpanch and Secretary.'
+    ],
+    importantNote: 'Adjourned meetings due to lack of quorum do not require quorum on the reconvened date, but attendance registers and photos remain mandatory.'
+  },
+  'sec-15': {
+    summary: 'Eligibility criteria to contest as Sarpanch or Ward Member and statutory disqualification grounds.',
+    details: 'Registered voters of the Gram Panchayat aged 21 years or above may contest, except government servants, convicted persons, or individuals holding overdue GP tax arrears.',
+    keyPoints: [
+      'Obtain a No-Dues Certificate by clearing House Tax or other GP dues prior to nomination.',
+      'Absenteeism without leave for 3 consecutive GP meetings leads to disqualification.',
+      'Individuals holding direct interest in Panchayat contracts are disqualified.'
+    ]
+  },
+  'sec-32': {
+    summary: 'Statutory duties of the Sarpanch, sanitation, plantation survival (85%), and Section 37 suspension rules.',
+    details: 'The Sarpanch serves as executive head of the elected GP body—presiding over meetings, inspecting records, and supervising village works alongside the Panchayat Secretary.',
+    keyPoints: [
+      'Ensure 100% sanitation, LED street lighting, and safe drinking water supply across wards.',
+      'Joint responsibility with Secretary to achieve at least 85% plant survival annually.',
+      'Under Section 37, the District Collector may suspend or remove a Sarpanch for abuse of funds or neglect of duty.'
+    ],
+    importantNote: 'GP payments operate via joint digital signatures (DSC / PFMS) of the Sarpanch and Upa-Sarpanch / authorized signatory as per government norms.'
+  },
+  'sec-42': {
+    summary: 'Comprehensive administrative, financial, civic, and field duties of the Panchayat Secretary.',
+    details: 'Appointed by the Government for each GP or cluster, the Panchayat Secretary safeguards GP assets and registers, executes resolutions, drives 100% tax collection, and enforces building/layout laws.',
+    keyPoints: [
+      'Conduct morning field sanitation checks and submit daily DSR & attendance reports.',
+      'Act as Registrar of Births & Deaths issuing digitally signed UBD certificates.',
+      'Achieve 100% collection of House Tax, Water Tax, and License Fees and deposit promptly.',
+      'Issue immediate notices against unauthorized layouts and illegal constructions.',
+      'Maintain Minutes Book for Gram Sabha & GP meetings along with Cash Book.'
+    ],
+    importantNote: 'Neglect of duty or financial irregularities attract disciplinary action and recovery under Section 43.'
+  },
+  'sec-52': {
+    summary: 'Core civic amenities that every Gram Panchayat must fund and maintain on priority.',
+    details: 'Gram Panchayat funds must prioritize essential public services—daily sanitation, safe drinking water supply, and functional street lighting.',
+    keyPoints: [
+      'Door-to-door garbage collection, drain desilting, and Vaikuntadhamam maintenance.',
+      'Maintaining internal Mission Bhagiratha drinking water pipelines cleanly.',
+      'LED street light upkeep with daytime switch-off discipline.',
+      'Nursery upkeep and protection of Haritha Haram avenues.'
+    ]
+  },
+  'sec-61': {
+    summary: 'House Tax assessment, water charges, advertisement fees, shandy auctions, and Own Source Revenue (OSR).',
+    details: 'Gram Panchayats are statutorily empowered to levy House Tax on all buildings within GP limits based on capital value or annual rental value.',
+    keyPoints: [
+      'Conduct General Revision of House Tax assessments once every 5 years.',
+      'Applicable exemptions apply to government buildings, places of worship, dharmashalas, and schools.',
+      'Process property transfers (Mutations) within SLA and update the Assessment Register.',
+      'Deposit collected revenues immediately into the GP bank/treasury account.'
+    ]
+  },
+  'sec-113': {
+    summary: 'Approval norms for residential layouts and new building permissions inside Gram Panchayats.',
+    details: 'Prior Gram Panchayat and DTCP/HMDA approval is compulsory before converting agricultural land into plots or erecting buildings.',
+    keyPoints: [
+      'Online GP-level approval applies for residential buildings up to G+2 within notified limits.',
+      'Layouts must execute a Gift Deed transferring 10% open space for parks/utilities to the GP.',
+      'Unauthorized layouts cannot receive building permissions and are liable to demolition.'
+    ],
+    importantNote: 'Permissions obtained via false facts or setback violations may be revoked after notice under Section 114.'
+  }
+};
+
 export function PracticalTutorialsHub() {
+  const { isEn } = useSiteLang();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeTutorialId, setActiveTutorialId] = useState<string>(PRACTICAL_TUTORIALS_DATA[0].id);
 
   const categories = [
-    { id: 'all', label: 'అన్ని ట్యుటోరియల్స్ (All Guides)' },
-    { id: 'ubd_crs', label: 'UBD & CRS జనన/మరణ నమోదు' },
-    { id: 'dsc_tokens', label: 'DSC, ProxKey & HYP2003 టోకెన్లు' },
-    { id: 'browser_windows', label: 'Edge IE Mode & Windows Fixes' },
-    { id: 'gp_governance', label: 'GPDP ప్రణాళిక & పంచాయతీ రికార్డులు' },
+    { id: 'all', label: isEn ? 'All Guides' : 'అన్ని ట్యుటోరియల్స్ (All Guides)' },
+    { id: 'ubd_crs', label: isEn ? 'UBD & CRS Birth/Death' : 'UBD & CRS జనన/మరణ నమోదు' },
+    { id: 'dsc_tokens', label: isEn ? 'DSC, ProxKey & HYP2003' : 'DSC, ProxKey & HYP2003 టోకెన్లు' },
+    { id: 'browser_windows', label: isEn ? 'Edge IE Mode & Windows' : 'Edge IE Mode & Windows Fixes' },
+    { id: 'gp_governance', label: isEn ? 'GPDP Plan & GP Records' : 'GPDP ప్రణాళిక & పంచాయతీ రికార్డులు' },
   ];
 
   const filteredTutorials = PRACTICAL_TUTORIALS_DATA.filter(
@@ -743,6 +1070,7 @@ export function PracticalTutorialsHub() {
 
   const activeTutorial =
     PRACTICAL_TUTORIALS_DATA.find((t) => t.id === activeTutorialId) || filteredTutorials[0];
+  const activeTutEn = activeTutorial ? PRACTICAL_TUTORIALS_EN_CONTENT[activeTutorial.id] : undefined;
 
   return (
     <div className="space-y-6">
@@ -753,14 +1081,18 @@ export function PracticalTutorialsHub() {
             <GraduationCap size={14} /> 11-Point Verified Field Tutorials
           </span>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-xs font-bold">
-            తెలంగాణ & ఆంధ్రప్రదేశ్ గ్రామ పంచాయతీ టెక్నికల్ హబ్
+            {tx(isEn, 'Telangana & AP Gram Panchayat Technical Hub', 'తెలంగాణ & ఆంధ్రప్రదేశ్ గ్రామ పంచాయతీ టెక్నికల్ హబ్')}
           </span>
         </div>
         <h2 className="text-xl sm:text-3xl font-black tracking-tight mb-2">
-          ప్రాక్టికల్ టెక్నికల్ ట్యుటోరియల్స్ & నాలెడ్జ్ హబ్ (Practical Tutorials)
+          {tx(isEn, 'Practical Technical Tutorials & Knowledge Hub', 'ప్రాక్టికల్ టెక్నికల్ ట్యుటోరియల్స్ & నాలెడ్జ్ హబ్ (Practical Tutorials)')}
         </h2>
         <p className="text-slate-200 text-xs sm:text-sm leading-relaxed max-w-4xl">
-          గ్రామ పంచాయతీ కార్యదర్శులు, ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు మరియు టెక్నికల్ సిబ్బంది క్షేత్రస్థాయిలో ఎదుర్కొనే UBD, DSC టోకెన్ (ProxKey / HYP2003), Microsoft Edge IE Mode, Windows సెక్యూరిటీ మరియు GPDP బడ్జెట్ ప్రణాళిక సమస్యలకు 11-అంశాల సమగ్ర దశలవారీ పరిష్కార మార్గదర్శిని.
+          {tx(
+            isEn,
+            '11-point step-by-step field troubleshooting guides for UBD, DSC tokens (ProxKey / HYP2003), Microsoft Edge IE Mode, Windows Security, and GPDP planning for Panchayat Secretaries and Computer Operators.',
+            'గ్రామ పంచాయతీ కార్యదర్శులు, ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు మరియు టెక్నికల్ సిబ్బంది క్షేత్రస్థాయిలో ఎదుర్కొనే UBD, DSC టోకెన్ (ProxKey / HYP2003), Microsoft Edge IE Mode, Windows సెక్యూరిటీ మరియు GPDP బడ్జెట్ ప్రణాళిక సమస్యలకు 11-అంశాల సమగ్ర దశలవారీ పరిష్కార మార్గదర్శిని.'
+          )}
         </p>
       </div>
 
@@ -769,10 +1101,14 @@ export function PracticalTutorialsHub() {
         <ShieldAlert className="text-amber-600 shrink-0 mt-0.5" size={20} />
         <div className="text-xs text-amber-950 leading-relaxed space-y-1">
           <p className="font-black text-amber-900 uppercase tracking-wide">
-            అధికారిక నిబంధనలు vs స్వతంత్ర సాంకేతిక మార్గదర్శకత్వం (Official Rules vs Independent Guidance)
+            {tx(isEn, 'Official Rules vs Independent Guidance', 'అధికారిక నిబంధనలు vs స్వతంత్ర సాంకేతిక మార్గదర్శకత్వం (Official Rules vs Independent Guidance)')}
           </p>
           <p className="font-medium">
-            ఇక్కడ అందించిన కంప్యూటర్ సెట్టింగ్స్, DSC డ్రైవర్ కాన్ఫిగరేషన్ మరియు వర్క్‌ఫ్లో ట్యుటోరియల్స్ క్షేత్రస్థాయి ఆపరేటర్ల సాంకేతిక సహాయం కోసం <strong>ఈ-వేదిక (E-Vedhika)</strong> రూపొందించిన స్వతంత్ర ప్రాక్టికల్ గైడ్‌లు. ప్రభుత్వ విధానపరమైన నిర్ణయాలు, చట్టపరమైన నిబంధనలు మరియు అధికారిక ఆదేశాల కోసం సంబంధిత ప్రభుత్వ పోర్టల్స్ (ubd.telangana.gov.in, crsorgi.gov.in, egramswaraj.gov.in) మరియు అధికారిక సర్క్యులర్లను మాత్రమే ప్రామాణికంగా తీసుకోవాలి.
+            {tx(
+              isEn,
+              <>These computer settings, DSC driver configurations, and workflow guides are independent practical references created by <strong>E-Vedhika</strong> to help field operators. Always treat official government portals (ubd.telangana.gov.in, crsorgi.gov.in, egramswaraj.gov.in) and circulars as authoritative for policy and legal matters.</>,
+              <>ఇక్కడ అందించిన కంప్యూటర్ సెట్టింగ్స్, DSC డ్రైవర్ కాన్ఫిగరేషన్ మరియు వర్క్‌ఫ్లో ట్యుటోరియల్స్ క్షేత్రస్థాయి ఆపరేటర్ల సాంకేతిక సహాయం కోసం <strong>ఈ-వేదిక (E-Vedhika)</strong> రూపొందించిన స్వతంత్ర ప్రాక్టికల్ గైడ్‌లు. ప్రభుత్వ విధానపరమైన నిర్ణయాలు, చట్టపరమైన నిబంధనలు మరియు అధికారిక ఆదేశాల కోసం సంబంధిత ప్రభుత్వ పోర్టల్స్ (ubd.telangana.gov.in, crsorgi.gov.in, egramswaraj.gov.in) మరియు అధికారిక సర్క్యులర్లను మాత్రమే ప్రామాణికంగా తీసుకోవాలి.</>
+            )}
           </p>
         </div>
       </div>
@@ -828,11 +1164,13 @@ export function PracticalTutorialsHub() {
                   />
                 </div>
                 <h3 className="text-sm font-black text-slate-900 leading-snug mb-1">
-                  {tut.titleTe}
+                  {isEn ? tut.titleEn : tut.titleTe}
                 </h3>
-                <p className="text-[11px] text-slate-500 font-semibold line-clamp-2">
-                  {tut.titleEn}
-                </p>
+                {!isEn && (
+                  <p className="text-[11px] text-slate-500 font-semibold line-clamp-2">
+                    {tut.titleEn}
+                  </p>
+                )}
               </button>
             );
           })}
@@ -848,45 +1186,47 @@ export function PracticalTutorialsHub() {
                   {activeTutorial.badge}
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200">
-                  <Calendar size={13} /> 11. చివరిగా ధృవీకరించిన తేదీ: {activeTutorial.lastVerified}
+                  <Calendar size={13} /> {tx(isEn, '11. Last Verified:', '11. చివరిగా ధృవీకరించిన తేదీ:')} {isEn && activeTutEn ? activeTutEn.lastVerified : activeTutorial.lastVerified}
                 </span>
               </div>
               <h3 className="text-lg sm:text-2xl font-black text-slate-900 leading-snug mb-1.5">
-                {activeTutorial.titleTe}
+                {isEn ? activeTutorial.titleEn : activeTutorial.titleTe}
               </h3>
-              <p className="text-xs sm:text-sm font-bold text-slate-500">
-                {activeTutorial.titleEn}
-              </p>
+              {!isEn && (
+                <p className="text-xs sm:text-sm font-bold text-slate-500">
+                  {activeTutorial.titleEn}
+                </p>
+              )}
             </div>
 
             <div className="p-6 sm:p-8 space-y-6">
-              {/* 1. పరిచయం & 2. సమస్య వివరణ */}
+              {/* 1. Intro & 2. Problem Statement */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-blue-50/60 p-4 rounded-2xl border border-blue-100">
                   <h4 className="text-xs font-black text-blue-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Info size={15} className="text-blue-600" /> 1. పరిచయం (Introduction)
+                    <Info size={15} className="text-blue-600" /> {tx(isEn, '1. Introduction', '1. పరిచయం (Introduction)')}
                   </h4>
                   <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                    {activeTutorial.intro}
+                    {isEn && activeTutEn ? activeTutEn.intro : activeTutorial.intro}
                   </p>
                 </div>
                 <div className="bg-rose-50/60 p-4 rounded-2xl border border-rose-100">
                   <h4 className="text-xs font-black text-rose-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <AlertTriangle size={15} className="text-rose-600" /> 2. సమస్య వివరణ (Problem Statement)
+                    <AlertTriangle size={15} className="text-rose-600" /> {tx(isEn, '2. Problem Statement', '2. సమస్య వివరణ (Problem Statement)')}
                   </h4>
                   <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                    {activeTutorial.problemStatement}
+                    {isEn && activeTutEn ? activeTutEn.problemStatement : activeTutorial.problemStatement}
                   </p>
                 </div>
               </div>
 
-              {/* 3. ముందస్తు అవసరాలు */}
+              {/* 3. Prerequisites */}
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200">
                 <h4 className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider mb-3 flex items-center gap-2">
-                  <ClipboardCheck size={16} className="text-indigo-600" /> 3. ముందస్తు అవసరాలు (Prerequisites & System Requirements)
+                  <ClipboardCheck size={16} className="text-indigo-600" /> {tx(isEn, '3. Prerequisites & System Requirements', '3. ముందస్తు అవసరాలు (Prerequisites & System Requirements)')}
                 </h4>
                 <ul className="space-y-2">
-                  {activeTutorial.prerequisites.map((req, idx) => (
+                  {(isEn && activeTutEn ? activeTutEn.prerequisites : activeTutorial.prerequisites).map((req, idx) => (
                     <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-700 font-medium">
                       <CheckCircle2 size={15} className="text-indigo-600 shrink-0 mt-0.5" />
                       <span>{req}</span>
@@ -895,13 +1235,13 @@ export function PracticalTutorialsHub() {
                 </ul>
               </div>
 
-              {/* 4. దశలవారీ పరిష్కారం */}
+              {/* 4. Step-by-Step */}
               <div className="space-y-3">
                 <h4 className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                  <Wrench size={16} className="text-blue-600" /> 4. దశలవారీ పరిష్కారం (Step-by-Step Solution)
+                  <Wrench size={16} className="text-blue-600" /> {tx(isEn, '4. Step-by-Step Solution', '4. దశలవారీ పరిష్కారం (Step-by-Step Solution)')}
                 </h4>
                 <div className="space-y-3">
-                  {activeTutorial.stepByStep.map((s, idx) => (
+                  {(isEn && activeTutEn ? activeTutEn.stepByStep : activeTutorial.stepByStep).map((s, idx) => (
                     <div key={idx} className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs flex items-start gap-3.5">
                       <div className="w-7 h-7 rounded-xl bg-[#0d3b66] text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
@@ -915,14 +1255,14 @@ export function PracticalTutorialsHub() {
                 </div>
               </div>
 
-              {/* 5. స్క్రీన్షాట్ / UI తనిఖీ సూచనలు & 6. ఆశించిన ఫలితం */}
+              {/* 5. UI Checkpoints & 6. Expected Result */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-indigo-50/60 p-4 rounded-2xl border border-indigo-100">
                   <h4 className="text-xs font-black text-indigo-900 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                    <MonitorCheck size={15} className="text-indigo-600" /> 5. స్క్రీన్ / UI తనిఖీ సూచనలు (UI Verification Checkpoints)
+                    <MonitorCheck size={15} className="text-indigo-600" /> {tx(isEn, '5. UI Verification Checkpoints', '5. స్క్రీన్ / UI తనిఖీ సూచనలు (UI Verification Checkpoints)')}
                   </h4>
                   <ul className="space-y-2">
-                    {activeTutorial.uiCheckpoints.map((cp, idx) => (
+                    {(isEn && activeTutEn ? activeTutEn.uiCheckpoints : activeTutorial.uiCheckpoints).map((cp, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-xs text-slate-700 font-medium leading-relaxed">
                         <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0 mt-1.5" />
                         <span>{cp}</span>
@@ -932,25 +1272,25 @@ export function PracticalTutorialsHub() {
                 </div>
                 <div className="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200">
                   <h4 className="text-xs font-black text-emerald-900 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                    <CheckCircle2 size={15} className="text-emerald-600" /> 6. ఆశించిన ఫలితం (Expected Result)
+                    <CheckCircle2 size={15} className="text-emerald-600" /> {tx(isEn, '6. Expected Result', '6. ఆశించిన ఫలితం (Expected Result)')}
                   </h4>
                   <p className="text-xs sm:text-sm text-emerald-950 font-medium leading-relaxed">
-                    {activeTutorial.expectedResult}
+                    {isEn && activeTutEn ? activeTutEn.expectedResult : activeTutorial.expectedResult}
                   </p>
                 </div>
               </div>
 
-              {/* 7. సాధారణ సమస్యలు & 8. పరిష్కార మార్గాలు */}
+              {/* 7. Common Errors & 8. Fixes */}
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-4">
                 <div>
                   <h4 className="text-xs sm:text-sm font-black text-rose-900 uppercase tracking-wider mb-2.5 flex items-center gap-2">
-                    <AlertTriangle size={15} className="text-rose-600" /> 7. సాధారణ సమస్యలు & కారణాలు (Common Errors)
+                    <AlertTriangle size={15} className="text-rose-600" /> {tx(isEn, '7. Common Errors & Causes', '7. సాధారణ సమస్యలు & కారణాలు (Common Errors)')}
                   </h4>
                   <div className="space-y-2">
-                    {activeTutorial.commonErrors.map((ce, idx) => (
+                    {(isEn && activeTutEn ? activeTutEn.commonErrors : activeTutorial.commonErrors).map((ce, idx) => (
                       <div key={idx} className="bg-white p-3.5 rounded-xl border border-rose-100">
                         <p className="text-xs font-black text-rose-700 font-mono mb-1">❌ {ce.error}</p>
-                        <p className="text-xs text-slate-700 font-medium"><strong>కారణం:</strong> {ce.cause}</p>
+                        <p className="text-xs text-slate-700 font-medium"><strong>{tx(isEn, 'Cause:', 'కారణం:')}</strong> {ce.cause}</p>
                       </div>
                     ))}
                   </div>
@@ -958,10 +1298,10 @@ export function PracticalTutorialsHub() {
 
                 <div>
                   <h4 className="text-xs sm:text-sm font-black text-emerald-900 uppercase tracking-wider mb-2.5 flex items-center gap-2">
-                    <Terminal size={15} className="text-emerald-600" /> 8. పరిష్కార మార్గాలు (Troubleshooting Fixes)
+                    <Terminal size={15} className="text-emerald-600" /> {tx(isEn, '8. Troubleshooting Fixes', '8. పరిష్కార మార్గాలు (Troubleshooting Fixes)')}
                   </h4>
                   <ul className="space-y-2">
-                    {activeTutorial.troubleshootingFixes.map((fix, idx) => (
+                    {(isEn && activeTutEn ? activeTutEn.troubleshootingFixes : activeTutorial.troubleshootingFixes).map((fix, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-xs sm:text-sm text-slate-700 bg-white p-3 rounded-xl border border-emerald-100 font-medium">
                         <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
                         <span>{fix}</span>
@@ -971,14 +1311,14 @@ export function PracticalTutorialsHub() {
                 </div>
               </div>
 
-              {/* 9. ముఖ్యమైన జాగ్రత్తలు & 10. అధికారిక సమాచార వనరులు */}
+              {/* 9. Precautions & 10. Sources */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="bg-amber-50/80 p-4 rounded-2xl border border-amber-200">
                   <h4 className="text-xs font-black text-amber-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <ShieldAlert size={15} className="text-amber-600" /> 9. ముఖ్యమైన జాగ్రత్తలు (Important Precautions)
+                    <ShieldAlert size={15} className="text-amber-600" /> {tx(isEn, '9. Important Precautions', '9. ముఖ్యమైన జాగ్రత్తలు (Important Precautions)')}
                   </h4>
                   <ul className="space-y-2">
-                    {activeTutorial.precautions.map((pre, idx) => (
+                    {(isEn && activeTutEn ? activeTutEn.precautions : activeTutorial.precautions).map((pre, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-xs text-amber-950 font-medium leading-relaxed">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-600 shrink-0 mt-1.5" />
                         <span>{pre}</span>
@@ -988,7 +1328,7 @@ export function PracticalTutorialsHub() {
                 </div>
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <ExternalLink size={15} className="text-blue-600" /> 10. అధికారిక సమాచార వనరులు (Official Reference Sources)
+                    <ExternalLink size={15} className="text-blue-600" /> {tx(isEn, '10. Official Reference Sources', '10. అధికారిక సమాచార వనరులు (Official Reference Sources)')}
                   </h4>
                   <ul className="space-y-2">
                     {activeTutorial.officialSources.map((src, idx) => (
@@ -1015,31 +1355,37 @@ export function PracticalTutorialsHub() {
 }
 
 export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'pr_act' | 'tutorials' | 'gp_records' | 'coding_analytics' } = {}) {
+  const { isEn } = useSiteLang();
   const [activeView, setActiveView] = useState<'pr_act' | 'tutorials' | 'gp_records' | 'coding_analytics'>(initialTab);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [activeSection, setActiveSection] = useState<ActSection | null>(PR_ACT_SECTIONS[4]); // Default to Section 42 (Panchayat Secretary Duties)
 
   const categories = [
-    { id: 'all', label: 'అన్ని విభాగాలు (All)', icon: Book },
-    { id: 'governance', label: 'గ్రామ పంచాయతీ పాలన', icon: Building2 },
-    { id: 'duties', label: 'విధులు & అధికారాలు', icon: Users },
-    { id: 'finance', label: 'పన్నులు & ఆర్థికం', icon: Coins },
-    { id: 'services', label: 'పౌర సేవలు & అనుమతులు', icon: Scale },
-    { id: 'elections', label: 'ఎన్నికలు & అనర్హతలు', icon: Gavel },
+    { id: 'all', label: isEn ? 'All Categories' : 'అన్ని విభాగాలు (All)', icon: Book },
+    { id: 'governance', label: isEn ? 'GP Governance' : 'గ్రామ పంచాయతీ పాలన', icon: Building2 },
+    { id: 'duties', label: isEn ? 'Duties & Powers' : 'విధులు & అధికారాలు', icon: Users },
+    { id: 'finance', label: isEn ? 'Taxes & Finance' : 'పన్నులు & ఆర్థికం', icon: Coins },
+    { id: 'services', label: isEn ? 'Services & Permissions' : 'పౌర సేవలు & అనుమతులు', icon: Scale },
+    { id: 'elections', label: isEn ? 'Elections & Rules' : 'ఎన్నికలు & అనర్హతలు', icon: Gavel },
   ];
 
   const filteredSections = PR_ACT_SECTIONS.filter((sec) => {
     const matchesCategory = selectedCategory === 'all' || sec.category === selectedCategory;
+    const enSec = PR_ACT_SECTIONS_EN_CONTENT[sec.id];
     const matchesSearch =
       !searchTerm.trim() ||
       sec.titleTe.toLowerCase().includes(searchTerm.toLowerCase()) ||
       sec.titleEn.toLowerCase().includes(searchTerm.toLowerCase()) ||
       sec.sectionNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
       sec.summaryTe.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sec.detailsTe.toLowerCase().includes(searchTerm.toLowerCase());
+      sec.detailsTe.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (enSec?.summary.toLowerCase().includes(searchTerm.toLowerCase()) ?? false) ||
+      (enSec?.details.toLowerCase().includes(searchTerm.toLowerCase()) ?? false);
     return matchesCategory && matchesSearch;
   });
+
+  const activeSecEn = activeSection ? PR_ACT_SECTIONS_EN_CONTENT[activeSection.id] : undefined;
 
   return (
     <div className="space-y-6">
@@ -1055,7 +1401,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
           }`}
         >
           <Scale size={15} />
-          <span>1. తెలంగాణ పంచాయతీరాజ్ చట్టం 2018 (TS PR Act Guide)</span>
+          <span>{tx(isEn, '1. Telangana PR Act 2018 Guide', '1. తెలంగాణ పంచాయతీరాజ్ చట్టం 2018 (TS PR Act Guide)')}</span>
         </button>
         <button
           type="button"
@@ -1067,7 +1413,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
           }`}
         >
           <Terminal size={15} />
-          <span>2. Excel, Sheets, Python, NumPy, Pandas & Power BI హబ్</span>
+          <span>{tx(isEn, '2. Excel, Sheets, Python, NumPy, Pandas & Power BI Hub', '2. Excel, Sheets, Python, NumPy, Pandas & Power BI హబ్')}</span>
         </button>
         <button
           type="button"
@@ -1079,7 +1425,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
           }`}
         >
           <GraduationCap size={15} />
-          <span>3. 11-అంశాల UBD, DSC & IE Mode ట్యుటోరియల్స్</span>
+          <span>{tx(isEn, '3. 11-Point UBD, DSC & IE Mode Tutorials', '3. 11-అంశాల UBD, DSC & IE Mode ట్యుటోరియల్స్')}</span>
         </button>
         <button
           type="button"
@@ -1091,7 +1437,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
           }`}
         >
           <FileText size={15} />
-          <span>4. గ్రామ పంచాయతీ రిజిస్టర్లు & డిజిటల్ డాక్యుమెంటేషన్</span>
+          <span>{tx(isEn, '4. Gram Panchayat Registers & Digital Docs', '4. గ్రామ పంచాయతీ రిజిస్టర్లు & డిజిటల్ డాక్యుమెంటేషన్')}</span>
         </button>
       </div>
 
@@ -1108,18 +1454,55 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
         <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
           <div className="border-b border-slate-200 pb-4">
             <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-black uppercase tracking-wider">
-              Gram Panchayat Digital Documentation & Registers
+              Gram Panchayat Digital Documentation &amp; Registers
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-2">
-              గ్రామ పంచాయతీ ముఖ్యమైన రిజిస్టర్లు, ఆడిట్ & డిజిటల్ నిర్వహణ మార్గదర్శిని
+              {tx(isEn, 'Key Gram Panchayat Registers, Audit & Digital Records Guide', 'గ్రామ పంచాయతీ ముఖ్యమైన రిజిస్టర్లు, ఆడిట్ & డిజిటల్ నిర్వహణ మార్గదర్శిని')}
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1 font-medium leading-relaxed">
-              పంచాయతీ కార్యదర్శులు మరియు ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు గ్రామ పంచాయతీ కార్యాలయంలో భౌతికంగా (Offline Registers) మరియు ఆన్‌లైన్ పోర్టల్స్‌లో (e-Panchayat, eGramSwaraj, UBD, AuditOnline) సమన్వయంతో నిర్వహించాల్సిన కీలక రికార్డుల వివరాలు.
+              {tx(
+                isEn,
+                'Essential offline statutory registers and synchronized online portal records (e-Panchayat, eGramSwaraj, UBD, AuditOnline) to be maintained by Panchayat Secretaries and Operators.',
+                'పంచాయతీ కార్యదర్శులు మరియు ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు గ్రామ పంచాయతీ కార్యాలయంలో భౌతికంగా (Offline Registers) మరియు ఆన్‌లైన్ పోర్టల్స్‌లో (e-Panchayat, eGramSwaraj, UBD, AuditOnline) సమన్వయంతో నిర్వహించాల్సిన కీలక రికార్డుల వివరాలు.'
+              )}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[
+            {(isEn ? [
+              {
+                title: '1. Administrative & Meeting Registers',
+                items: [
+                  'Gram Sabha Minutes Register & Attendance Book — bi-monthly Gram Sabha resolutions and Panchayat Nirnay uploads.',
+                  'Gram Panchayat Governing Body Meeting Minutes Book — monthly board resolutions.',
+                  'Employee Attendance & Multi-Purpose Workers (MPW) Salary Register.'
+                ]
+              },
+              {
+                title: '2. Taxation & Revenue Records',
+                items: [
+                  'House Tax Assessment & Demand Register (DCB) — 100% reconciled with online e-Panchayat House Tax DCB Live.',
+                  'Property Transfer (Mutation) Applications Register & Valuation Records.',
+                  'Trade License, Weekly Shandy & Auction Income Register.'
+                ]
+              },
+              {
+                title: '3. Financial, Budget & Audit Records',
+                items: [
+                  'Cash Book & Fund-wise Ledgers (15th FC Tied/Untied, SFC, General Fund).',
+                  'eGramSwaraj Day Book Closing, Monthly Reconciliation & PFMS e-Payment Vouchers File.',
+                  'AuditOnline (auditonline.gov.in) Annual Audit Reports & Supporting Vouchers.'
+                ]
+              },
+              {
+                title: '4. Civic & Technical Registers',
+                items: [
+                  'Birth & Death Registration Registers (Form-1, Form-2, Form-3) — monthly reconciliation against UBD online certificates.',
+                  'Building Permission & Layout Register.',
+                  'LED Street Lights Inventory, Sanitation Tractor Log Book & Drinking Water Supply Register.'
+                ]
+              }
+            ] : [
               {
                 title: '1. పరిపాలనా & సమావేశ రిజిస్టర్లు (Administrative Registers)',
                 items: [
@@ -1152,7 +1535,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
                   'వీధి దీపాలు (LED Street Lights), పారిశుద్ధ్య ట్రాక్టర్ లాగ్ బుక్ మరియు తాగునీటి సరఫరా రిజిస్టర్.'
                 ]
               }
-            ].map((box, idx) => (
+            ]).map((box, idx) => (
               <div key={idx} className="bg-slate-50 p-5 rounded-2xl border border-slate-200 space-y-3">
                 <h3 className="text-sm font-black text-[#0d3b66]">{box.title}</h3>
                 <ul className="space-y-2">
@@ -1175,13 +1558,17 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
           <div className="bg-gradient-to-r from-indigo-900 via-blue-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
             <div className="relative z-10 max-w-3xl space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-amber-300">
-                <Sparkles size={14} /> తెలంగాణ పంచాయతీ రాజ్ చట్టం - 2018 (Telangana PR Act, 2018)
+                <Sparkles size={14} /> {tx(isEn, 'Telangana Panchayat Raj Act, 2018 (Act No. 5 of 2018)', 'తెలంగాణ పంచాయతీ రాజ్ చట్టం - 2018 (Telangana PR Act, 2018)')}
               </div>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-                నాలెడ్జ్ హబ్ & పంచాయతీ రాజ్ చట్టం గైడ్
+                {tx(isEn, 'Knowledge Hub & Panchayat Raj Act Guide', 'నాలెడ్జ్ హబ్ & పంచాయతీ రాజ్ చట్టం గైడ్')}
               </h2>
               <p className="text-slate-200 text-xs sm:text-sm leading-relaxed">
-                గ్రామ పంచాయతీ కార్యదర్శులు, ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు, సర్పంచులు, వార్డు సభ్యులు మరియు గ్రామ పౌరుల కోసం తెలంగాణ పంచాయతీ రాజ్ చట్టం 2018 లోని కీలక సెక్షన్లు, అధికారాలు, విధులు మరియు నిబంధనల సమగ్ర తెలుగు సమాచార కేంద్రం.
+                {tx(
+                  isEn,
+                  'Complete statutory reference covering key sections, powers, duties, and compliance rules under the Telangana Panchayat Raj Act, 2018 for Secretaries, Operators, Sarpanches, and Citizens.',
+                  'గ్రామ పంచాయతీ కార్యదర్శులు, ఈ-పంచాయతీ కంప్యూటర్ ఆపరేటర్లు, సర్పంచులు, వార్డు సభ్యులు మరియు గ్రామ పౌరుల కోసం తెలంగాణ పంచాయతీ రాజ్ చట్టం 2018 లోని కీలక సెక్షన్లు, అధికారాలు, విధులు మరియు నిబంధనల సమగ్ర తెలుగు సమాచార కేంద్రం.'
+                )}
               </p>
             </div>
           </div>
@@ -1196,7 +1583,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="సెక్షన్ నంబర్ లేదా అంశాన్ని వెతకండి (ఉదా: పంచాయతీ కార్యదర్శి, గ్రామ సభ, ఇంటి పన్ను, భవన అనుమతి)..."
+                placeholder={isEn ? 'Search section number or topic (e.g., Panchayat Secretary, Gram Sabha, House Tax, Building)...' : 'సెక్షన్ నంబర్ లేదా అంశాన్ని వెతకండి (ఉదా: పంచాయతీ కార్యదర్శి, గ్రామ సభ, ఇంటి పన్ను, భవన అనుమతి)...'}
                 className="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:border-blue-500 focus:bg-white transition-all"
               />
             </div>
@@ -1230,6 +1617,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
             <div className="lg:col-span-5 space-y-3">
               {filteredSections.map((sec) => {
                 const isSelected = activeSection?.id === sec.id;
+                const secEn = PR_ACT_SECTIONS_EN_CONTENT[sec.id];
                 return (
                   <button
                     key={sec.id}
@@ -1243,7 +1631,7 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-[11px] font-black uppercase tracking-wider text-blue-600 bg-blue-100/80 px-2.5 py-0.5 rounded-md">
-                        {sec.sectionNumber}
+                        {isEn ? (sec.sectionNumber.match(/\(([^)]+)\)/)?.[1] || sec.sectionNumber) : sec.sectionNumber}
                       </span>
                       <ChevronRight
                         size={16}
@@ -1251,10 +1639,10 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
                       />
                     </div>
                     <h3 className="text-sm font-black text-slate-900 mb-1 leading-snug">
-                      {sec.titleTe}
+                      {isEn ? sec.titleEn : sec.titleTe}
                     </h3>
                     <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                      {sec.summaryTe}
+                      {isEn && secEn ? secEn.summary : sec.summaryTe}
                     </p>
                   </button>
                 );
@@ -1263,8 +1651,8 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
               {filteredSections.length === 0 && (
                 <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-2">
                   <Info className="mx-auto text-slate-400" size={28} />
-                  <p className="text-sm font-bold text-slate-700">మీరు వెతికిన అంశం కనుగొనబడలేదు</p>
-                  <p className="text-xs text-slate-500">దయచేసి వేరే కీవర్డ్ లేదా అన్ని విభాగాలను ఎంచుకోండి.</p>
+                  <p className="text-sm font-bold text-slate-700">{tx(isEn, 'No matching section found', 'మీరు వెతికిన అంశం కనుగొనబడలేదు')}</p>
+                  <p className="text-xs text-slate-500">{tx(isEn, 'Try another keyword or select All Categories.', 'దయచేసి వేరే కీవర్డ్ లేదా అన్ని విభాగాలను ఎంచుకోండి.')}</p>
                 </div>
               )}
             </div>
@@ -1276,32 +1664,34 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
                   <div className="border-b border-slate-100 pb-4 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-black text-xs border border-indigo-100">
-                        {activeSection.sectionNumber}
+                        {isEn ? (activeSection.sectionNumber.match(/\(([^)]+)\)/)?.[1] || activeSection.sectionNumber) : activeSection.sectionNumber}
                       </span>
-                      <span className="text-xs text-slate-400 font-semibold">
-                        • {activeSection.titleEn}
-                      </span>
+                      {!isEn && (
+                        <span className="text-xs text-slate-400 font-semibold">
+                          • {activeSection.titleEn}
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-xl sm:text-2xl font-black text-slate-900 leading-snug">
-                      {activeSection.titleTe}
+                      {isEn ? activeSection.titleEn : activeSection.titleTe}
                     </h3>
                   </div>
 
                   <div className="space-y-3">
                     <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                      <FileText size={14} className="text-blue-600" /> చట్టం వివరణ (Detailed Overview)
+                      <FileText size={14} className="text-blue-600" /> {tx(isEn, 'Detailed Overview', 'చట్టం వివరణ (Detailed Overview)')}
                     </h4>
                     <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                      {activeSection.detailsTe}
+                      {isEn && activeSecEn ? activeSecEn.details : activeSection.detailsTe}
                     </p>
                   </div>
 
                   <div className="space-y-3">
                     <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                      <CheckCircle2 size={14} className="text-emerald-600" /> ముఖ్యమైన ముఖ్యాంశాలు (Key Provisions)
+                      <CheckCircle2 size={14} className="text-emerald-600" /> {tx(isEn, 'Key Provisions', 'ముఖ్యమైన ముఖ్యాంశాలు (Key Provisions)')}
                     </h4>
                     <ul className="space-y-2.5">
-                      {activeSection.keyPointsTe.map((pt, idx) => (
+                      {(isEn && activeSecEn ? activeSecEn.keyPoints : activeSection.keyPointsTe).map((pt, idx) => (
                         <li
                           key={idx}
                           className="flex items-start gap-3 text-sm text-slate-700 bg-emerald-50/40 p-3.5 rounded-xl border border-emerald-100/80"
@@ -1320,17 +1710,17 @@ export function KnowledgeHubSection({ initialTab = 'pr_act' }: { initialTab?: 'p
                       <ShieldAlert className="text-amber-600 shrink-0 mt-0.5" size={18} />
                       <div className="space-y-1">
                         <span className="text-xs font-black uppercase tracking-wider text-amber-800 block">
-                          ముఖ్య గమనిక (Important Legal Note)
+                          {tx(isEn, 'Important Legal Note', 'ముఖ్య గమనిక (Important Legal Note)')}
                         </span>
                         <p className="text-xs text-amber-900 leading-relaxed font-medium">
-                          {activeSection.importantNoteTe}
+                          {isEn && activeSecEn?.importantNote ? activeSecEn.importantNote : activeSection.importantNoteTe}
                         </p>
                       </div>
                     </div>
                   )}
 
                   <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
-                    <span>ఆధారం: తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 (Act No. 5 of 2018)</span>
+                    <span>{tx(isEn, 'Source: Telangana Panchayat Raj Act, 2018 (Act No. 5 of 2018)', 'ఆధారం: తెలంగాణ పంచాయతీ రాజ్ చట్టం, 2018 (Act No. 5 of 2018)')}</span>
                     <span className="font-bold text-slate-500">E-Vedhika Knowledge Hub</span>
                   </div>
                 </div>

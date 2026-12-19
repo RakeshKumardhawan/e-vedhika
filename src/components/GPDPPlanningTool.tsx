@@ -13,6 +13,7 @@ import {
   GPDP_MASTER_ACTIVITIES, 
   GPDPActivityItem 
 } from '../data/gpdpMasterData';
+import { useSiteLang, tx } from '../utils/i18n';
 
 // Interfaces
 export interface Allocation {
@@ -355,6 +356,7 @@ function SankalpThemeTable({
 }
 
 export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => void; user?: any }) {
+  const { isEn } = useSiteLang();
   const [step, setStep] = useState(0);
   const [activeAllocTab, setActiveAllocTab] = useState<'tied' | 'sankalp' | 'untied' | 'other'>('tied');
   const [masterData] = useState<GPDPActivityItem[]>(GPDP_MASTER_ACTIVITIES);
@@ -548,11 +550,11 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
 
     if (newRemaining === 0) {
       if (fundType === 'Own Fund' && remainingFunds.sankalpSfc > 0) {
-        addToast(`✓ Own Fund 30% కోటా పూర్తయింది (బ్యాలెన్స్ ₹0)! తదుపరి ఫండ్ SFC Grant కి మారింది.`);
+        addToast(tx(isEn, `✓ Own Fund 30% quota completed (Balance ₹0)! Switched to SFC Grant.`, `✓ Own Fund 30% కోటా పూర్తయింది (బ్యాలెన్స్ ₹0)! తదుపరి ఫండ్ SFC Grant కి మారింది.`));
       } else if (fundType === 'SFC' && remainingFunds.sankalpUntied > 0) {
-        addToast(`✓ SFC Grant 30% కోటా పూర్తయింది (బ్యాలెన్స్ ₹0)! తదుపరి ఫండ్ 15th FC Untied కి మారింది.`);
+        addToast(tx(isEn, `✓ SFC Grant 30% quota completed (Balance ₹0)! Switched to 15th FC Untied.`, `✓ SFC Grant 30% కోటా పూర్తయింది (బ్యాలెన్స్ ₹0)! తదుపరి ఫండ్ 15th FC Untied కి మారింది.`));
       } else if (fundType === 'Untied' || (remainingFunds.sankalpOwn <= 0 && remainingFunds.sankalpSfc <= 0)) {
-        addToast(`🎉 సంకల్ప 30% నిధులు 100% పూర్తయ్యాయి (బ్యాలెన్స్ ₹0)! మెయిన్ GPDP ప్లాన్ కి వెళ్ళండి.`);
+        addToast(tx(isEn, `🎉 Sankalp 30% allocation 100% completed (Balance ₹0)! Proceed to the Main GPDP Plan.`, `🎉 సంకల్ప 30% నిధులు 100% పూర్తయ్యాయి (బ్యాలెన్స్ ₹0)! మెయిన్ GPDP ప్లాన్ కి వెళ్ళండి.`));
       } else {
         addToast(`${activity} added to ${fundType} under Sankalp!`);
       }
@@ -1062,7 +1064,11 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                     Step 3: GPDP Activity & Budget Allocations
                   </h3>
                   <p className="text-slate-500 font-medium text-sm mt-1">
-                    ప్రభుత్వ మార్గదర్శకాల ప్రకారం క్రమపద్ధతిలో: <strong>1. టైడ్ గ్రాంట్ (త్రాగునీరు & పారిశుధ్యం)</strong> &rarr; <strong>2. సంకల్ప థీమ్స్ (30%)</strong> &rarr; <strong>3. మెయిన్ ప్లాన్ (మిగిలిన 70% & Untied పనులు)</strong> కేటాయించండి.
+                    {tx(
+                      isEn,
+                      <>Allocate funds in sequential order per official guidelines: <strong>1. Tied Grant (Drinking Water &amp; Sanitation)</strong> &rarr; <strong>2. Sankalp Themes (30%)</strong> &rarr; <strong>3. Main Plan (Remaining 70% &amp; Untied Works)</strong>.</>,
+                      <>ప్రభుత్వ మార్గదర్శకాల ప్రకారం క్రమపద్ధతిలో: <strong>1. టైడ్ గ్రాంట్ (త్రాగునీరు &amp; పారిశుధ్యం)</strong> &rarr; <strong>2. సంకల్ప థీమ్స్ (30%)</strong> &rarr; <strong>3. మెయిన్ ప్లాన్ (మిగిలిన 70% &amp; Untied పనులు)</strong> కేటాయించండి.</>
+                    )}
                   </p>
                 </div>
 
@@ -1091,7 +1097,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                       </span>
                     </div>
                     <div className="text-[11px] font-semibold mt-1 opacity-90">
-                      థీమ్ 4 (త్రాగునీరు) & థీమ్ 5 (పారిశుధ్యం)
+                      {tx(isEn, "Theme 4 (Drinking Water) & Theme 5 (Sanitation)", "థీమ్ 4 (త్రాగునీరు) & థీమ్ 5 (పారిశుధ్యం)")}
                     </div>
                   </div>
 
@@ -1120,7 +1126,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                       </span>
                     </div>
                     <div className="text-[11px] font-semibold mt-1 opacity-90">
-                      Own Fund, SFC & Untied 30% కోటా
+                      {tx(isEn, "Own Fund, SFC & Untied 30% Quota", "Own Fund, SFC & Untied 30% కోటా")}
                     </div>
                   </div>
 
@@ -1223,11 +1229,11 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                       <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-950 rounded-2xl font-bold text-xs border border-blue-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-xs">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="bg-blue-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md">దశ 1 (Step 1)</span>
-                            <h4 className="text-sm font-black text-blue-900">15th FC టైడ్ నిధుల కేటాయింపు (త్రాగునీరు & పారిశుధ్యం)</h4>
+                            <span className="bg-blue-600 text-white text-[10px] font-black px-2 py-0.5 rounded-md">{tx(isEn, "Step 1", "దశ 1 (Step 1)")}</span>
+                            <h4 className="text-sm font-black text-blue-900">{tx(isEn, "15th FC Tied Funds Allocation (Drinking Water & Sanitation)", "15th FC టైడ్ నిధుల కేటాయింపు (త్రాగునీరు & పారిశుధ్యం)")}</h4>
                           </div>
                           <p className="text-xs text-slate-600 font-semibold mt-1">
-                            నిబంధనల ప్రకారం మొదట మొత్తం టైడ్ నిధులను (₹{limits.tiedTotal.toLocaleString('en-IN')}) కేటాయించి బ్యాలెన్స్ ₹0 చేయాలి. టైడ్ నిధులు పూర్తి చేసిన తర్వాతే సంకల్ప థీమ్స్ కి వెళ్ళాలి.
+                            {tx(isEn, `Allocate the full Tied Grant (₹${limits.tiedTotal.toLocaleString('en-IN')}) first until balance reaches ₹0 before unlocking Sankalp Themes.`, `నిబంధనల ప్రకారం మొదట మొత్తం టైడ్ నిధులను (₹${limits.tiedTotal.toLocaleString('en-IN')}) కేటాయించి బ్యాలెన్స్ ₹0 చేయాలి. టైడ్ నిధులు పూర్తి చేసిన తర్వాతే సంకల్ప థీమ్స్ కి వెళ్ళాలి.`)}
                           </p>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -1235,7 +1241,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                             Total: ₹{limits.tiedTotal.toLocaleString('en-IN')}
                           </div>
                           <div className="px-3 py-1.5 rounded-xl text-xs font-black bg-blue-100 text-blue-900 border border-blue-300">
-                            ఇంకా మిగిలింది: ₹{remainingFunds.tiedTotal.toLocaleString('en-IN')}
+                            {tx(isEn, "Remaining:", "ఇంకా మిగిలింది:")} ₹{remainingFunds.tiedTotal.toLocaleString('en-IN')}
                           </div>
                         </div>
                       </div>
@@ -1244,9 +1250,9 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-start gap-2.5">
                           <CheckCircle2 size={20} className="text-emerald-600 shrink-0 mt-0.5" />
                           <div>
-                            <h4 className="text-sm font-black text-emerald-900">🎉 15th FC టైడ్ నిధులు (100%) విజయవంతంగా కేటాయించబడ్డాయి (₹0 బ్యాలెన్స్)!</h4>
+                            <h4 className="text-sm font-black text-emerald-900">{tx(isEn, "🎉 15th FC Tied Funds (100%) Allocated (₹0 Balance)!", "🎉 15th FC టైడ్ నిధులు (100%) విజయవంతంగా కేటాయించబడ్డాయి (₹0 బ్యాలెన్స్)!")}</h4>
                             <p className="text-xs text-emerald-800 font-semibold mt-0.5">
-                              ఇప్పుడు తదుపరి దశ అయిన <strong>సంకల్ప ప్రాధాన్యత థీమ్స్ (30% నిధుల)</strong> కేటాయింపుకు వెళ్ళండి.
+                              {tx(isEn, <>Now proceed to the next step: <strong>Sankalp Priority Themes (30% Allocation)</strong>.</>, <>ఇప్పుడు తదుపరి దశ అయిన <strong>సంకల్ప ప్రాధాన్యత థీమ్స్ (30% నిధుల)</strong> కేటాయింపుకు వెళ్ళండి.</>)}
                             </p>
                           </div>
                         </div>
@@ -1255,7 +1261,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           onClick={() => setActiveAllocTab('sankalp')}
                           className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-4 py-2.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95"
                         >
-                          <span>సంకల్ప థీమ్స్ (30%) కి కొనసాగండి</span>
+                          <span>{tx(isEn, "Continue to Sankalp Themes (30%)", "సంకల్ప థీమ్స్ (30%) కి కొనసాగండి")}</span>
                           <ChevronRight size={16} />
                         </button>
                       </div>
@@ -1362,9 +1368,9 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-start gap-2">
                           <Info size={18} className="text-amber-600 shrink-0 mt-0.5" />
                           <div>
-                            <span className="font-black text-amber-900">ముందుగా 15th FC టైడ్ నిధులు పూర్తి చేయండి:</span>
+                            <span className="font-black text-amber-900">{tx(isEn, "Complete 15th FC Tied Funds First:", "ముందుగా 15th FC టైడ్ నిధులు పూర్తి చేయండి:")}</span>
                             <p className="text-xs text-amber-800 font-semibold mt-0.5">
-                              ఇంకా ₹{remainingFunds.tiedTotal.toLocaleString('en-IN')} టైడ్ నిధులు మిగిలి ఉన్నాయి. ప్రభుత్వ నియమం ప్రకారం మొదట టైడ్ గ్రాంట్‌ను కేటాయించి బ్యాలెన్స్ ₹0 చేయండి.
+                              {tx(isEn, `₹${remainingFunds.tiedTotal.toLocaleString('en-IN')} remains unallocated in Tied Grant. Allocate Tied Funds down to ₹0 per guidelines.`, `ఇంకా ₹${remainingFunds.tiedTotal.toLocaleString('en-IN')} టైడ్ నిధులు మిగిలి ఉన్నాయి. ప్రభుత్వ నియమం ప్రకారం మొదట టైడ్ గ్రాంట్‌ను కేటాయించి బ్యాలెన్స్ ₹0 చేయండి.`)}
                             </p>
                           </div>
                         </div>
@@ -1373,7 +1379,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           onClick={() => setActiveAllocTab('tied')}
                           className="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs px-3.5 py-2 rounded-xl transition-all shadow-xs shrink-0"
                         >
-                          టైడ్ నిధుల కేటాయింపుకు వెళ్ళండి ⬅️
+                          {tx(isEn, "Go to Tied Allocation ⬅️", "టైడ్ నిధుల కేటాయింపుకు వెళ్ళండి ⬅️")}
                         </button>
                       </div>
                     )}
@@ -1384,9 +1390,9 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-start gap-2.5">
                           <CheckCircle2 size={20} className="text-emerald-600 shrink-0 mt-0.5" />
                           <div>
-                            <h4 className="text-sm font-black text-emerald-900">🎉 సంకల్ప 30% నిధులు (Own, SFC, Untied) 100% పూర్తయ్యాయి (₹0 బ్యాలెన్స్)!</h4>
+                            <h4 className="text-sm font-black text-emerald-900">{tx(isEn, "🎉 Sankalp 30% Funds (Own, SFC, Untied) 100% Completed (₹0 Balance)!", "🎉 సంకల్ప 30% నిధులు (Own, SFC, Untied) 100% పూర్తయ్యాయి (₹0 బ్యాలెన్స్)!")}</h4>
                             <p className="text-xs text-emerald-800 font-semibold mt-0.5">
-                              ఇప్పుడు తదుపరి దశ అయిన <strong>మెయిన్ GPDP ప్లాన్ (మిగిలిన 70% & Untied పనుల)</strong> కేటాయింపుకు వెళ్ళండి.
+                              {tx(isEn, <>Now proceed to the next step: <strong>Main GPDP Plan (Remaining 70% &amp; Untied Works)</strong>.</>, <>ఇప్పుడు తదుపరి దశ అయిన <strong>మెయిన్ GPDP ప్లాన్ (మిగిలిన 70% &amp; Untied పనుల)</strong> కేటాయింపుకు వెళ్ళండి.</>)}
                             </p>
                           </div>
                         </div>
@@ -1395,7 +1401,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           onClick={() => setActiveAllocTab('untied')}
                           className="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-4 py-2.5 rounded-xl transition-all shadow-xs flex items-center gap-1.5 shrink-0 active:scale-95"
                         >
-                          <span>మెయిన్ GPDP పనులకు వెళ్ళండి</span>
+                          <span>{tx(isEn, "Go to Main GPDP Works", "మెయిన్ GPDP పనులకు వెళ్ళండి")}</span>
                           <ChevronRight size={16} />
                         </button>
                       </div>
@@ -1408,7 +1414,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-baseline justify-between mt-1">
                           <span className="font-black text-sm text-blue-700">₹{limits.ownSankalp.toLocaleString('en-IN')}</span>
                           <span className={`text-[11px] font-black px-2 py-0.5 rounded ${remainingFunds.sankalpOwn <= 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}`}>
-                            {remainingFunds.sankalpOwn <= 0 ? '₹0 (పూర్తయింది - Blocked)' : `Bal: ₹${remainingFunds.sankalpOwn.toLocaleString('en-IN')}`}
+                            {remainingFunds.sankalpOwn <= 0 ? tx(isEn, '₹0 (Completed)', '₹0 (పూర్తయింది - Blocked)') : `Bal: ₹${remainingFunds.sankalpOwn.toLocaleString('en-IN')}`}
                           </span>
                         </div>
                       </div>
@@ -1418,7 +1424,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-baseline justify-between mt-1">
                           <span className="font-black text-sm text-blue-700">₹{limits.sfcSankalp.toLocaleString('en-IN')}</span>
                           <span className={`text-[11px] font-black px-2 py-0.5 rounded ${remainingFunds.sankalpSfc <= 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}`}>
-                            {remainingFunds.sankalpSfc <= 0 ? '₹0 (పూర్తయింది - Blocked)' : `Bal: ₹${remainingFunds.sankalpSfc.toLocaleString('en-IN')}`}
+                            {remainingFunds.sankalpSfc <= 0 ? tx(isEn, '₹0 (Completed)', '₹0 (పూర్తయింది - Blocked)') : `Bal: ₹${remainingFunds.sankalpSfc.toLocaleString('en-IN')}`}
                           </span>
                         </div>
                       </div>
@@ -1428,7 +1434,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-baseline justify-between mt-1">
                           <span className="font-black text-sm text-blue-700">₹{limits.untiedSankalp.toLocaleString('en-IN')}</span>
                           <span className={`text-[11px] font-black px-2 py-0.5 rounded ${remainingFunds.sankalpUntied <= 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800'}`}>
-                            {remainingFunds.sankalpUntied <= 0 ? '₹0 (పూర్తయింది - Blocked)' : `Bal: ₹${remainingFunds.sankalpUntied.toLocaleString('en-IN')}`}
+                            {remainingFunds.sankalpUntied <= 0 ? tx(isEn, '₹0 (Completed)', '₹0 (పూర్తయింది - Blocked)') : `Bal: ₹${remainingFunds.sankalpUntied.toLocaleString('en-IN')}`}
                           </span>
                         </div>
                       </div>
@@ -1474,9 +1480,9 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-start gap-2">
                           <Info size={18} className="text-amber-600 shrink-0 mt-0.5" />
                           <div>
-                            <span className="font-black text-amber-900">సంకల్ప 30% నిధులు ఇంకా మిగిలి ఉన్నాయి:</span>
+                            <span className="font-black text-amber-900">{tx(isEn, "Sankalp 30% Funds Remaining:", "సంకల్ప 30% నిధులు ఇంకా మిగిలి ఉన్నాయి:")}</span>
                             <p className="text-xs text-amber-800 font-semibold mt-0.5">
-                              సంకల్ప ప్రాధాన్యత కోటాలో ఇంకా ₹{totalSankalpRemaining.toLocaleString('en-IN')} నిధులు కేటాయించాల్సి ఉంది. దయచేసి సంకల్ప 30% పూర్తి చేసిన తర్వాత మెయిన్ ప్లాన్ పూర్తి చేయండి.
+                              {tx(isEn, `₹${totalSankalpRemaining.toLocaleString('en-IN')} remains in the Sankalp priority quota. Finish Sankalp 30% before finalizing the main plan.`, `సంకల్ప ప్రాధాన్యత కోటాలో ఇంకా ₹${totalSankalpRemaining.toLocaleString('en-IN')} నిధులు కేటాయించాల్సి ఉంది. దయచేసి సంకల్ప 30% పూర్తి చేసిన తర్వాత మెయిన్ ప్లాన్ పూర్తి చేయండి.`)}
                             </p>
                           </div>
                         </div>
@@ -1485,7 +1491,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           onClick={() => setActiveAllocTab('sankalp')}
                           className="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs px-3.5 py-2 rounded-xl transition-all shadow-xs shrink-0"
                         >
-                          సంకల్ప కేటాయింపుకు వెళ్ళండి ⬅️
+                          {tx(isEn, "Go to Sankalp Allocation ⬅️", "సంకల్ప కేటాయింపుకు వెళ్ళండి ⬅️")}
                         </button>
                       </div>
                     )}
@@ -1496,9 +1502,9 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-start gap-2.5">
                           <CheckCircle2 size={22} className="text-emerald-600 shrink-0 mt-0.5" />
                           <div>
-                            <h4 className="text-sm font-black text-emerald-900">🎉 అభినందనలు! మొత్తం గ్రామ పంచాయతీ బడ్జెట్ 100% పక్కాగా కేటాయించబడింది (₹0 బ్యాలెన్స్)!</h4>
+                            <h4 className="text-sm font-black text-emerald-900">{tx(isEn, "🎉 Congratulations! Entire GP Budget 100% Allocated (₹0 Balance)!", "🎉 అభినందనలు! మొత్తం గ్రామ పంచాయతీ బడ్జెట్ 100% పక్కాగా కేటాయించబడింది (₹0 బ్యాలెన్స్)!")}</h4>
                             <p className="text-xs text-emerald-800 font-semibold mt-0.5">
-                              టైడ్, సంకల్ప, మరియు మెయిన్ ప్లాన్ నిధులన్నీ కేటాయించబడ్డాయి. ప్లాన్ రివ్యూ మరియు PDF/Excel ఎగుమతి కొరకు Step 4 కి కొనసాగండి.
+                              {tx(isEn, "Tied, Sankalp, and Main Plan funds are all allocated. Continue to Step 4 for review and PDF/Excel export.", "టైడ్, సంకల్ప, మరియు మెయిన్ ప్లాన్ నిధులన్నీ కేటాయించబడ్డాయి. ప్లాన్ రివ్యూ మరియు PDF/Excel ఎగుమతి కొరకు Step 4 కి కొనసాగండి.")}
                             </p>
                           </div>
                         </div>
@@ -1520,7 +1526,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           <span className="text-xs text-slate-500">Theme 6 Internal Roads, CC Roads, Drains & Pavers</span>
                         </div>
                         <span className={`text-xs font-black px-2.5 py-1 rounded-lg ${remainingFunds.untiedRoad <= 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-800'}`}>
-                          {remainingFunds.untiedRoad <= 0 ? '₹0 (పూర్తయింది - Blocked)' : `Remaining: ₹${remainingFunds.untiedRoad.toLocaleString('en-IN')} / Limit: ₹${limits.untiedRoad.toLocaleString('en-IN')}`}
+                          {remainingFunds.untiedRoad <= 0 ? tx(isEn, '₹0 (Completed)', '₹0 (పూర్తయింది - Blocked)') : `Remaining: ₹${remainingFunds.untiedRoad.toLocaleString('en-IN')} / Limit: ₹${limits.untiedRoad.toLocaleString('en-IN')}`}
                         </span>
                       </div>
 
@@ -1591,7 +1597,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           <span className="text-xs text-slate-500">Any Theme Untied Priorities</span>
                         </div>
                         <span className={`text-xs font-black px-2.5 py-1 rounded-lg ${remainingFunds.untiedFlexible <= 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-800'}`}>
-                          {remainingFunds.untiedFlexible <= 0 ? '₹0 (పూర్తయింది - Blocked)' : `Remaining: ₹${remainingFunds.untiedFlexible.toLocaleString('en-IN')} / Limit: ₹${limits.untiedFlexible.toLocaleString('en-IN')}`}
+                          {remainingFunds.untiedFlexible <= 0 ? tx(isEn, '₹0 (Completed)', '₹0 (పూర్తయింది - Blocked)') : `Remaining: ₹${remainingFunds.untiedFlexible.toLocaleString('en-IN')} / Limit: ₹${limits.untiedFlexible.toLocaleString('en-IN')}`}
                         </span>
                       </div>
 
@@ -1677,9 +1683,9 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-start gap-2">
                           <Info size={18} className="text-amber-600 shrink-0 mt-0.5" />
                           <div>
-                            <span className="font-black text-amber-900">సంకల్ప 30% నిధులు ఇంకా మిగిలి ఉన్నాయి:</span>
+                            <span className="font-black text-amber-900">{tx(isEn, "Sankalp 30% Funds Remaining:", "సంకల్ప 30% నిధులు ఇంకా మిగిలి ఉన్నాయి:")}</span>
                             <p className="text-xs text-amber-800 font-semibold mt-0.5">
-                              సంకల్ప ప్రాధాన్యత కోటాలో ఇంకా ₹{totalSankalpRemaining.toLocaleString('en-IN')} నిధులు కేటాయించాల్సి ఉంది. దయచేసి సంకల్ప 30% పూర్తి చేసిన తర్వాత మిగిలిన 70% పనులకు కేటాయించండి.
+                              {tx(isEn, `₹${totalSankalpRemaining.toLocaleString('en-IN')} remains in the Sankalp priority quota. Finish Sankalp 30% before allocating remaining 70% works.`, `సంకల్ప ప్రాధాన్యత కోటాలో ఇంకా ₹${totalSankalpRemaining.toLocaleString('en-IN')} నిధులు కేటాయించాల్సి ఉంది. దయచేసి సంకల్ప 30% పూర్తి చేసిన తర్వాత మిగిలిన 70% పనులకు కేటాయించండి.`)}
                             </p>
                           </div>
                         </div>
@@ -1688,7 +1694,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           onClick={() => setActiveAllocTab('sankalp')}
                           className="bg-amber-600 hover:bg-amber-700 text-white font-black text-xs px-3.5 py-2 rounded-xl transition-all shadow-xs shrink-0"
                         >
-                          సంకల్ప కేటాయింపుకు వెళ్ళండి ⬅️
+                          {tx(isEn, "Go to Sankalp Allocation ⬅️", "సంకల్ప కేటాయింపుకు వెళ్ళండి ⬅️")}
                         </button>
                       </div>
                     )}
@@ -1699,9 +1705,9 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                         <div className="flex items-start gap-2.5">
                           <CheckCircle2 size={22} className="text-emerald-600 shrink-0 mt-0.5" />
                           <div>
-                            <h4 className="text-sm font-black text-emerald-900">🎉 అభినందనలు! మొత్తం గ్రామ పంచాయతీ బడ్జెట్ 100% పక్కాగా కేటాయించబడింది (₹0 బ్యాలెన్స్)!</h4>
+                            <h4 className="text-sm font-black text-emerald-900">{tx(isEn, "🎉 Congratulations! Entire GP Budget 100% Allocated (₹0 Balance)!", "🎉 అభినందనలు! మొత్తం గ్రామ పంచాయతీ బడ్జెట్ 100% పక్కాగా కేటాయించబడింది (₹0 బ్యాలెన్స్)!")}</h4>
                             <p className="text-xs text-emerald-800 font-semibold mt-0.5">
-                              ప్లాన్ రివ్యూ మరియు PDF & Excel రిపోర్ట్‌లను డౌన్‌లోడ్ చేయడానికి Step 4 కి వెళ్ళండి.
+                              {tx(isEn, "Go to Step 4 to review the plan and download PDF & Excel reports.", "ప్లాన్ రివ్యూ మరియు PDF & Excel రిపోర్ట్‌లను డౌన్‌లోడ్ చేయడానికి Step 4 కి వెళ్ళండి.")}
                             </p>
                           </div>
                         </div>
@@ -1723,7 +1729,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           <span className="text-xs text-slate-500">GP Revenue for general village development</span>
                         </div>
                         <span className={`text-xs font-black px-2.5 py-1 rounded-lg ${remainingFunds.ownOther <= 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-800'}`}>
-                          {remainingFunds.ownOther <= 0 ? '₹0 (పూర్తయింది - Blocked)' : `Remaining: ₹${remainingFunds.ownOther.toLocaleString('en-IN')} / Limit: ₹${limits.ownOther.toLocaleString('en-IN')}`}
+                          {remainingFunds.ownOther <= 0 ? tx(isEn, '₹0 (Completed)', '₹0 (పూర్తయింది - Blocked)') : `Remaining: ₹${remainingFunds.ownOther.toLocaleString('en-IN')} / Limit: ₹${limits.ownOther.toLocaleString('en-IN')}`}
                         </span>
                       </div>
 
@@ -1806,7 +1812,7 @@ export function GPDPPlanningTool({ addToast, user }: { addToast: (s: string) => 
                           <span className="text-xs text-slate-500">State Finance Commission grant for other works</span>
                         </div>
                         <span className={`text-xs font-black px-2.5 py-1 rounded-lg ${remainingFunds.sfcOther <= 0 ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-800'}`}>
-                          {remainingFunds.sfcOther <= 0 ? '₹0 (పూర్తయింది - Blocked)' : `Remaining: ₹${remainingFunds.sfcOther.toLocaleString('en-IN')} / Limit: ₹${limits.sfcOther.toLocaleString('en-IN')}`}
+                          {remainingFunds.sfcOther <= 0 ? tx(isEn, '₹0 (Completed)', '₹0 (పూర్తయింది - Blocked)') : `Remaining: ₹${remainingFunds.sfcOther.toLocaleString('en-IN')} / Limit: ₹${limits.sfcOther.toLocaleString('en-IN')}`}
                         </span>
                       </div>
 

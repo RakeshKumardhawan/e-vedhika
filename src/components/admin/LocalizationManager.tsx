@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Languages, Type, Globe2, Save, CheckCircle2 } from 'lucide-react';
 
 export function LocalizationManager() {
-  const [activeLang, setActiveLang] = useState<'en' | 'te'>('te');
+  const [activeLang, setActiveLang] = useState<'en' | 'te'>('en');
   const [saved, setSaved] = useState(false);
 
   const handleSave = () => {

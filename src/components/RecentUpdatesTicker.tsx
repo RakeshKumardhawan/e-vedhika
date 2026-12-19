@@ -57,7 +57,7 @@ const PLATFORM_NEW_FEATURES: RecentUpdateItem[] = [
   {
     id: "feat_sw_dragdrop",
     title: "Software Hub: Drag & Drop Bulk Upload + Cloudflare R2",
-    subtitle: "New Feature • ఫోల్డర్లు & ఫైల్స్ నేరుగా క్లౌడ్‌లో అప్‌లోడ్",
+    subtitle: "New Feature • Upload folders & files directly to cloud storage",
     source: "New Feature",
     timestamp: Date.parse("2026-11-26T21:50:00+05:30"),
     dateLabel: "26/11/2026",
@@ -66,7 +66,7 @@ const PLATFORM_NEW_FEATURES: RecentUpdateItem[] = [
   {
     id: "feat_recent_ticker",
     title: "Live Recent Updates Feed on Home Page",
-    subtitle: "New Feature • అడ్మిన్ పోస్టులు, సాఫ్ట్‌వేర్లు & కొత్త ఫీచర్లు",
+    subtitle: "New Feature • Admin posts, software tools & platform updates",
     source: "New Feature",
     timestamp: Date.parse("2026-11-26T22:00:00+05:30"),
     dateLabel: "26/11/2026",
@@ -215,7 +215,7 @@ export function RecentUpdatesTicker({ posts = [], onNavigateTab }: RecentUpdates
             Recent Updates
           </span>
           <span className="text-[11px] font-semibold text-slate-300 hidden sm:inline">
-            • అడ్మిన్ పోస్టులు, సాఫ్ట్‌వేర్లు &amp; కొత్త ఫీచర్లు
+            • Admin Posts, Software &amp; New Features
           </span>
         </div>
 

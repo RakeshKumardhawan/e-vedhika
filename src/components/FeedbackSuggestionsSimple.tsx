@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import { addDoc, collection, doc, updateDoc } from "firebase/firestore";
 import { db } from "../../firebase";
 import { MessageSquare, ShieldCheck, X, Send } from "lucide-react";
+import { useSiteLang, tx } from "../utils/i18n";
 
 interface FeedbackSuggestionsSimpleProps {
   suggestions: any[];
@@ -96,6 +97,7 @@ export function FeedbackSuggestionsSimple({
   onClose,
   addToast,
 }: FeedbackSuggestionsSimpleProps) {
+  const { isEn } = useSiteLang();
   const isAdminFeedback = mode === "admin_feedback";
   const isFeedbackPortal = mode === "feedback_portal";
   const [activeSubTab, setActiveSubTab] = useState<"all" | "submit">(isFeedbackPortal ? "submit" : "all");
@@ -154,15 +156,15 @@ export function FeedbackSuggestionsSimple({
     }
     const lastTs = Number(sessionStorage.getItem("ev_feedback_ts") || "0");
     if (Date.now() - lastTs < 15000) {
-      addToast("దయచేసి 15 సెకన్ల తర్వాత మళ్ళీ సమర్పించండి.", "error");
+      addToast(tx(isEn, "Please wait 15 seconds before submitting again.", "దయచేసి 15 సెకన్ల తర్వాత మళ్ళీ సమర్పించండి."), "error");
       return;
     }
     if (!name.trim() || !message.trim()) {
-      addToast("దయచేసి మీ పేరు మరియు సమస్య / సూచన వివరాలను నమోదు చేయండి.", "error");
+      addToast(tx(isEn, "Please enter your name and issue / suggestion details.", "దయచేసి మీ పేరు మరియు సమస్య / సూచన వివరాలను నమోదు చేయండి."), "error");
       return;
     }
     if (name.trim().length > 100 || message.trim().length > 3000) {
-      addToast("సందేశం పరిమితి మించిపోయింది.", "error");
+      addToast(tx(isEn, "Message exceeds maximum length limit.", "సందేశం పరిమితి మించిపోయింది."), "error");
       return;
     }
     setIsSubmitting(true);
@@ -200,9 +202,9 @@ export function FeedbackSuggestionsSimple({
       setTitle("");
       setMessage("");
       setActiveSubTab("all");
-      addToast("మీ సమస్య / సూచన విజయవంతంగా Admin Panel కు పంపబడింది!", "success");
+      addToast(tx(isEn, "Your feedback / suggestion was sent to the Admin Panel!", "మీ సమస్య / సూచన విజయవంతంగా Admin Panel కు పంపబడింది!"), "success");
     } catch (err: any) {
-      addToast(`సమర్పణ విఫలమైంది: ${err?.message || "Error"}`, "error");
+      addToast(tx(isEn, `Submission failed: ${err?.message || "Error"}`, `సమర్పణ విఫలమైంది: ${err?.message || "Error"}`), "error");
     } finally {
       setIsSubmitting(false);
     }
@@ -219,9 +221,9 @@ export function FeedbackSuggestionsSimple({
       });
       setReplyingId(null);
       setReplyText("");
-      addToast("Admin Reply సేవ్ అయింది!", "success");
+      addToast(tx(isEn, "Admin reply saved!", "Admin Reply సేవ్ అయింది!"), "success");
     } catch {
-      addToast("Reply సేవ్ చేయడం విఫలమైంది.", "error");
+      addToast(tx(isEn, "Failed to save reply.", "Reply సేవ్ చేయడం విఫలమైంది."), "error");
     } finally {
       setIsSavingReply(false);
     }
@@ -320,7 +322,7 @@ export function FeedbackSuggestionsSimple({
         {activeSubTab === "all" ? (
           visibleSuggestions.length === 0 ? (
             <div className="p-10 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">
-              ఇంకా ఎటువంటి Feedback / Suggestions లేవు. మొదటి సూచనను సమర్పించండి!
+              {tx(isEn, "No feedback or suggestions yet. Submit the first one!", "ఇంకా ఎటువంటి Feedback / Suggestions లేవు. మొదటి సూచనను సమర్పించండి!")}
             </div>
           ) : (
             <div className="space-y-4">
@@ -412,7 +414,7 @@ export function FeedbackSuggestionsSimple({
                               type="text"
                               value={replyText}
                               onChange={(e) => setReplyText(e.target.value)}
-                              placeholder="Admin official reply రాయండి..."
+                              placeholder={tx(isEn, "Write official Admin reply...", "Admin official reply రాయండి...")}
                               className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:border-blue-600"
                             />
                             <button
@@ -465,7 +467,7 @@ export function FeedbackSuggestionsSimple({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="ఉదా: MPO Mulug / PS Chinnathumpally"
+                  placeholder={tx(isEn, "e.g., MPO Mulug / PS Chinnathumpally", "ఉదా: MPO Mulug / PS Chinnathumpally")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
                 />
               </div>
@@ -496,7 +498,7 @@ export function FeedbackSuggestionsSimple({
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="ఉదా: 9876543210 (సంప్రదించడానికి)"
+                  placeholder={tx(isEn, "e.g., 9876543210 (for contact)", "ఉదా: 9876543210 (సంప్రదించడానికి)")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
                 />
               </div>
@@ -508,7 +510,7 @@ export function FeedbackSuggestionsSimple({
                   type="text"
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  placeholder="ఉదా: Mancherial / Bellampalle"
+                  placeholder={tx(isEn, "e.g., Mancherial / Bellampalle", "ఉదా: Mancherial / Bellampalle")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
                 />
               </div>
@@ -526,7 +528,7 @@ export function FeedbackSuggestionsSimple({
                 >
                   {CATEGORY_OPTIONS.map((c) => (
                     <option key={c} value={c}>
-                      {c === "Other" ? "Other (వేరే అంశం / Custom)" : c}
+                      {c === "Other" ? tx(isEn, "Other (Custom Topic)", "Other (వేరే అంశం / Custom)") : c}
                     </option>
                   ))}
                 </select>
@@ -539,7 +541,7 @@ export function FeedbackSuggestionsSimple({
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="సమస్య / సూచన శీర్షిక"
+                  placeholder={tx(isEn, "Problem or suggestion title", "సమస్య / సూచన శీర్షిక")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 outline-none focus:border-slate-900"
                 />
               </div>
@@ -555,7 +557,7 @@ export function FeedbackSuggestionsSimple({
                   required
                   value={customCategory}
                   onChange={(e) => setCustomCategory(e.target.value)}
-                  placeholder="మీ స్వంత అంశాన్ని ఇక్కడ రాయండి (ఉదా: Water Supply, Street Lights, Software)..."
+                  placeholder={tx(isEn, "Write your custom topic (e.g., Water Supply, Street Lights, Software)...", "మీ స్వంత అంశాన్ని ఇక్కడ రాయండి (ఉదా: Water Supply, Street Lights, Software)...")}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-xs font-bold text-slate-800 outline-none focus:border-blue-600"
                 />
               </div>
@@ -581,7 +583,7 @@ export function FeedbackSuggestionsSimple({
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="మీ సమస్య, సూచన లేదా అభిప్రాయాన్ని ఇక్కడ వివరంగా రాయండి..."
+                placeholder={tx(isEn, "Describe your issue, suggestion, or feedback in detail here...", "మీ సమస్య, సూచన లేదా అభిప్రాయాన్ని ఇక్కడ వివరంగా రాయండి...")}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 outline-none focus:border-slate-900"
               />
             </div>

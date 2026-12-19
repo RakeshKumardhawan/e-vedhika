@@ -13,6 +13,7 @@ import {
   Target,
 } from "lucide-react";
 import { getYouTubeVideoId, parseYouTubeEmbedUrl } from "../utils/youtube";
+import { useSiteLang, tx } from "../utils/i18n";
 
 declare global {
   interface Window {
@@ -80,6 +81,7 @@ export function YouTubeInteractivePlayer({
   onToggleTheaterMode,
   className = "",
 }: YouTubeInteractivePlayerProps) {
+  const { isEn } = useSiteLang();
   const reactId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const iframeId = `ev-yt-player-${reactId}`;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -300,7 +302,7 @@ export function YouTubeInteractivePlayer({
                 onClick={handleTogglePlay}
                 disabled={!isReady}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-[11px] transition-colors cursor-pointer"
-                title={isPlaying ? "పాజ్ చేయండి (Pause)" : "ప్లే చేయండి (Play)"}
+                title={isPlaying ? tx(isEn, "Pause", "పాజ్ చేయండి (Pause)") : tx(isEn, "Play", "ప్లే చేయండి (Play)")}
               >
                 {isPlaying ? <Pause size={13} /> : <Play size={13} />}
                 <span>{isPlaying ? "Pause" : "Play"}</span>
@@ -311,7 +313,7 @@ export function YouTubeInteractivePlayer({
                 onClick={() => handleSeekBy(-10)}
                 disabled={!isReady}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 font-semibold text-[11px] transition-colors cursor-pointer"
-                title="10 సెకన్లు వెనక్కి (-10s)"
+                title={tx(isEn, "Back 10 seconds (-10s)", "10 సెకన్లు వెనక్కి (-10s)")}
               >
                 <RotateCcw size={13} />
                 <span>-10s</span>
@@ -322,7 +324,7 @@ export function YouTubeInteractivePlayer({
                 onClick={() => handleSeekBy(10)}
                 disabled={!isReady}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 font-semibold text-[11px] transition-colors cursor-pointer"
-                title="10 సెకన్లు ముందుకు (+10s)"
+                title={tx(isEn, "Forward 10 seconds (+10s)", "10 సెకన్లు ముందుకు (+10s)")}
               >
                 <span>+10s</span>
                 <RotateCw size={13} />
@@ -333,7 +335,7 @@ export function YouTubeInteractivePlayer({
                 onClick={handleToggleMute}
                 disabled={!isReady}
                 className="inline-flex items-center justify-center p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 transition-colors cursor-pointer"
-                title={isMuted ? "అన్‌మ్యూట్ (Unmute)" : "మ్యూట్ (Mute)"}
+                title={isMuted ? tx(isEn, "Unmute", "అన్‌మ్యూట్ (Unmute)") : tx(isEn, "Mute", "మ్యూట్ (Mute)")}
               >
                 {isMuted ? <VolumeX size={14} className="text-red-400" /> : <Volume2 size={14} />}
               </button>
@@ -345,7 +347,7 @@ export function YouTubeInteractivePlayer({
                   onClick={() => setShowSpeedMenu((prev) => !prev)}
                   disabled={!isReady}
                   className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 font-mono font-bold text-[11px] transition-colors cursor-pointer"
-                  title="వీడియో స్పీడ్ మార్చండి (Playback Speed)"
+                  title={tx(isEn, "Playback Speed", "వీడియో స్పీడ్ మార్చండి (Playback Speed)")}
                 >
                   {playbackRate}x
                 </button>
@@ -378,11 +380,11 @@ export function YouTubeInteractivePlayer({
                       ? "bg-blue-600 text-white hover:bg-blue-500"
                       : "bg-slate-800 text-slate-200 hover:bg-slate-700"
                   }`}
-                  title={isTheaterMode ? "సాధారణ స్క్రీన్ (Default View)" : "పెద్ద స్క్రీన్ (Theater Mode)"}
+                  title={isTheaterMode ? tx(isEn, "Default View", "సాధారణ స్క్రీన్ (Default View)") : tx(isEn, "Theater Mode", "పెద్ద స్క్రీన్ (Theater Mode)")}
                 >
                   <RectangleHorizontal size={14} />
                   <span className="hidden sm:inline">
-                    {isTheaterMode ? "సాధారణ స్క్రీన్" : "పెద్ద స్క్రీన్"}
+                    {isTheaterMode ? tx(isEn, "Default View", "సాధారణ స్క్రీన్") : tx(isEn, "Theater Mode", "పెద్ద స్క్రీన్")}
                   </span>
                 </button>
               )}
@@ -391,7 +393,7 @@ export function YouTubeInteractivePlayer({
                 type="button"
                 onClick={handleFullscreen}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] transition-colors cursor-pointer"
-                title="ఫుల్ స్క్రీన్ (Fullscreen)"
+                title={tx(isEn, "Fullscreen", "ఫుల్ స్క్రీన్ (Fullscreen)")}
               >
                 <Maximize size={13} />
                 <span className="hidden sm:inline">Fullscreen</span>
@@ -402,7 +404,7 @@ export function YouTubeInteractivePlayer({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-red-600/90 text-slate-200 hover:text-white font-bold text-[11px] transition-colors"
-                title="YouTube లో ఓపెన్ చేయండి"
+                title={tx(isEn, "Open in YouTube", "YouTube లో ఓపెన్ చేయండి")}
               >
                 <Youtube size={14} className="text-red-500 group-hover:text-white" />
                 <span className="hidden md:inline">YouTube</span>

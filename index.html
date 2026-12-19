@@ -248,11 +248,11 @@
             <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="900" font-family="Segoe UI, sans-serif" letter-spacing="0.5px">EV</text>
           </svg>
         </div>
-        <h2 style="font-size:18px;font-weight:bold;margin-bottom:8px;color:#f8fafc;font-family:'Mandali',system-ui,sans-serif;">ఈ-వేదిక (E-Vedhika) లోడ్ అవుతోంది...</h2>
-        <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">దయచేసి వేచి ఉండండి (Please wait)...</p>
+        <h2 style="font-size:18px;font-weight:bold;margin-bottom:8px;color:#f8fafc;font-family:'Mandali',system-ui,sans-serif;">Loading E-Vedhika...</h2>
+        <p style="font-size:12px;color:#94a3b8;margin-bottom:16px;">Please wait...</p>
         <div id="slow-network-hint" style="display:none;margin-top:16px;max-width:320px;padding:12px;background:rgba(255,255,255,0.05);border-radius:12px;border:1px solid rgba(255,255,255,0.1);">
-          <p style="font-size:12px;color:#94a3b8;margin:0 0 8px 0;">నెట్‌వర్క్ నెమ్మదిగా ఉన్నట్లుంది, ఫైల్స్ లోడ్ అవుతున్నాయి...</p>
-          <button onclick="window.location.reload()" style="background:#6366f1;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:11px;font-weight:bold;cursor:pointer;">రీలోడ్ చేయండి</button>
+          <p style="font-size:12px;color:#94a3b8;margin:0 0 8px 0;">Slow network detected, loading files...</p>
+          <button onclick="window.location.reload()" style="background:#6366f1;color:#fff;border:none;padding:6px 14px;border-radius:8px;font-size:11px;font-weight:bold;cursor:pointer;">Reload Page</button>
         </div>
       </div>
       <style>
@@ -311,8 +311,8 @@
         var m = (e && (e.message || (e.error && e.error.message) || e.toString())) || "Unknown Error";
         var isCompatError = m.includes('SyntaxError') || m.includes('import') || m.includes('module') || m.includes('Unexpected') || m.includes('Iterator');
         var root = document.getElementById('root');
-        if (root && (root.innerHTML.indexOf('లోడ్ అవుతోంది') !== -1 || isCompatError)) {
-          root.innerHTML = '<div style="font-family:system-ui,sans-serif;text-align:center;padding:40px;background:#f1f5f9;color:#1e293b;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;"><div style="background:#fff;padding:32px;border-radius:20px;box-shadow:0 10px 25px rgba(0,0,0,0.08);max-width:480px;border:1px solid #e2e8f0;"><div style="font-size:36px;margin-bottom:12px;">⚠️</div><h2 style="color:#b91c1c;margin-bottom:12px;font-size:20px;font-weight:900;">అప్లికేషన్ లోడ్ కాలేదు (Load Error)</h2><p style="font-size:14px;line-height:1.6;color:#475569;margin-bottom:10px;">మీ బ్రౌజర్‌లో లోపం సంభవించింది:</p><div style="background:#fef2f2;padding:12px;border-radius:10px;font-family:monospace;font-size:11px;color:#991b1b;margin-bottom:20px;word-break:break-all;text-align:left;border:1px solid #fee2e2;">' + m + '</div><button onclick="localStorage.clear(); sessionStorage.clear(); window.location.reload();" style="background:#0d3b66;color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 4px 12px rgba(13,59,102,0.3);">రీఫ్రెష్ చేయండి (Refresh)</button></div></div>';
+        if (root && (root.innerHTML.indexOf('Loading E-Vedhika') !== -1 || root.innerHTML.indexOf('లోడ్ అవుతోంది') !== -1 || isCompatError)) {
+          root.innerHTML = '<div style="font-family:system-ui,sans-serif;text-align:center;padding:40px;background:#f1f5f9;color:#1e293b;min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;"><div style="background:#fff;padding:32px;border-radius:20px;box-shadow:0 10px 25px rgba(0,0,0,0.08);max-width:480px;border:1px solid #e2e8f0;"><div style="font-size:36px;margin-bottom:12px;">⚠️</div><h2 style="color:#b91c1c;margin-bottom:12px;font-size:20px;font-weight:900;">Application Load Error</h2><p style="font-size:14px;line-height:1.6;color:#475569;margin-bottom:10px;">An error occurred in your browser while loading:</p><div style="background:#fef2f2;padding:12px;border-radius:10px;font-family:monospace;font-size:11px;color:#991b1b;margin-bottom:20px;word-break:break-all;text-align:left;border:1px solid #fee2e2;">' + m + '</div><button onclick="localStorage.clear(); sessionStorage.clear(); window.location.reload();" style="background:#0d3b66;color:#fff;border:none;padding:12px 24px;border-radius:12px;font-weight:bold;font-size:13px;cursor:pointer;box-shadow:0 4px 12px rgba(13,59,102,0.3);">Refresh Page</button></div></div>';
         }
       });
     </script>
