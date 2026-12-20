@@ -6333,19 +6333,49 @@ E-Vedhika Support System`;
                 >
                   <input
                     type="password"
+                    autoFocus
                     maxLength={8}
                     placeholder="••••"
                     className="w-full bg-slate-950 border-2 border-slate-800 focus:border-blue-500 p-4 rounded-2xl text-center text-2xl tracking-[0.5em] outline-none shadow-inner"
                     value={adminPinInput}
-                    onChange={(e) => setAdminPinInput(e.target.value)}
+                    onChange={async (e) => {
+                      const val = e.target.value;
+                      setAdminPinInput(val);
+                      const expectedPin = isAdmin ? currentAdminPin : userPinDoc?.pin;
+                      const autoLen = expectedPin && expectedPin.length >= 4 ? expectedPin.length : 4;
+                      if (val.length === autoLen && Date.now() >= pinLockUntil) {
+                        const res = await verifyAdminPinSecure(
+                          val,
+                          isAdmin || isDevEmail,
+                          expectedPin
+                        );
+                        if (res.ok) {
+                          setPinFailCount(0);
+                          setAdminLocked(false);
+                          setAdminPinInput("");
+                          addToast(tx(isEn, "🔓 Session unlocked!", "🔓 సెషన్ అన్‌లాక్ చేయబడింది!"));
+                        } else if (expectedPin && val.length >= expectedPin.length) {
+                          const nextFails = pinFailCount + 1;
+                          setPinFailCount(nextFails);
+                          if (nextFails >= 5) {
+                            setPinLockUntil(Date.now() + 5 * 60 * 1000);
+                          }
+                          setAdminPinInput("");
+                          addToast(res.error || tx(isEn, "Incorrect Security PIN!", "తప్పు సెక్యూరిటీ PIN!"));
+                        }
+                      }
+                    }}
                   />
+                  <p className="text-[10px] text-emerald-400/90 font-bold uppercase tracking-wider mt-1 block">
+                    {isEn ? "Unlocks automatically as soon as PIN is entered" : "PIN ఎంటర్ చేయగానే ఆటోమేటిక్‌గా అన్‌లాక్ అవుతుంది"}
+                  </p>
                   <button
                     type="submit"
-                    className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl transition-all uppercase tracking-widest text-[11px] shadow-md cursor-pointer"
+                    className="w-full bg-blue-600/80 hover:bg-blue-500 text-white font-black py-2.5 rounded-xl transition-all uppercase tracking-widest text-[10px] shadow-md cursor-pointer"
                   >
                     🔓 Unlock Session
                   </button>
-                  <p className="text-[10px] text-slate-500 font-bold uppercase mt-2 block">
+                  <p className="text-[10px] text-slate-500 font-bold uppercase mt-1 block">
                     {isAdmin
                       ? "Master PIN verifies Admin Access"
                       : "Enter your personal security PIN"}
