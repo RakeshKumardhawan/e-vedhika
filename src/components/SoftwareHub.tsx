@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { getBrandedDownloadPath, getBrandedDownloadUrl } from "../utils/softwareSlug";
 import {
   HardDrive,
   Download,
@@ -505,9 +506,10 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
   };
 
   const handleCopyLink = (item: SoftwareItem) => {
-    navigator.clipboard.writeText(item.downloadUrl);
+    const brandedUrl = getBrandedDownloadUrl(item.name);
+    navigator.clipboard.writeText(brandedUrl);
     setCopiedId(item.id);
-    if (addToast) addToast(`'${item.name}' link copied to clipboard!`, "success");
+    if (addToast) addToast(`Copied branded link: ${brandedUrl}`, "success");
     setTimeout(() => setCopiedId(null), 2500);
   };
 
@@ -1217,6 +1219,15 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
                         {item.descriptionTelugu}
                       </p>
 
+                      {/* Branded Short Download URL */}
+                      <div className="mt-1 flex items-center gap-1.5 text-[10px] font-mono text-indigo-700 bg-indigo-50/60 border border-indigo-100 rounded-lg px-2 py-1 truncate">
+                        <Link size={10} className="shrink-0 text-indigo-500" />
+                        <span className="truncate">
+                          {typeof window !== "undefined" ? window.location.host : "www.e-vedhika.in"}
+                          {getBrandedDownloadPath(item.name)}
+                        </span>
+                      </div>
+
                       {/* Installation Guide Toggle */}
                       {item.installationGuide && (
                         <div className="pt-1">
@@ -1245,7 +1256,7 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
                       <button
                         onClick={() => handleCopyLink(item)}
                         className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl transition-all active:scale-95 shrink-0"
-                        title="Copy Link to share"
+                        title={`Copy branded link: ${getBrandedDownloadPath(item.name)}`}
                       >
                         {isCopied ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
                         <span>{isCopied ? "Copied!" : "Copy Link"}</span>

@@ -46,6 +46,15 @@ import { AIVideoHomeSection } from "./components/AIVideoHomeSection";
 import { CookieConsentBanner } from "./components/CookieConsentBanner";
 import { EVLogoLoader } from "./components/EVLogoLoader";
 import { RoyalWelcomeHeroCard } from "./components/RoyalWelcomeHeroCard";
+import { UserQuickToolsHub } from "./components/UserQuickToolsHub";
+import { SoftwareDownloadPage } from "./components/SoftwareDownloadPage";
+import { extractDownloadSlugFromPath } from "./utils/softwareSlug";
+import {
+  getUsageSummary,
+  recordUsage,
+  TRACKABLE_TAB_LABELS,
+  USAGE_UPDATED_EVENT,
+} from "./utils/userUsageTracker";
 import { triggerDiwaliCrackers } from "./utils/diwaliCrackers";
 import {  DollarSign,
   Bell,
@@ -3309,6 +3318,8 @@ export default function App() {
     location.pathname.toLowerCase().endsWith("/farmer_registry") ||
     location.pathname.toLowerCase().endsWith("/farmer-registry");
 
+  const downloadSlug = extractDownloadSlugFromPath(location.pathname);
+
   const isEvdkaPath =
     location.pathname.toLowerCase().endsWith("/evdka") ||
     location.pathname.toLowerCase().endsWith("/evedhika") ||
@@ -3354,12 +3365,28 @@ export default function App() {
       setRefreshingFeed(false);
     }
   };
-  const [currentTab, setCurrentTab] = useState(isFarmerRegistryPath ? "farmer_registry" : initialUrlData.mainTab
+  const [currentTab, setCurrentTab] = useState(
+    downloadSlug ? "download_page" : isFarmerRegistryPath ? "farmer_registry" : initialUrlData.mainTab
   );
 
   const [workspaceActiveTool, setWorkspaceActiveTool] = useState<string | null>(
     initialUrlData.mainTab === "workspace" ? initialUrlData.workspaceTool : null
   );
+
+  // Track which tabs each user (or guest) visits most for personalized Recent / Most Used shortcuts
+  useEffect(() => {
+    const meta = TRACKABLE_TAB_LABELS[currentTab];
+    if (!meta) return;
+    if (currentTab === "workspace" && workspaceActiveTool) return;
+    recordUsage(user?.uid || null, {
+      id: `tab:${currentTab}`,
+      kind: "tab",
+      label: meta.en,
+      labelTe: meta.te,
+      tabId: currentTab,
+      isFree: meta.isFree,
+    });
+  }, [currentTab, workspaceActiveTool, user?.uid]);
   const [gosActiveSubTab, setGosActiveSubTab] = useState<'Application' | 'GO'>(initialUrlData.gosSubTab);
   const [suggestionsActiveSubTab, setSuggestionsActiveSubTab] = useState<'problems' | 'suggestions'>(initialUrlData.suggestionsSubTab);
   const [dismissFeedbackPrompt, setDismissFeedbackPrompt] = useState(false);
@@ -7644,6 +7671,7 @@ E-Vedhika Support System`;
                   {[
                     { id: "home", label: "Home", icon: Home, colorTheme: "blue" },
                     { id: "workspace", label: "Mana Panchayath", icon: Building, colorTheme: "blue", hasDropdown: true },
+                    { id: "tools", label: "Tools", icon: Wrench, colorTheme: "teal" },
                     { id: "priority_services", label: "Priority Services", icon: Target, colorTheme: "blue", hasDropdown: true },
                     { id: "ubd_tracker", label: "UBD Tool Tracker", icon: Megaphone, colorTheme: "purple" },
                     { id: "suggestions", label: "Public Suggestions & Feedback", icon: MessageSquare, colorTheme: "pink" },
@@ -7720,7 +7748,7 @@ E-Vedhika Support System`;
                           onClick={(e) => {
                             const f = featureFlags?.tabs?.[item.id];
                             const isDynamicFree = f ? f.accessMode === "free" : false;
-                            const freeNavIds = new Set(["home", "online_portal", "workspace", "priority_services", "feedback"]);
+                            const freeNavIds = new Set(["home", "online_portal", "workspace", "tools", "priority_services", "feedback"]);
                             if ((!user || user.isAnonymous) && !isDynamicFree && !freeNavIds.has(item.id)) {
                               e.preventDefault();
                               requireLoginAlert(
@@ -7739,7 +7767,17 @@ E-Vedhika Support System`;
                               } else {
                                 handleOpenDropdown(item.id, e.currentTarget);
                               }
-                              if (item.id === "workspace") {
+                              if (item.id === "tools") {
+                        setCurrentTab("workspace");
+                        if (!user || user.isAnonymous) {
+                          setWorkspaceActiveTool("dsr");
+                          navigate("/workspace/dsr");
+                        } else {
+                          setWorkspaceActiveTool(null);
+                          navigate("/workspace");
+                        }
+                        setSidebarOpen(false);
+                      } else if (item.id === "workspace") {
                                 if (!user || user.isAnonymous) {
                                   // Open dropdown so visitor can access free DSR Analyzer without navigating to locked workspace dashboard
                                   return;
@@ -7750,7 +7788,16 @@ E-Vedhika Support System`;
                               }
                               return;
                             }
-                            if (item.id === "admin") {
+                            if (item.id === "tools") {
+                              setCurrentTab("workspace");
+                              if (!user || user.isAnonymous) {
+                                setWorkspaceActiveTool("dsr");
+                                navigate("/workspace/dsr");
+                              } else {
+                                setWorkspaceActiveTool(null);
+                                navigate("/workspace");
+                              }
+                            } else if (item.id === "admin") {
                               navigate("/Evdka");
                               setCurrentTab("admin");
                             } else if (item.id === "priority_services") {
@@ -8375,6 +8422,7 @@ E-Vedhika Support System`;
                 {[
                   { id: "home", label: "Home", icon: Home },
                   { id: "workspace", label: "Mana Panchayath", icon: Building },
+                  { id: "tools", label: "Tools", icon: Wrench },
                   { id: "priority_services", label: "Priority Services", icon: Target },
                   { id: "directlinks", label: "Direct Link", icon: Megaphone },
                   { id: "suggestions", label: "Public Suggestions & Feedback", icon: MessageSquare },
@@ -8407,7 +8455,7 @@ E-Vedhika Support System`;
                     onClick={() => {
                       const f = featureFlags?.tabs?.[item.id];
                       const isDynamicFree = f ? f.accessMode === "free" : false;
-                      const freeSidebarIds = new Set(["home", "online_portal", "workspace", "priority_services", "feedback"]);
+                      const freeSidebarIds = new Set(["home", "online_portal", "workspace", "tools", "priority_services", "feedback"]);
                       if ((!user || user.isAnonymous) && !isDynamicFree && !freeSidebarIds.has(item.id)) {
                         setSidebarOpen(false);
                         requireLoginAlert(
@@ -8418,7 +8466,17 @@ E-Vedhika Support System`;
                         );
                         return;
                       }
-                      if (item.id === "workspace") {
+                      if (item.id === "tools") {
+                        setCurrentTab("workspace");
+                        if (!user || user.isAnonymous) {
+                          setWorkspaceActiveTool("dsr");
+                          navigate("/workspace/dsr");
+                        } else {
+                          setWorkspaceActiveTool(null);
+                          navigate("/workspace");
+                        }
+                        setSidebarOpen(false);
+                      } else if (item.id === "workspace") {
                         if (!user || user.isAnonymous) {
                           handleOpenDropdown("workspace");
                           setSidebarOpen(false);
@@ -8668,6 +8726,52 @@ E-Vedhika Support System`;
                       setCurrentTab={setCurrentTab}
                       dataLoading={dataLoading}
                       siteConfig={siteConfig}
+                    />
+                    <UserQuickToolsHub
+                      userId={user && !user.isAnonymous ? user.uid : null}
+                      isSignedIn={Boolean(user && !user.isAnonymous)}
+                      onOpenWorkspace={(toolId, isFree) => {
+                        const signedIn = Boolean(user && !user.isAnonymous);
+                        if (!signedIn && toolId && !isFree) {
+                          requireLoginAlert(
+                            user,
+                            lang === "te"
+                              ? "ఈ టూల్ ఉపయోగించడానికి దయచేసి సైన్ ఇన్ అవ్వండి. (DSR Analyzer మాత్రం లాగిన్ లేకుండా ఉచితంగా పనిచేస్తుంది.)"
+                              : "Please sign in to access this tool. (DSR Analyzer is free without signing in.)",
+                          );
+                          return;
+                        }
+                        setCurrentTab("workspace");
+                        if (!signedIn && !toolId) {
+                          setWorkspaceActiveTool("dsr");
+                          navigate("/workspace/dsr");
+                        } else if (toolId) {
+                          setWorkspaceActiveTool(toolId);
+                          navigate(`/workspace/${toolId}`);
+                        } else {
+                          setWorkspaceActiveTool(null);
+                          navigate("/workspace");
+                        }
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      onOpenTab={(tabId) => {
+                        const signedIn = Boolean(user && !user.isAnonymous);
+                        const freeTabs = new Set(["home", "online_portal", "workspace", "priority_services", "feedback", "suggestions"]);
+                        if (!signedIn && !freeTabs.has(tabId)) {
+                          requireLoginAlert(
+                            user,
+                            lang === "te"
+                              ? "ఈ విభాగం చూడటానికి దయచేసి సైన్ ఇన్ అవ్వండి."
+                              : "Please sign in to access this section.",
+                          );
+                          return;
+                        }
+                        setCurrentTab(tabId);
+                        navigate(`/${tabId}`);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                        document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
                     />
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
                       <div className={dismissFeedbackPrompt ? "lg:col-span-12" : "lg:col-span-8"}>
@@ -10579,6 +10683,27 @@ E-Vedhika Support System`;
                   </motion.div>
                 )}
                   </>
+                )}
+
+                {currentTab === "download_page" && downloadSlug && (
+                  <motion.div
+                    key="download_page"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                  >
+                    <SoftwareDownloadPage
+                      slug={downloadSlug}
+                      onBackToSoftwareHub={() => {
+                        setCurrentTab("software_hub");
+                        navigate("/software_hub");
+                      }}
+                      onBackToHome={() => {
+                        setCurrentTab("home");
+                        navigate("/");
+                      }}
+                    />
+                  </motion.div>
                 )}
 
                 {currentTab === "online_portal" && (
@@ -20316,16 +20441,39 @@ function DigitalWorkspaceSection({
     }
   });
 
+  const [usageSnapshot, setUsageSnapshot] = useState(() =>
+    getUsageSummary(user && !user.isAnonymous ? user.uid : null, 5)
+  );
+
+  useEffect(() => {
+    const uid = user && !user.isAnonymous ? user.uid : null;
+    setUsageSnapshot(getUsageSummary(uid, 5));
+    const onUpdate = () => setUsageSnapshot(getUsageSummary(uid, 5));
+    window.addEventListener(USAGE_UPDATED_EVENT, onUpdate);
+    return () => window.removeEventListener(USAGE_UPDATED_EVENT, onUpdate);
+  }, [user?.uid, user?.isAnonymous]);
+
   useEffect(() => {
     if (!activeTool) return;
+    const uid = user && !user.isAnonymous ? user.uid : null;
+    const toolMeta = tools.find((t) => t.id === activeTool);
+    recordUsage(uid, {
+      id: `tool:${activeTool}`,
+      kind: "tool",
+      label: toolMeta?.title || activeTool,
+      labelTe: toolMeta?.title || activeTool,
+      tabId: "workspace",
+      toolId: activeTool,
+      isFree: activeTool === "dsr",
+    });
     setRecentToolIds((prev) => {
-      const next = [activeTool, ...prev.filter((id) => id !== activeTool)].slice(0, 4);
+      const next = [activeTool, ...prev.filter((id) => id !== activeTool)].slice(0, 5);
       try {
         localStorage.setItem("evedhika_recent_tools", JSON.stringify(next));
       } catch {}
       return next;
     });
-  }, [activeTool]);
+  }, [activeTool, user?.uid, user?.isAnonymous]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -20537,9 +20685,22 @@ function DigitalWorkspaceSection({
     );
   });
 
-  const recentTools = recentToolIds
-    .map((id) => tools.find((t) => t.id === id))
-    .filter(Boolean) as typeof tools;
+  const smartUsageTools = usageSnapshot.smartRecent
+    .filter((entry) => entry.kind === "tool" && entry.toolId)
+    .map((entry) => {
+      const tool = tools.find((t) => t.id === entry.toolId);
+      return tool ? { ...tool, usageCount: entry.count } : null;
+    })
+    .filter(Boolean) as Array<(typeof tools)[number] & { usageCount: number }>;
+
+  const recentTools = (
+    smartUsageTools.length > 0
+      ? smartUsageTools
+      : recentToolIds
+          .map((id) => tools.find((t) => t.id === id))
+          .filter(Boolean)
+          .map((t) => ({ ...(t as (typeof tools)[number]), usageCount: 1 }))
+  );
 
   return (
     <div className="section-card card-blue relative">
@@ -20641,7 +20802,7 @@ function DigitalWorkspaceSection({
         {recentTools.length > 0 && !wsSearch && wsCategory === "all" && (
           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/70">
             <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1">
-              <Clock size={12} /> {lang === "en" ? "Recently Used:" : "ఇటీవల వాడినవి:"}
+              <TrendingUp size={12} className="text-blue-600" /> {lang === "en" ? "Most Used & Recent:" : "ఎక్కువ & ఇటీవల వాడినవి:"}
             </span>
             {recentTools.map((rt) => (
               <button
@@ -20652,6 +20813,11 @@ function DigitalWorkspaceSection({
               >
                 <rt.icon size={12} className="text-blue-600" />
                 <span>{rt.title}</span>
+                {rt.usageCount > 1 && (
+                  <span className="text-[10px] font-extrabold px-1.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                    ×{rt.usageCount}
+                  </span>
+                )}
               </button>
             ))}
           </div>
