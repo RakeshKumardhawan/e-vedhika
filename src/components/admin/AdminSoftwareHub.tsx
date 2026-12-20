@@ -364,36 +364,74 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     return out as T;
   };
 
-  // Helper: direct browser upload to Firebase Storage (works on live static hosting like www.e-vedhika.in)
-  const uploadFileToFirebaseStorage = (file: File, onProgress?: (p: number) => void): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const storageRef = ref(storage, `software_hub/${Date.now()}_${safeName}`);
-      const uploadTask = uploadBytesResumable(storageRef, file);
-
-      uploadTask.on(
-        "state_changed",
-        (snapshot) => {
-          const p = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-          if (onProgress) onProgress(p);
-        },
-        (error) => {
-          reject(new Error(error?.message || "Firebase Storage upload failed"));
-        },
-        async () => {
-          try {
-            const url = await getDownloadURL(uploadTask.snapshot.ref);
-            if (onProgress) onProgress(100);
-            resolve(url);
-          } catch (err: any) {
-            reject(new Error(err?.message || "Failed to retrieve uploaded file URL"));
-          }
-        }
+  // Helper: upload a File directly to Cloudflare R2 via Vercel presigned PUT URL (no file size limit, no HTTP 405 on static hosting)
+  const uploadFileToR2ViaPresign = async (
+    file: File,
+    onProgress?: (p: number) => void
+  ): Promise<{ url: string; key: string; r2: boolean }> => {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) {
+      throw new Error(
+        tx(isEn, "Admin login token missing — please sign in again.", "Admin login token లేదు — దయచేసి మళ్ళీ Sign In అవ్వండి.")
       );
+    }
+
+    if (onProgress) onProgress(10);
+    const presignEndpoint = "https://e-vedhika.vercel.app/api/r2/presign-upload";
+    const presignRes = await fetch(presignEndpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        fileName: file.name,
+        contentType: file.type || "application/octet-stream",
+        fileSize: file.size,
+      }),
     });
+
+    const presignData = await presignRes.json().catch(() => null);
+    if (!presignRes.ok || !presignData?.uploadUrl || !presignData?.publicUrl) {
+      throw new Error(
+        presignData?.error ||
+          `Cloudflare R2 presign failed (HTTP ${presignRes.status}). Check R2 & Firebase env vars on Vercel.`
+      );
+    }
+
+    // Upload file bytes directly from browser to Cloudflare R2 with real progress tracking
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", presignData.uploadUrl, true);
+      xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+      xhr.upload.onprogress = (evt) => {
+        if (evt.lengthComputable && onProgress) {
+          const pct = Math.min(99, Math.max(15, Math.round((evt.loaded / evt.total) * 100)));
+          onProgress(pct);
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve();
+        } else {
+          reject(new Error(`Direct Cloudflare R2 PUT failed (HTTP ${xhr.status}). Check R2 bucket CORS policy.`));
+        }
+      };
+      xhr.onerror = () => {
+        reject(new Error("Network/CORS error while uploading directly to Cloudflare R2 bucket."));
+      };
+      xhr.send(file);
+    });
+
+    if (onProgress) onProgress(100);
+    return {
+      url: presignData.publicUrl,
+      key: presignData.key,
+      r2: true,
+    };
   };
 
-  // Helper: upload via Cloudflare R2 (/api/upload on local/backend server), auto-fallback to Firebase Storage on static hosting (HTTP 404/405)
+  // Helper: upload single File STRICTLY to Cloudflare R2 (local /api/upload on localhost, Vercel presigned PUT on live www.e-vedhika.in)
   const uploadSingleFileSmart = async (file: File, onProgress?: (p: number) => void): Promise<string> => {
     const isLocalHost =
       typeof window !== "undefined" &&
@@ -429,7 +467,6 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
           if (onProgress) onProgress(100);
           return data.url;
         }
-        // Only fall back automatically on missing route / method not allowed
         if (res.status !== 404 && res.status !== 405) {
           throw new Error(data?.error || `Cloudflare R2 upload failed (HTTP ${res.status})`);
         }
@@ -441,8 +478,9 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
       }
     }
 
-    // Live static hosting (GitHub Pages / www.e-vedhika.in) or unavailable /api/upload: upload directly to Firebase Storage
-    return uploadFileToFirebaseStorage(file, onProgress);
+    // Live static hosting (www.e-vedhika.in): STRICTLY upload to Cloudflare R2 via presigned PUT URL
+    const uploaded = await uploadFileToR2ViaPresign(file, onProgress);
+    return uploaded.url;
   };
 
   // Bulk upload multiple files (and auto-create public folder if dropped from a named folder)
@@ -602,7 +640,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     }
   };
 
-  // Upload directly to Cloudflare R2 via /api/upload (falls back to Firebase Storage on static hosting like www.e-vedhika.in)
+  // Upload STRICTLY to Cloudflare R2 (local /api/upload on localhost, Vercel presigned PUT on live www.e-vedhika.in)
   const handleUploadToR2 = async (file: File) => {
     setIsR2Uploading(true);
     setR2UploadProgress(10);
@@ -638,7 +676,10 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
       }
 
       if (!publicUrl) {
-        publicUrl = await uploadFileToFirebaseStorage(file, (p) => setR2UploadProgress(p));
+        const directR2 = await uploadFileToR2ViaPresign(file, (p) => setR2UploadProgress(p));
+        publicUrl = directR2.url;
+        r2Key = directR2.key;
+        usedR2 = true;
       }
 
       setR2UploadProgress(100);
@@ -646,12 +687,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
       const ext = file.name.split(".").pop()?.toUpperCase() || "EXE";
 
       if (addToast) {
-        addToast(
-          usedR2
-            ? `File uploaded to Cloudflare R2! (${sizeStr})`
-            : `File uploaded to cloud storage! (${sizeStr})`,
-          "success"
-        );
+        addToast(`File uploaded to Cloudflare R2! (${sizeStr})`, "success");
       }
 
       // Auto publish to Software Hub if requested
@@ -660,21 +696,19 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
           .replace(/\.[^/.]+$/, "")
           .replace(/[_-]/g, " ")
           .trim();
-        const docId = `${usedR2 ? "r2" : "sw"}_${Date.now()}`;
+        const docId = `r2_${Date.now()}`;
         const newItem: SoftwareItem = {
           id: docId,
           name: cleanName,
           category: "office",
-          folderId: usedR2 ? "folder-r2" : "folder-office",
+          folderId: "folder-r2",
           itemType: "file",
           fileFormat: ext,
           version: "v1.0",
           fileSize: sizeStr,
           supportedOS: "Windows 10/11",
           downloadUrl: publicUrl,
-          descriptionTelugu: usedR2
-            ? "Official download file stored directly in Cloudflare R2 cloud storage."
-            : "Official download file stored securely in E-Vedhika cloud storage.",
+          descriptionTelugu: "Official download file stored directly in Cloudflare R2 cloud storage.",
           isOfficial: true,
           isR2Storage: usedR2,
           ...(r2Key ? { r2Key } : {}),
@@ -691,7 +725,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
       }
     } catch (err: any) {
       console.error(err);
-      if (addToast) addToast(`Upload failed: ${err.message}`, "error");
+      if (addToast) addToast(`Cloudflare R2 upload failed: ${err.message}`, "error");
     } finally {
       setIsR2Uploading(false);
       setR2UploadProgress(null);
