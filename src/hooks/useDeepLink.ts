@@ -186,6 +186,13 @@ export function useDeepLink({
     }
 
     const path = location.pathname.toLowerCase();
+    if (path.startsWith("/download/")) {
+      if (currentTab !== "download_page") {
+        setCurrentTab("download_page");
+      }
+      return;
+    }
+
     const isFarmerRegistry =
       path.endsWith("/farmer_registry") || path.endsWith("/farmer-registry");
 
@@ -230,6 +237,8 @@ export function useDeepLink({
   // 2. Sync URL path (e.g. /workspace/multiday) from state for Public users cleanly without ?tab=
   useEffect(() => {
     const path = location.pathname.toLowerCase();
+    if (path.startsWith("/download/")) return;
+
     const isFarmerRegistry =
       path.endsWith("/farmer_registry") || path.endsWith("/farmer-registry");
     if (isFarmerRegistry) return;
