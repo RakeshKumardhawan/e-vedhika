@@ -15554,11 +15554,14 @@ function AdminPanel({
                     </button>
                     {["All", "Pending", "Approved", "New", "In-Progress", "Resolved", "Deleted"].map(
                       (f) => {
+                        const isAdminOnlyPost = (p: any) =>
+                          Boolean(p?.isAdminPost || String(p?.userName || "").toLowerCase() === "admin") &&
+                          p?.submissionType !== "complaint";
                         const rawList =
                           activeSubTab === "reports"
                             ? reportsType === "posts"
-                              ? posts
-                              : allProblems
+                              ? posts.filter(isAdminOnlyPost)
+                              : [...allProblems, ...posts.filter((p: any) => !isAdminOnlyPost(p))]
                             : suggestions;
                         const count = rawList.filter((item: any) => {
                           const s = normalizeReportStatus(item.status);
@@ -15640,11 +15643,14 @@ function AdminPanel({
                         ? "posts"
                         : "problems"
                       : "suggestions";
+                  const isAdminOnlyPost = (p: any) =>
+                    Boolean(p?.isAdminPost || String(p?.userName || "").toLowerCase() === "admin") &&
+                    p?.submissionType !== "complaint";
                   const rawDs =
                     activeSubTab === "reports"
                       ? reportsType === "posts"
-                        ? posts
-                        : allProblems
+                        ? posts.filter(isAdminOnlyPost)
+                        : [...allProblems, ...posts.filter((p: any) => !isAdminOnlyPost(p))]
                       : suggestions;
                   const visibleDs = rawDs.filter((item: any) => {
                     const s = normalizeReportStatus(item.status);
@@ -15751,10 +15757,13 @@ function AdminPanel({
                     </thead>
                     <tbody className="space-y-4 block md:table-row-group">
                       {(() => {
+                        const isAdminOnlyPost = (p: any) =>
+                          Boolean(p?.isAdminPost || String(p?.userName || "").toLowerCase() === "admin") &&
+                          p?.submissionType !== "complaint";
                         const filteredItems = (activeSubTab === "reports"
                           ? reportsType === "posts"
-                            ? posts
-                            : allProblems
+                            ? posts.filter(isAdminOnlyPost)
+                            : [...allProblems, ...posts.filter((p: any) => !isAdminOnlyPost(p))]
                           : suggestions
                         ).filter((item) => {
                           const s = normalizeReportStatus(item.status);
@@ -27872,7 +27881,20 @@ function PostForm({
           return;
         }
 
-        const docRef = await addDoc(collection(db, "posts"), postPayload);
+        // Route citizen submissions strictly to "problems" (Citizen Issues), never to Community Posts ("posts")
+        const isStaffAuthor = Boolean(isEditor || isAdmin);
+        const targetCollection = isStaffAuthor ? "posts" : "problems";
+        const finalPayload = isStaffAuthor
+          ? postPayload
+          : {
+              ...postPayload,
+              msg: postPayload.content || postPayload.title || "",
+              submissionType: "complaint",
+              source: "citizen_post",
+              isAdminPost: false,
+              status: "new",
+            };
+        const docRef = await addDoc(collection(db, targetCollection), finalPayload);
 
         const hasUpdateTag =
           finalTags.some((tag) =>
