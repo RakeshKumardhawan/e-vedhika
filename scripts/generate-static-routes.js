@@ -871,9 +871,16 @@ function ensureGitHubPagesAssets() {
     fs.writeFileSync(distCname, "www.e-vedhika.in\n", "utf-8");
   }
 
-  // 3. Create 404.html from index.html so GitHub Pages serves the SPA on any deep route
+  // 3. Create 404.html with guaranteed OG/Twitter preview tags so ANY dynamic/deep link on GitHub Pages always previews cleanly
   try {
-    fs.writeFileSync(path.join(distDir, "404.html"), indexContent, "utf-8");
+    const fallback404Html = injectOgTags(indexContent, {
+      title: "E-Vedhika — Digital Governance & Panchayat Tools Platform",
+      description: "All-in-one digital platform for Telangana Gram Panchayat, MPO, MPDO & DPO officers: DSR Analyzer, PDF Studio, Excel Tools, Official Letters & Software Hub.",
+      imageUrl: DEFAULT_BANNER,
+      canonicalUrl: BASE_URL,
+      type: "website",
+    });
+    fs.writeFileSync(path.join(distDir, "404.html"), fallback404Html, "utf-8");
   } catch (e) {}
 
   // 4. Banner & AdSense assets
@@ -1671,8 +1678,48 @@ function getFirestoreStr(fields, key) {
 }
 
 async function handleSoftwareDownloadPages() {
+  const manifestPath = path.resolve(rootDir, "data", "software-manifest.json");
   const fsUrl = `https://firestore.googleapis.com/v1/projects/e-vedhika-258f2/databases/(default)/documents/software_repository?pageSize=300&key=${FIRESTORE_API_KEY}`;
-  const items = [];
+
+  const BUILTIN_SOFTWARE = [
+    { id: "mantra-mfs100", name: "Mantra MFS100 Driver & RD Service", category: "Biometrics & DSC", version: "Latest", fileSize: "Official", description: "Official Mantra MFS100 biometric scanner driver and RD service." },
+    { id: "morpho-rd-service", name: "Morpho RD Service", category: "Biometrics & DSC", version: "Latest", fileSize: "Official", description: "Official Morpho L0/L1 RD service download portal." },
+    { id: "startek-fm220", name: "Startek FM220 Driver", category: "Biometrics & DSC", version: "Latest", fileSize: "Official", description: "Official ACPL Startek FM220 biometric driver & RD service." },
+    { id: "telugu-input-tools", name: "Google Input Tools Telugu", category: "Telugu Typing & Fonts", version: "Offline", fileSize: "Installer", description: "Offline Telugu typing installer for Windows." },
+    { id: "telugu-fonts", name: "Telugu Fonts Pack", category: "Telugu Typing & Fonts", version: "Latest", fileSize: "Official", description: "Unicode Telugu fonts collection from Google Fonts." },
+    { id: "signature-demo-lib", name: "SignatureDemoLib.dll", category: "DSC & PFMS", version: "1.0", fileSize: "DLL", description: "Signature verification library for eGramSwaraj/PFMS." },
+    { id: "egramswaraj", name: "eGramSwaraj Portal", category: "Government Portals", version: "Web", fileSize: "Portal", description: "Official Ministry of Panchayati Raj eGramSwaraj portal." },
+    { id: "java-8", name: "Java Runtime Environment", category: "Utilities", version: "Latest", fileSize: "Official", description: "Official Java installer for DSC tokens and government portals." },
+    { id: "7-zip", name: "7-Zip Extractor", category: "Utilities", version: "Latest", fileSize: "Official", description: "Free file archiver and ZIP/RAR extractor for Windows." },
+    { id: "anydesk", name: "AnyDesk Remote Support", category: "Utilities", version: "Latest", fileSize: "Official", description: "Official AnyDesk Windows installer for remote technical support." },
+    { id: "adobe-reader", name: "Adobe Acrobat Reader", category: "Utilities", version: "Latest", fileSize: "Official", description: "Official PDF reader and digital signature viewer." },
+  ];
+
+  // Ensure /tools and /download index pages always have crisp previews
+  writePage("tools", injectOgTags(indexContent, {
+    title: "Mana Panchayath Tools — DSR, Letters, PDF & Excel | E-Vedhika",
+    description: "One-click access to DSR Analyzer, GP/MPO/MPDO Official Letters, 10-in-1 PDF Studio, Excel Studio, GPDP Budget & DCB Tax Reports.",
+    imageUrl: DEFAULT_BANNER,
+    canonicalUrl: `${BASE_URL}/workspace`,
+    type: "website",
+  }));
+  writePage("download", injectOgTags(indexContent, {
+    title: "Software Hub & Verified Downloads | E-Vedhika",
+    description: "Download official drivers, DSC tools, PFMS utilities, Telugu fonts, Java & office software from E-Vedhika Software Hub.",
+    imageUrl: DEFAULT_BANNER,
+    canonicalUrl: `${BASE_URL}/software_hub`,
+    type: "website",
+  }));
+
+  let cachedItems = [];
+  if (fs.existsSync(manifestPath)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+      if (Array.isArray(raw)) cachedItems = raw;
+    } catch {}
+  }
+
+  let fetchedItems = [];
   try {
     const res = await fetch(fsUrl);
     if (res.ok) {
@@ -1682,7 +1729,7 @@ async function handleSoftwareDownloadPages() {
         const f = d.fields || {};
         const name = getFirestoreStr(f, "name");
         if (!name) continue;
-        items.push({
+        fetchedItems.push({
           id: (d.name || "").split("/").pop() || "",
           name,
           category: getFirestoreStr(f, "category") || "Software",
@@ -1692,12 +1739,19 @@ async function handleSoftwareDownloadPages() {
           description: getFirestoreStr(f, "descriptionTelugu") || getFirestoreStr(f, "description") || "",
         });
       }
+      if (fetchedItems.length > 0) {
+        fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+        fs.writeFileSync(manifestPath, JSON.stringify(fetchedItems, null, 2), "utf-8");
+        console.log(`[generate-static-routes] Synced ${fetchedItems.length} software items to data/software-manifest.json.`);
+      }
     } else {
-      console.warn(`[generate-static-routes] software_repository responded with ${res.status}.`);
+      console.warn(`[generate-static-routes] software_repository responded with ${res.status}. Using cached software-manifest.json + built-ins.`);
     }
   } catch (err) {
-    console.warn(`[generate-static-routes] Could not fetch software_repository for OG previews: ${err.message}`);
+    console.warn(`[generate-static-routes] Could not fetch software_repository: ${err.message}. Using cached manifest + built-ins.`);
   }
+
+  const items = [...fetchedItems, ...cachedItems, ...BUILTIN_SOFTWARE];
 
   let count = 0;
   const seenSlugs = new Set();
