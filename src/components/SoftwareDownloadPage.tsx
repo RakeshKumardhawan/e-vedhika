@@ -164,6 +164,7 @@ export const SoftwareDownloadPage: React.FC<SoftwareDownloadPageProps> = ({
   const [item, setItem] = useState<SoftwareRecord | null>(null);
   const [copied, setCopied] = useState(false);
   const [autoCountdown, setAutoCountdown] = useState<number | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -202,13 +203,58 @@ export const SoftwareDownloadPage: React.FC<SoftwareDownloadPageProps> = ({
     };
   }, [slug]);
 
+  const resolveDownloadFilename = (rec: SoftwareRecord): string => {
+    const rawUrl = (rec.downloadUrl || "").split("?")[0];
+    const urlPart = rawUrl.split("/").pop() || "";
+    const strippedTimestamp = urlPart.replace(/^\d{10,15}[-_]/, "");
+    let base = strippedTimestamp || (rec.name || "software").trim().replace(/[^a-zA-Z0-9._-]+/g, "_");
+    try {
+      base = decodeURIComponent(base);
+    } catch {}
+    if (!/\.[a-z0-9]{2,6}$/i.test(base) && rec.fileFormat) {
+      base = `${base}.${rec.fileFormat.replace(/^\./, "").toLowerCase()}`;
+    }
+    return base || `${slugifySoftwareName(rec.name)}.zip`;
+  };
+
   const resolveActualHref = (rec: SoftwareRecord): string => {
     const raw = (rec.downloadUrl || "").trim();
     if (raw.startsWith("/uploads/")) {
-      const cleanName = slugifySoftwareName(rec.name) + (rec.fileFormat ? `.${rec.fileFormat.toLowerCase()}` : "");
+      const cleanName = resolveDownloadFilename(rec);
       return `/api/download?url=${encodeURIComponent(raw)}&name=${encodeURIComponent(cleanName)}`;
     }
     return raw;
+  };
+
+  // Force exact filename even for cross-origin R2 URLs via same-origin Blob download
+  const triggerNamedDownload = async (rec: SoftwareRecord) => {
+    const href = resolveActualHref(rec);
+    const filename = resolveDownloadFilename(rec);
+    setDownloading(true);
+    try {
+      const res = await fetch(href, { mode: "cors" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+    } catch {
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = filename;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    } finally {
+      setDownloading(false);
+    }
   };
 
   // Start gentle 3-second countdown for direct file downloads
@@ -221,15 +267,7 @@ export const SoftwareDownloadPage: React.FC<SoftwareDownloadPageProps> = ({
         if (prev === null || prev <= 1) {
           window.clearInterval(interval);
           if (prev === 1) {
-            const href = resolveActualHref(item);
-            const a = document.createElement("a");
-            a.href = href;
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
-            a.download = "";
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
+            void triggerNamedDownload(item);
           }
           return 0;
         }
@@ -371,16 +409,23 @@ export const SoftwareDownloadPage: React.FC<SoftwareDownloadPageProps> = ({
               {/* Primary CTA */}
               <div className="flex flex-col sm:flex-row gap-2.5">
                 {isDirectFileLink(item) ? (
-                  <a
-                    href={resolveActualHref(item)}
-                    download
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold shadow-md shadow-indigo-500/20 transition-all active:scale-95"
+                  <button
+                    type="button"
+                    disabled={downloading}
+                    onClick={() => void triggerNamedDownload(item)}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-70 text-white text-sm font-extrabold shadow-md shadow-indigo-500/20 transition-all active:scale-95 cursor-pointer"
                   >
-                    <Download size={17} />
-                    <span>{isEn ? "Download Now" : "ఇప్పుడే డౌన్‌లోడ్ చేయండి"}</span>
-                  </a>
+                    {downloading ? <Loader2 size={17} className="animate-spin" /> : <Download size={17} />}
+                    <span className="truncate">
+                      {downloading
+                        ? isEn
+                          ? "Downloading file..."
+                          : "ఫైల్ డౌన్‌లోడ్ అవుతోంది..."
+                        : isEn
+                          ? `Download ${resolveDownloadFilename(item)}`
+                          : `డౌన్‌లోడ్ (${resolveDownloadFilename(item)})`}
+                    </span>
+                  </button>
                 ) : (
                   <a
                     href={resolveActualHref(item)}
