@@ -364,37 +364,85 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     return out as T;
   };
 
-  // Helper: upload single File STRICTLY to Cloudflare R2 (/api/upload)
+  // Helper: direct browser upload to Firebase Storage (works on live static hosting like www.e-vedhika.in)
+  const uploadFileToFirebaseStorage = (file: File, onProgress?: (p: number) => void): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const storageRef = ref(storage, `software_hub/${Date.now()}_${safeName}`);
+      const uploadTask = uploadBytesResumable(storageRef, file);
+
+      uploadTask.on(
+        "state_changed",
+        (snapshot) => {
+          const p = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+          if (onProgress) onProgress(p);
+        },
+        (error) => {
+          reject(new Error(error?.message || "Firebase Storage upload failed"));
+        },
+        async () => {
+          try {
+            const url = await getDownloadURL(uploadTask.snapshot.ref);
+            if (onProgress) onProgress(100);
+            resolve(url);
+          } catch (err: any) {
+            reject(new Error(err?.message || "Failed to retrieve uploaded file URL"));
+          }
+        }
+      );
+    });
+  };
+
+  // Helper: upload via Cloudflare R2 (/api/upload on local/backend server), auto-fallback to Firebase Storage on static hosting (HTTP 404/405)
   const uploadSingleFileSmart = async (file: File, onProgress?: (p: number) => void): Promise<string> => {
-    const token = await auth.currentUser?.getIdToken();
-    if (!token) {
-      throw new Error(tx(isEn, "Admin login token missing — please sign in again.", "Admin login token లేదు — దయచేసి మళ్ళీ Sign In అవ్వండి."));
+    const isLocalHost =
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
+
+    if (isLocalHost) {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        throw new Error(tx(isEn, "Admin login token missing — please sign in again.", "Admin login token లేదు — దయచేసి మళ్ళీ Sign In అవ్వండి."));
+      }
+
+      if (onProgress) onProgress(20);
+      const formData = new FormData();
+      formData.append("file", file);
+      try {
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.url) {
+          if (!data.r2 && addToast) {
+            addToast(
+              tx(
+                isEn,
+                `'${file.name}' was saved to local /uploads instead of Cloudflare R2 — please check R2 keys.`,
+                `'${file.name}' Cloudflare R2 లోకి కాకుండా లోకల్ /uploads లో సేవ్ అయింది — R2 కీస్ చెక్ చేయండి.`,
+              ),
+              "error"
+            );
+          }
+          if (onProgress) onProgress(100);
+          return data.url;
+        }
+        // Only fall back automatically on missing route / method not allowed
+        if (res.status !== 404 && res.status !== 405) {
+          throw new Error(data?.error || `Cloudflare R2 upload failed (HTTP ${res.status})`);
+        }
+      } catch (err: any) {
+        const msg = String(err?.message || "");
+        if (!msg.includes("Failed to fetch") && !msg.includes("404") && !msg.includes("405")) {
+          throw err;
+        }
+      }
     }
 
-    if (onProgress) onProgress(20);
-    const formData = new FormData();
-    formData.append("file", file);
-    const res = await fetch("/api/upload", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-    });
-    const data = await res.json().catch(() => null);
-    if (!res.ok || !data?.url) {
-      throw new Error(data?.error || `Cloudflare R2 upload failed (HTTP ${res.status})`);
-    }
-    if (!data.r2 && addToast) {
-      addToast(
-        tx(
-          isEn,
-          `'${file.name}' was saved to local /uploads instead of Cloudflare R2 — please check R2 keys.`,
-          `'${file.name}' Cloudflare R2 లోకి కాకుండా లోకల్ /uploads లో సేవ్ అయింది — R2 కీస్ చెక్ చేయండి.`,
-        ),
-        "error"
-      );
-    }
-    if (onProgress) onProgress(100);
-    return data.url;
+    // Live static hosting (GitHub Pages / www.e-vedhika.in) or unavailable /api/upload: upload directly to Firebase Storage
+    return uploadFileToFirebaseStorage(file, onProgress);
   };
 
   // Bulk upload multiple files (and auto-create public folder if dropped from a named folder)
@@ -554,30 +602,57 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     }
   };
 
-  // Upload directly to Cloudflare R2 via /api/upload
+  // Upload directly to Cloudflare R2 via /api/upload (falls back to Firebase Storage on static hosting like www.e-vedhika.in)
   const handleUploadToR2 = async (file: File) => {
     setIsR2Uploading(true);
     setR2UploadProgress(10);
     try {
-      const token = await auth.currentUser?.getIdToken();
-      const formData = new FormData();
-      formData.append("file", file);
+      const isLocalHost =
+        typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
+      let publicUrl = "";
+      let r2Key: string | undefined;
+      let usedR2 = false;
 
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "R2 Upload failed");
+      if (isLocalHost) {
+        const token = await auth.currentUser?.getIdToken();
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          publicUrl = data.url;
+          r2Key = data.key;
+          usedR2 = Boolean(data.r2);
+        } else if (res.status !== 404 && res.status !== 405) {
+          const errData = await res.json().catch(() => null);
+          throw new Error(errData?.error || `R2 Upload failed (HTTP ${res.status})`);
+        }
+      }
+
+      if (!publicUrl) {
+        publicUrl = await uploadFileToFirebaseStorage(file, (p) => setR2UploadProgress(p));
+      }
 
       setR2UploadProgress(100);
-      const publicUrl = data.url;
       const sizeStr = formatBytes(file.size);
       const ext = file.name.split(".").pop()?.toUpperCase() || "EXE";
 
-      if (addToast) addToast(`File uploaded to Cloudflare R2! (${sizeStr})`, "success");
+      if (addToast) {
+        addToast(
+          usedR2
+            ? `File uploaded to Cloudflare R2! (${sizeStr})`
+            : `File uploaded to cloud storage! (${sizeStr})`,
+          "success"
+        );
+      }
 
       // Auto publish to Software Hub if requested
       if (r2AutoPublish) {
@@ -585,22 +660,24 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
           .replace(/\.[^/.]+$/, "")
           .replace(/[_-]/g, " ")
           .trim();
-        const docId = `r2_${Date.now()}`;
+        const docId = `${usedR2 ? "r2" : "sw"}_${Date.now()}`;
         const newItem: SoftwareItem = {
           id: docId,
           name: cleanName,
           category: "office",
-          folderId: "folder-r2",
+          folderId: usedR2 ? "folder-r2" : "folder-office",
           itemType: "file",
           fileFormat: ext,
           version: "v1.0",
           fileSize: sizeStr,
           supportedOS: "Windows 10/11",
           downloadUrl: publicUrl,
-          descriptionTelugu: "Official download file stored directly in Cloudflare R2 cloud storage.",
+          descriptionTelugu: usedR2
+            ? "Official download file stored directly in Cloudflare R2 cloud storage."
+            : "Official download file stored securely in E-Vedhika cloud storage.",
           isOfficial: true,
-          isR2Storage: true,
-          r2Key: data.key,
+          isR2Storage: usedR2,
+          ...(r2Key ? { r2Key } : {}),
           lastUpdated: new Date().toLocaleDateString("en-IN"),
           updatedAtTimestamp: Date.now(),
         };
@@ -609,10 +686,12 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
         if (addToast) addToast(`'${cleanName}' automatically published to Software Hub!`, "success");
       }
 
-      await fetchR2Files();
+      if (isLocalHost) {
+        await fetchR2Files();
+      }
     } catch (err: any) {
       console.error(err);
-      if (addToast) addToast(`Cloudflare R2 upload failed: ${err.message}`, "error");
+      if (addToast) addToast(`Upload failed: ${err.message}`, "error");
     } finally {
       setIsR2Uploading(false);
       setR2UploadProgress(null);
