@@ -1654,8 +1654,89 @@ function generateUbdMonitoringStaticGateway() {
   console.log("[generate-static-routes] Generated standalone v1.0.9 (2026.11.12.R4) UBD Gateway at dist/admin/ubd_monitoring/index.html.");
 }
 
+function slugifySoftwareNameStatic(name) {
+  const cleaned = String(name || "")
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return cleaned || "software";
+}
+
+function getFirestoreStr(fields, key) {
+  return (fields && fields[key] && (fields[key].stringValue || "")) || "";
+}
+
+async function handleSoftwareDownloadPages() {
+  const fsUrl = `https://firestore.googleapis.com/v1/projects/e-vedhika-258f2/databases/(default)/documents/software_repository?pageSize=300&key=${FIRESTORE_API_KEY}`;
+  const items = [];
+  try {
+    const res = await fetch(fsUrl);
+    if (res.ok) {
+      const data = await res.json();
+      const docs = Array.isArray(data.documents) ? data.documents : [];
+      for (const d of docs) {
+        const f = d.fields || {};
+        const name = getFirestoreStr(f, "name");
+        if (!name) continue;
+        items.push({
+          id: (d.name || "").split("/").pop() || "",
+          name,
+          category: getFirestoreStr(f, "category") || "Software",
+          version: getFirestoreStr(f, "version") || "",
+          fileSize: getFirestoreStr(f, "fileSize") || "",
+          fileFormat: getFirestoreStr(f, "fileFormat") || "",
+          description: getFirestoreStr(f, "descriptionTelugu") || getFirestoreStr(f, "description") || "",
+        });
+      }
+    } else {
+      console.warn(`[generate-static-routes] software_repository responded with ${res.status}.`);
+    }
+  } catch (err) {
+    console.warn(`[generate-static-routes] Could not fetch software_repository for OG previews: ${err.message}`);
+  }
+
+  let count = 0;
+  const seenSlugs = new Set();
+  for (const item of items) {
+    const slug = slugifySoftwareNameStatic(item.name);
+    if (!slug || seenSlugs.has(slug)) continue;
+    seenSlugs.add(slug);
+
+    const metaParts = [item.category, item.version ? `v${item.version.replace(/^v/i, "")}` : "", item.fileSize].filter(Boolean);
+    const title = `${item.name} — Free Download | E-Vedhika`;
+    const descBase = item.description ? `${item.description} ` : "";
+    const description = `${descBase}${metaParts.length ? `(${metaParts.join(" · ")}) ` : ""}Verified download link on E-Vedhika Software Hub.`.trim();
+    const canonicalUrl = `${BASE_URL}/download/${slug}`;
+    const bodyHtml = `<main style="max-width:680px;margin:2rem auto;padding:1.5rem;font-family:sans-serif;">
+      <h1>${escapeHtml(item.name)}</h1>
+      <p>${escapeHtml(description)}</p>
+      <p><a href="${canonicalUrl}">Download on E-Vedhika</a></p>
+    </main>`;
+
+    const html = injectOgTags(indexContent, {
+      title,
+      description,
+      imageUrl: DEFAULT_BANNER,
+      canonicalUrl,
+      type: "website",
+      bodyHtml,
+    });
+    writePage(`download/${slug}`, html);
+    count++;
+  }
+
+  if (count > 0) {
+    console.log(`[generate-static-routes] Pre-rendered ${count} software download OG preview pages under dist/download/<slug>/index.html.`);
+  }
+}
+
 async function run() {
   await handlePostGeneration();
+  await handleSoftwareDownloadPages();
   generateUbdMonitoringStaticGateway();
   ensureGitHubPagesAssets();
   console.log("=================================================");
