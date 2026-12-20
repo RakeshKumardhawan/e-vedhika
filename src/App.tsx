@@ -15025,10 +15025,29 @@ function AdminPanel({
             <input
               name="adminPanelPin"
               type="password"
+              autoFocus
               maxLength={8}
-              placeholder="Enter Access PIN"
+              placeholder="••••"
+              onChange={async (e) => {
+                const val = e.target.value;
+                const autoLen = currentAdminPin && currentAdminPin.length >= 4 ? currentAdminPin.length : 4;
+                if (val.length === autoLen) {
+                  const res = await verifyAdminPinSecure(val, isAdmin || isDevEmail, currentAdminPin);
+                  if (res.ok) {
+                    setAdminLocked(false);
+                    e.target.value = "";
+                    addToast("🔓 Session unlocked!");
+                  } else if (currentAdminPin && val.length >= currentAdminPin.length) {
+                    e.target.value = "";
+                    addToast(res.error || "Incorrect Security PIN!");
+                  }
+                }
+              }}
               className="w-full bg-slate-900 border-2 border-slate-800 focus:border-blue-500 p-4 rounded-2xl text-center text-2xl tracking-[0.5em] outline-none shadow-inner"
             />
+            <p className="text-[10px] text-emerald-400/90 font-bold uppercase tracking-wider">
+              Unlocks automatically as soon as PIN is entered
+            </p>
             <button
               type="submit"
               className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-3 rounded-xl transition-all uppercase tracking-widest text-[11px] shadow-md cursor-pointer"
@@ -15045,101 +15064,154 @@ function AdminPanel({
   }
 
   return (
-    <div className="flex bg-[#f8fafc] font-sans selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden w-full max-w-full relative">
-      {/* Main Framework Container - sidebar removed as it is now unified in App.tsx */}
-      <main className="flex-1 min-w-0 max-w-full overflow-x-hidden bg-[#f8fafc] flex flex-col relative">
-        {/* Dynamic Header */}
+    <div className="flex bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-50/30 font-sans selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden w-full max-w-full relative min-h-[calc(100vh-80px)]">
+      {/* Enterprise Admin Shell */}
+      <main className="flex-1 min-w-0 max-w-full overflow-x-hidden flex flex-col relative">
+        {/* Extreme Executive Dark-Navy Command Header */}
         <div
           role="banner"
-          className="sticky top-0 z-40 bg-white/80 backdrop-blur-2xl border-b border-slate-200/60 pt-6 px-4 md:px-8 flex flex-col md:flex-row md:items-center justify-between gap-6 pb-6"
+          className="sticky top-0 z-40 bg-gradient-to-r from-[#071122] via-[#0d2040] to-[#122c56] text-white border-b border-white/10 shadow-xl"
         >
-          <div className="flex items-center gap-5">
-            <button
-              className="p-3 bg-white border border-slate-200 rounded-[20px] text-slate-700 hover:text-primary hover:border-primary/40 shadow-sm active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
-              onClick={() => {
-                if (onToggleSidebar) {
-                  onToggleSidebar();
-                } else if (setSidebarOpen) {
-                  setSidebarOpen((prev: boolean) => !prev);
-                } else {
-                  setAdminMenuOpen((prev: boolean) => !prev);
-                }
-              }}
-              title="Toggle Navigation Menu"
-            >
-              <Menu size={22} />
-              <span className="text-xs font-bold text-slate-700 hidden sm:inline">Menu</span>
-            </button>
-            <div>
-              <div className="flex items-center gap-3 mb-1">
-                <h1 className="text-2xl lg:text-3xl font-black text-slate-900 tracking-tight leading-none">
-                  {menuCategories
-                    .flatMap((c) => (c as any).items)
-                    .find((i) => (i as any).id === activeSubTab)?.label ||
-                    "Control Panel"}
-                </h1>
-                <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[9px] font-black rounded-lg uppercase tracking-wider border border-blue-200">
-                  Live Active
-                </span>
-              </div>
-              {isAdmin && (
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.15em] sm:tracking-[0.25em] ml-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>System Registry •</span>
-                  <span className="text-blue-500">
+          <div className="px-4 md:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <button
+                type="button"
+                className="px-3 py-2.5 bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl text-white shadow-sm active:scale-95 transition-all flex items-center gap-2 cursor-pointer shrink-0"
+                onClick={() => {
+                  if (onToggleSidebar) {
+                    onToggleSidebar();
+                  } else if (setSidebarOpen) {
+                    setSidebarOpen((prev: boolean) => !prev);
+                  } else {
+                    setAdminMenuOpen((prev: boolean) => !prev);
+                  }
+                }}
+                title="Toggle Admin Navigation Drawer"
+              >
+                <Menu size={18} />
+                <span className="text-[11px] font-extrabold uppercase tracking-wider hidden sm:inline">Menu</span>
+              </button>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300/90 hidden sm:inline">
+                    E-Vedhika Control Center
+                  </span>
+                  <span className="text-white/30 hidden sm:inline">/</span>
+                  <h1 className="text-lg sm:text-xl lg:text-2xl font-black text-white tracking-tight leading-none truncate">
+                    {menuCategories
+                      .flatMap((c) => (c as any).items)
+                      .find((i) => (i as any).id === activeSubTab)?.label ||
+                      "Control Panel"}
+                  </h1>
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-emerald-500/20 text-emerald-300 text-[9px] font-black rounded-full uppercase tracking-wider border border-emerald-400/30 shrink-0">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Live
+                  </span>
+                </div>
+                <div className="text-[10px] font-bold text-slate-300/80 uppercase tracking-[0.16em] mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-sky-300 font-black">
                     {String(SYSTEM_UPDATES[0]?.version || "v1.0.9").replace(/^v+/i, "v")}
                   </span>
-                  <span>•</span>
+                  <span className="text-white/25">•</span>
                   <ClockWidget />
                 </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {isEffectiveAdmin && setCurrentTab && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.history.pushState({}, "", "/online_portal");
+                    setCurrentTab("online_portal");
+                  }}
+                  className="px-3.5 py-2 bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 rounded-xl text-[11px] font-black uppercase tracking-wider shadow-lg shadow-emerald-900/30 transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                  title={tx(isEn, "Enter Online Portal with Admin session", "Admin లాగిన్ తో ఆన్‌లైన్ పోర్టల్ లోకి ఎంట్రీ అవ్వండి")}
+                >
+                  <Globe size={14} />
+                  <span>{tx(isEn, "Online Portal", "Online Portal")}</span>
+                </button>
               )}
-              {!isAdmin && (
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.25em] ml-0.5 flex items-center gap-2">
-                  <ClockWidget />
+              {(activeSubTab === "reports" || activeSubTab === "dash") && (
+                <button
+                  type="button"
+                  onClick={onNewPost}
+                  className="px-4 py-2 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-400 hover:to-indigo-400 text-white rounded-xl text-[11px] font-black uppercase tracking-wider shadow-lg shadow-indigo-900/40 transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus size={15} className="stroke-[3]" /> New Content
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setAdminLocked(true)}
+                className="px-3 py-2 bg-white/10 hover:bg-rose-500/80 border border-white/15 hover:border-rose-400/50 text-white rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
+                title="Lock Admin Session"
+              >
+                <Lock size={13} />
+                <span className="hidden sm:inline">Lock</span>
+              </button>
+              {onExit && (
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="px-3 py-2 bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 hover:text-white rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer"
+                  title="Return to Main Website"
+                >
+                  <Home size={13} />
+                  <span className="hidden xl:inline">Portal</span>
+                </button>
+              )}
+              <div className="hidden xl:flex items-center gap-2.5 pl-3 ml-1 border-l border-white/15">
+                <div className="text-right">
+                  <p className="text-[9px] font-black text-blue-300 uppercase tracking-widest leading-none mb-0.5">
+                    {isEditorMode ? "Editor" : isDevEmail ? "Developer" : "Root Admin"}
+                  </p>
+                  <p className="text-xs font-extrabold text-white leading-tight max-w-[140px] truncate">
+                    {userProfile?.fullName || user?.email?.split("@")[0] || "Administrator"}
+                  </p>
                 </div>
-              )}
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white border border-white/25 flex items-center justify-center font-black text-sm shadow-md">
+                  {userProfile?.fullName?.charAt(0) || (isEditorMode ? "E" : "A")}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            {isEffectiveAdmin && setCurrentTab && (
-              <button
-                type="button"
-                onClick={() => {
-                  window.history.pushState({}, "", "/online_portal");
-                  setCurrentTab("online_portal");
-                }}
-                className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-[11px] font-black uppercase tracking-wider shadow-lg shadow-emerald-600/20 hover:scale-[1.03] transition-all flex items-center gap-2 cursor-pointer"
-                title={tx(isEn, "Enter Online Portal with Admin session", "Admin లాగిన్ తో ఆన్‌లైన్ పోర్టల్ లోకి ఎంట్రీ అవ్వండి")}
-              >
-                <Globe size={15} />
-                <span>{tx(isEn, "Open Online Portal", "Online Portal లోకి వెళ్ళండి")}</span>
-              </button>
-            )}
-            {(activeSubTab === "reports" || activeSubTab === "dash") && (
-              <button
-                onClick={onNewPost}
-                className="px-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-[22px] text-[11px] font-black uppercase tracking-[0.1em] shadow-2xl shadow-blue-600/30 hover:scale-[1.05] hover:shadow-blue-600/40 transition-all active:scale-95 flex items-center gap-3"
-              >
-                <Plus size={20} className="stroke-[3]" /> Add New Content
-              </button>
-            )}
-            <div className="hidden lg:flex items-center gap-4 pl-6 border-l border-slate-200">
-              <div className="text-right">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">
-                  {isEditorMode ? "Editor Hub" : "Root Login"}
-                </p>
-                <p className="text-xs font-black text-slate-900">
-                  {userProfile?.fullName ||
-                    user?.email?.split("@")[0] ||
-                    (isEditorMode ? "Editor" : "Administrator")}
-                </p>
-              </div>
-              <div
-                className={`w-12 h-12 rounded-[18px] ${isEditorMode ? "bg-emerald-50 border-emerald-100 text-emerald-600" : "bg-indigo-50 border-indigo-100 text-indigo-600"} border flex items-center justify-center font-black text-lg shadow-sm`}
-              >
-                {userProfile?.fullName?.charAt(0) || (isEditorMode ? "E" : "A")}
-              </div>
-            </div>
+          {/* Pro Horizontal Power-Navigation Dock */}
+          <div className="px-4 md:px-6 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-white/10 pt-2">
+            {[
+              { id: "dash", label: "Overview", icon: LayoutDashboard },
+              { id: "reports", label: "Posts & Reports", icon: FileText },
+              { id: "dynamic_control", label: "Site Controls", icon: Sliders },
+              { id: "admin_software_hub", label: "Software Hub", icon: HardDrive },
+              { id: "admin_online_portal", label: "Online Portal", icon: Globe },
+              { id: "users", label: "Users", icon: Users },
+              { id: "chat_mgmt", label: "Support Chat", icon: MessageSquare },
+              { id: "settings", label: "Settings", icon: Settings },
+              { id: "security", label: "Security", icon: ShieldCheck },
+            ]
+              .filter((nav) => hasViewPermission(nav.id))
+              .map((nav) => {
+                const Icon = nav.icon;
+                const active = activeSubTab === nav.id;
+                return (
+                  <button
+                    key={nav.id}
+                    type="button"
+                    onClick={() => setActiveSubTab(nav.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 border ${
+                      active
+                        ? "bg-white text-[#0b1f3f] border-white shadow-md"
+                        : "bg-white/5 hover:bg-white/15 text-slate-200 border-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon size={13} className={active ? "text-blue-600" : "text-blue-300/80"} />
+                    <span>{nav.label}</span>
+                  </button>
+                );
+              })}
           </div>
         </div>
 
@@ -15163,9 +15235,77 @@ function AdminPanel({
             </div>
           </div>
         ) : (
-          <div className="p-6 lg:p-12 max-w-[1600px] mx-auto w-full">
+          <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto w-full space-y-5">
+            {/* Live Executive KPI Telemetry Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              {[
+                {
+                  label: "Total Users",
+                  value: Array.isArray(users) ? users.filter((u: any) => !u.isDeleted).length : 0,
+                  sub: "Registered accounts",
+                  icon: Users,
+                  gradient: "from-blue-600 to-indigo-700",
+                  target: "users",
+                },
+                {
+                  label: "Published Posts",
+                  value: Array.isArray(rawPosts) ? rawPosts.filter((p: any) => p.status !== "Deleted").length : 0,
+                  sub: "Live portal updates",
+                  icon: FileText,
+                  gradient: "from-emerald-600 to-teal-700",
+                  target: "reports",
+                },
+                {
+                  label: "Open Problems",
+                  value: Array.isArray(allProblems)
+                    ? allProblems.filter((p: any) => (p.status || "").toLowerCase() !== "solved" && (p.status || "").toLowerCase() !== "deleted").length
+                    : 0,
+                  sub: "Needs resolution",
+                  icon: AlertCircle,
+                  gradient: "from-amber-500 to-orange-600",
+                  target: "reports",
+                },
+                {
+                  label: "Suggestions",
+                  value: Array.isArray(suggestions) ? suggestions.length : 0,
+                  sub: "Community feedback",
+                  icon: MessageSquare,
+                  gradient: "from-violet-600 to-purple-700",
+                  target: "suggestions",
+                },
+              ].map((kpi) => {
+                const KIcon = kpi.icon;
+                return (
+                  <button
+                    key={kpi.label}
+                    type="button"
+                    onClick={() => hasViewPermission(kpi.target) && setActiveSubTab(kpi.target)}
+                    className={`group text-left rounded-2xl bg-gradient-to-br ${kpi.gradient} p-4 text-white shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all cursor-pointer border border-white/15 relative overflow-hidden`}
+                  >
+                    <div className="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-white/10 group-hover:scale-125 transition-transform pointer-events-none" />
+                    <div className="flex items-start justify-between gap-2 relative">
+                      <div>
+                        <div className="text-[10px] font-black uppercase tracking-widest text-white/80">
+                          {kpi.label}
+                        </div>
+                        <div className="text-2xl sm:text-3xl font-black tracking-tight mt-1">
+                          {kpi.value}
+                        </div>
+                        <div className="text-[10px] font-semibold text-white/75 mt-1">
+                          {kpi.sub}
+                        </div>
+                      </div>
+                      <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                        <KIcon size={19} />
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Dynamic Admin Quick Finder & Pinned Favorite Tabs */}
-            <div className="mb-6 p-3.5 rounded-3xl bg-white border border-slate-200/90 shadow-xs space-y-3">
+            <div className="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-3">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-md">
                   <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
