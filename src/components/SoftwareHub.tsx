@@ -651,7 +651,7 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
     visibleFolders.forEach((f) => (counts[f.id] = 0));
     softwareList.forEach((item) => {
       if (filterType !== "all" && getItemType(item) !== filterType) return;
-      const fId = item.folderId || getDefaultFolderForCategory(item.category);
+      const fId = item.folderId !== undefined ? item.folderId : getDefaultFolderForCategory(item.category);
       if (counts[fId] !== undefined) {
         counts[fId] = (counts[fId] || 0) + 1;
       }
@@ -665,7 +665,7 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
     visibleFolders.forEach((f) => (byteMap[f.id] = 0));
     softwareList.forEach((item) => {
       if (filterType !== "all" && getItemType(item) !== filterType) return;
-      const fId = item.folderId || getDefaultFolderForCategory(item.category);
+      const fId = item.folderId !== undefined ? item.folderId : getDefaultFolderForCategory(item.category);
       const b = parseSizeToBytes(item.fileSize);
       byteMap[fId] = (byteMap[fId] || 0) + b;
     });
@@ -696,7 +696,7 @@ export const SoftwareHub: React.FC<SoftwareHubProps> = ({
     return softwareList.filter((item) => {
       // Folder filter
       if (viewMode === "folders" && activeFolderId) {
-        const itemFolder = item.folderId || getDefaultFolderForCategory(item.category);
+        const itemFolder = item.folderId !== undefined ? item.folderId : getDefaultFolderForCategory(item.category);
         if (itemFolder !== activeFolderId) return false;
       }
 
