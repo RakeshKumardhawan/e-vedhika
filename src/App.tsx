@@ -15093,7 +15093,7 @@ function AdminPanel({
               </button>
 
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap shrink-0">
                   <span className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-300/90 hidden sm:inline">
                     E-Vedhika Control Center
                   </span>
@@ -15109,17 +15109,17 @@ function AdminPanel({
                     Live
                   </span>
                 </div>
-                <div className="text-[10px] font-bold text-slate-300/80 uppercase tracking-[0.16em] mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="text-sky-300 font-black">
+                <div className="text-[10px] font-bold text-slate-200 uppercase tracking-[0.14em] mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 [&_span]:!text-slate-200 [&_div]:!text-slate-200 [&_p]:!text-slate-200">
+                  <span className="!text-sky-300 font-black">
                     {String(SYSTEM_UPDATES[0]?.version || "v1.0.9").replace(/^v+/i, "v")}
                   </span>
-                  <span className="text-white/25">•</span>
+                  <span className="!text-white/30">•</span>
                   <ClockWidget />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap shrink-0">
               {isEffectiveAdmin && setCurrentTab && (
                 <button
                   type="button"
@@ -31696,7 +31696,7 @@ function PostDetail({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap shrink-0">
                 {post.submissionType !== 'complaint' && (
                   <>
                     <button
@@ -32270,7 +32270,7 @@ function PostDetail({
                     <FileText size={20} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap shrink-0">
                       <p className="text-xs font-bold text-slate-800 truncate">{att.name || "File Attachment"}</p>
                       {/* File Classification & OLD/NEW Badges */}
                       <div className="flex items-center gap-1 shrink-0">
@@ -33514,7 +33514,7 @@ function PostComments({
             </div>
             <div className="flex-1">
               <div className="flex flex-row justify-between items-center sm:items-baseline mb-2">
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap lg:flex-nowrap shrink-0">
                   <span className="text-[15px] font-black text-primary">
                     <AdminUserTooltip uid={c.uid} userName={c.userName && !String(c.userName).includes("@") ? c.userName : "User"} allUsers={allUsers} isAdmin={isAdmin} />
                   </span>
