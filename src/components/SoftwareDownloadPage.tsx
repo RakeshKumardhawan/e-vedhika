@@ -206,7 +206,7 @@ export const SoftwareDownloadPage: React.FC<SoftwareDownloadPageProps> = ({
   const resolveDownloadFilename = (rec: SoftwareRecord): string => {
     const rawUrl = (rec.downloadUrl || "").split("?")[0];
     const urlPart = rawUrl.split("/").pop() || "";
-    const strippedTimestamp = urlPart.replace(/^\d{10,15}[-_]/, "");
+    const strippedTimestamp = urlPart.replace(/^(?:\d{6,15}[-_])+/g, "");
     let base = strippedTimestamp || (rec.name || "software").trim().replace(/[^a-zA-Z0-9._-]+/g, "_");
     try {
       base = decodeURIComponent(base);
