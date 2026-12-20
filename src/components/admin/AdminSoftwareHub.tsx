@@ -112,7 +112,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
   const [editingItem, setEditingItem] = useState<SoftwareItem | null>(null);
   const [formName, setFormName] = useState("");
   const [formCategory, setFormCategory] = useState<SoftwareItem["category"]>("office");
-  const [formFolderId, setFormFolderId] = useState("folder-office");
+  const [formFolderId, setFormFolderId] = useState("");
   const [formItemType, setFormItemType] = useState<SoftwareItemType>("file");
   const [formFileFormat, setFormFileFormat] = useState("EXE");
   const [formVersion, setFormVersion] = useState("v1.0");
@@ -773,7 +773,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
       setEditingItem(item);
       setFormName(item.name);
       setFormCategory(item.category);
-      setFormFolderId(item.folderId || getDefaultFolderForCategory(item.category));
+      setFormFolderId(item.folderId || "");
       setFormItemType(getItemType(item));
       setFormFileFormat(item.fileFormat || "EXE");
       setFormVersion(item.version);
@@ -787,7 +787,7 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
       setEditingItem(null);
       setFormName("");
       setFormCategory("office");
-      setFormFolderId("folder-office");
+      setFormFolderId("");
       setFormItemType("file");
       setFormFileFormat("EXE");
       setFormVersion("v1.0");
@@ -802,17 +802,30 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
   };
 
   const handleSaveFullSoftware = async () => {
-    if (!formName.trim() || !formUrl.trim()) {
-      if (addToast) addToast("Software name and download/web link are required.", "error");
+    if (!formUrl.trim()) {
+      if (addToast) addToast("Please upload a file or enter a download/web link.", "error");
       return;
+    }
+
+    // Name is optional — auto-derive a clean name from the uploaded file/URL if left blank
+    let resolvedName = formName.trim();
+    if (!resolvedName) {
+      const cleanUrl = formUrl.trim().split("?")[0];
+      const urlFile = cleanUrl.split("/").pop() || "";
+      const stripped = decodeURIComponent(urlFile)
+        .replace(/^(?:\d{6,15}[-_])+/g, "")
+        .replace(/\.[^/.]+$/, "")
+        .replace(/[_-]+/g, " ")
+        .trim();
+      resolvedName = stripped || `Software ${new Date().toLocaleDateString("en-IN")}`;
     }
 
     const docId = editingItem ? editingItem.id : `sw_${Date.now()}`;
     const payload: SoftwareItem = {
       id: docId,
-      name: formName.trim(),
+      name: resolvedName,
       category: formCategory,
-      folderId: formFolderId,
+      folderId: formFolderId || "",
       itemType: formItemType,
       fileFormat: formItemType === "file" ? formFileFormat.toUpperCase() : "URL",
       version: formVersion.trim() || "v1.0",
@@ -831,8 +844,8 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
       if (addToast) {
         addToast(
           editingItem
-            ? `'${formName}' updated in real-time!`
-            : `'${formName}' added successfully!`,
+            ? `'${resolvedName}' updated in real-time!`
+            : `'${resolvedName}' added successfully!`,
           "success"
         );
       }
@@ -910,13 +923,15 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
     }
   };
 
-  // Drag and drop: Move software item to folder
+  // Move software item to any folder — or "" for No Folder (Main Software Hub)
   const handleMoveSoftwareToFolder = async (softwareId: string, targetFolderId: string) => {
     const item = softwareList.find((s) => s.id === softwareId);
-    const targetFolder = folders.find((f) => f.id === targetFolderId);
-    if (!item || !targetFolder) return;
+    if (!item) return;
 
-    if (item.folderId === targetFolderId) return;
+    const targetFolder = targetFolderId ? folders.find((f) => f.id === targetFolderId) : null;
+    if (targetFolderId && !targetFolder) return;
+
+    if ((item.folderId || "") === targetFolderId) return;
 
     try {
       await updateDoc(doc(db, "software_repository", softwareId), {
@@ -924,7 +939,12 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
         updatedAt: new Date().toISOString(),
       });
       if (addToast) {
-        addToast(`Moved '${item.name}' to '${targetFolder.name}' folder!`, "success");
+        addToast(
+          targetFolder
+            ? `Moved '${item.name}' to '${targetFolder.name}' folder!`
+            : `Moved '${item.name}' to Main Hub (No Folder)!`,
+          "success"
+        );
       }
     } catch (err) {
       console.error("Move software error:", err);
@@ -935,17 +955,17 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
   const handleDeleteFolder = async (folderId: string, name: string) => {
     if (
       confirm(
-        `Are you sure you want to delete the folder '${name}'?\n(Files in this folder will be safely moved to General Tools)`
+        `Are you sure you want to delete the folder '${name}'?\n(Files in this folder will stay safely in Main Software Hub with no folder)`
       )
     ) {
       try {
         await deleteDoc(doc(db, "software_folders", folderId));
 
-        // Reassign any items in this folder to general folder
+        // Reassign any items in this folder to Main Hub (no folder required)
         const itemsToMove = softwareList.filter((item) => item.folderId === folderId);
         for (const item of itemsToMove) {
           await updateDoc(doc(db, "software_repository", item.id), {
-            folderId: "folder-office",
+            folderId: "",
           });
         }
 
@@ -1516,7 +1536,20 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
 
                           {/* Actions */}
                           <td className="py-3.5 px-4 text-right">
-                            <div className="flex items-center justify-end gap-1">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <select
+                                value={item.folderId || ""}
+                                onChange={(e) => handleMoveSoftwareToFolder(item.id, e.target.value)}
+                                title="Move software to another folder (or No Folder)"
+                                className="max-w-[140px] px-2 py-1 bg-slate-50 border border-slate-200 hover:border-indigo-300 rounded-lg text-[10px] font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                              >
+                                <option value="">No Folder</option>
+                                {folders.map((f) => (
+                                  <option key={f.id} value={f.id}>
+                                    📁 {f.name}
+                                  </option>
+                                ))}
+                              </select>
                               <button
                                 onClick={() => handleOpenQuickUpdate(item)}
                                 className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
@@ -2306,13 +2339,13 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Software / Tool Name *
+                    Software / Tool Name <span className="text-slate-400 font-medium">(Optional)</span>
                   </label>
                   <input
                     type="text"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder="e.g., Mantra MFS100 RD Service"
+                    placeholder="Leave blank to auto-name from file/link"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-semibold"
                   />
                 </div>
@@ -2332,13 +2365,14 @@ export const AdminSoftwareHub: React.FC<AdminSoftwareHubProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Folder *
+                    Folder <span className="text-slate-400 font-medium">(Optional)</span>
                   </label>
                   <select
                     value={formFolderId}
                     onChange={(e) => setFormFolderId(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   >
+                    <option value="">— No Folder (Main Software Hub)</option>
                     {folders.map((f) => (
                       <option key={f.id} value={f.id}>
                         📁 {f.name}
