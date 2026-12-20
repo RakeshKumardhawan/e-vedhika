@@ -155,13 +155,32 @@ export default async function handler(req: any, res: any) {
     return res.status(401).json({ error: "Invalid or expired admin login token." });
   }
 
-  // Check admin claim or Firestore role
-  let isAdmin = Boolean(decoded.admin || decoded.role === "admin" || decoded.role === "superadmin");
+  // Check admin email allowlist (matching server.ts), custom claims, or Firestore role
+  const ADMIN_EMAILS = new Set([
+    "admin@e-vedhika.in",
+    "rakeshkumardhawan@gmail.com",
+    "rakeshkumardhawan123@gmail.com",
+  ]);
+  const ADMIN_ROLES = new Set([
+    "admin",
+    "superadmin",
+    "super_admin",
+    "system admin",
+    "administrator",
+    "developer",
+  ]);
+
+  const email = String(decoded.email || "").toLowerCase().trim();
+  const claimRole = String(decoded.role || "").toLowerCase().trim();
+  let isAdmin =
+    Boolean(email && ADMIN_EMAILS.has(email) && decoded.email_verified !== false) ||
+    Boolean(decoded.admin === true || decoded.superadmin === true || ADMIN_ROLES.has(claimRole));
+
   if (!isAdmin) {
     try {
       const userSnap = await admin.firestore().collection("users").doc(decoded.uid).get();
-      const role = String(userSnap.data()?.role || "").toLowerCase();
-      if (role === "admin" || role === "superadmin") {
+      const role = String(userSnap.data()?.role || "").toLowerCase().trim();
+      if (ADMIN_ROLES.has(role)) {
         isAdmin = true;
       }
     } catch {
