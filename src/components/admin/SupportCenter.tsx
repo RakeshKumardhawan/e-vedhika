@@ -1059,6 +1059,189 @@ export function SupportCenter({ currentUser, addToast }: SupportCenterProps) {
                     <p className="text-[13px] text-slate-700 leading-relaxed whitespace-pre-wrap font-medium relative z-10 italic bg-white/50 p-4 rounded-2xl border border-white/80">
                       "{selectedTicket.message || selectedTicket.description || selectedTicket.problem || selectedTicket.subject || "No content provided."}"
                     </p>
+
+                    {/* Complete Submission Metadata Grid — zero missing fields */}
+                    {(() => {
+                      const t = selectedTicket;
+                      const phoneVal = t.userPhone || t.phone || t.mobile || "";
+                      const emailVal = t.userEmail || t.email || "";
+                      const trackingVal = t.trackingNumber || t.ticketNumber || t.id || "";
+                      const locationParts = [t.district, t.mandal, t.panchayat || t.village].filter(Boolean);
+                      const roleParts = [t.designation, t.role].filter(Boolean);
+                      const tagsList = Array.isArray(t.tags) ? t.tags.filter(Boolean) : [];
+                      const details: Array<{ label: string; value: string; href?: string }> = [
+                        { label: "Tracking / Ticket ID", value: trackingVal },
+                        { label: "Submitted By", value: t.userName || t.authorName || t.author || "Citizen" },
+                        ...(phoneVal
+                          ? [{ label: "Mobile / Phone", value: phoneVal, href: `tel:${phoneVal}` }]
+                          : []),
+                        ...(emailVal
+                          ? [{ label: "Email", value: emailVal, href: `mailto:${emailVal}` }]
+                          : []),
+                        { label: "Category", value: t.category || "General Support" },
+                        ...(t.priority ? [{ label: "Priority", value: String(t.priority).toUpperCase() }] : []),
+                        ...(roleParts.length ? [{ label: "Designation / Role", value: roleParts.join(" · ") }] : []),
+                        ...(locationParts.length ? [{ label: "Location", value: locationParts.join(" → ") }] : []),
+                        ...(t.websiteName ? [{ label: "Website / Portal", value: t.websiteName }] : []),
+                        ...(t.source ? [{ label: "Source", value: String(t.source).replace(/_/g, " ") }] : []),
+                        ...(t.submissionType ? [{ label: "Type", value: String(t.submissionType).replace(/_/g, " ") }] : []),
+                        ...(t.youtubeUrl ? [{ label: "Reference Link", value: t.youtubeUrl, href: t.youtubeUrl }] : []),
+                      ];
+                      if (t.subject && t.message && t.subject !== t.message) {
+                        details.unshift({ label: "Subject / Title", value: t.subject });
+                      }
+                      const cleanPhone = String(phoneVal).replace(/\D/g, "");
+                      const waHref = cleanPhone.length >= 10
+                        ? `https://wa.me/${cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone}`
+                        : "";
+
+                      return (
+                        <div className="mt-4 rounded-2xl bg-white/85 border border-indigo-100 p-4 space-y-3 relative z-10 shadow-2xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-indigo-800 flex items-center gap-1.5">
+                              <ShieldCheck size={13} className="text-indigo-600" />
+                              Complete Submission Details
+                            </span>
+                            {waHref && (
+                              <a
+                                href={waHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black transition-colors"
+                              >
+                                <Phone size={11} /> WhatsApp User
+                              </a>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            {details.map((d) => (
+                              <div
+                                key={d.label}
+                                className="rounded-xl bg-slate-50/90 border border-slate-200/70 px-3 py-2 min-w-0"
+                              >
+                                <div className="text-[9px] font-black uppercase tracking-wider text-slate-400">
+                                  {d.label}
+                                </div>
+                                {d.href ? (
+                                  <a
+                                    href={d.href}
+                                    target={d.href.startsWith("http") ? "_blank" : undefined}
+                                    rel="noopener noreferrer"
+                                    className="text-xs font-bold text-blue-700 hover:underline break-all"
+                                  >
+                                    {d.value}
+                                  </a>
+                                ) : (
+                                  <div className="text-xs font-bold text-slate-800 break-words">
+                                    {d.value}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+
+                          {tagsList.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                              <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 mr-1">
+                                Tags:
+                              </span>
+                              {tagsList.map((tag: string, i: number) => (
+                                <span
+                                  key={`${tag}-${i}`}
+                                  className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold"
+                                >
+                                  #{tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {/* Attached Screenshot / Media / Files from Citizen Submission */}
+                    {(() => {
+                      const rawAttachments: any[] = [];
+                      if (selectedTicket.mediaUrl && typeof selectedTicket.mediaUrl === "string") {
+                        rawAttachments.push({
+                          url: selectedTicket.mediaUrl,
+                          type: selectedTicket.mediaType || "",
+                          name: selectedTicket.mediaName || "Attached Screenshot / Media",
+                        });
+                      }
+                      if (Array.isArray(selectedTicket.attachments)) {
+                        selectedTicket.attachments.forEach((att: any, idx: number) => {
+                          const url = typeof att === "string" ? att : att?.url || att?.downloadUrl || att?.data || "";
+                          if (!url) return;
+                          if (rawAttachments.some((x) => x.url === url)) return;
+                          rawAttachments.push({
+                            url,
+                            type: typeof att === "object" ? att?.type || att?.mimeType || "" : "",
+                            name: (typeof att === "object" && (att?.name || att?.fileName)) || `Attachment ${idx + 1}`,
+                          });
+                        });
+                      }
+                      if (rawAttachments.length === 0) return null;
+
+                      const isImageAtt = (att: any) =>
+                        String(att.type || "").startsWith("image/") ||
+                        String(att.url || "").startsWith("data:image/") ||
+                        /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(String(att.url || ""));
+
+                      return (
+                        <div className="mt-4 space-y-2.5 relative z-10">
+                          <div className="text-[10px] font-black uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
+                            <Paperclip size={12} />
+                            <span>Attached Evidence ({rawAttachments.length})</span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {rawAttachments.map((att, idx) =>
+                              isImageAtt(att) ? (
+                                <a
+                                  key={idx}
+                                  href={att.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="group/img block rounded-2xl overflow-hidden border border-indigo-200 bg-white shadow-xs hover:shadow-md transition-all"
+                                  title="Click to open full-size screenshot"
+                                >
+                                  <img
+                                    src={att.url}
+                                    alt={att.name}
+                                    className="w-full max-h-64 object-contain bg-slate-950/5 group-hover/img:scale-[1.02] transition-transform"
+                                  />
+                                  <div className="px-3 py-1.5 bg-white border-t border-slate-100 flex items-center justify-between gap-2 text-[10px] font-bold text-slate-600">
+                                    <span className="truncate flex items-center gap-1">
+                                      <ImageIcon size={11} className="text-indigo-500 shrink-0" />
+                                      {att.name}
+                                    </span>
+                                    <span className="text-indigo-600 shrink-0 flex items-center gap-0.5">
+                                      Open <ExternalLink size={10} />
+                                    </span>
+                                  </div>
+                                </a>
+                              ) : (
+                                <a
+                                  key={idx}
+                                  href={att.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  download={att.name}
+                                  className="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-indigo-200 hover:border-indigo-400 text-xs font-bold text-indigo-700 transition-all shadow-xs"
+                                >
+                                  <span className="truncate flex items-center gap-2">
+                                    <Paperclip size={14} className="shrink-0" />
+                                    {att.name}
+                                  </span>
+                                  <ExternalLink size={13} className="shrink-0" />
+                                </a>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

@@ -17,6 +17,7 @@ import ExcelJS from "exceljs";
 import admin from 'firebase-admin';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
+import { registerCentralPortalRoutes } from "./server/centralPortalRoutes";
 
 // Ensure modular firebase-admin methods are accessible on default admin object for backwards compatibility
 if (!(admin as any).firestore) {
@@ -9372,6 +9373,9 @@ app.get('/api/remote-commands', (req, res) => {
   }
 
   if (process.env.NODE_ENV !== "production") {
+  // Mount Central Portal Reports & Payment Register live proxy APIs (/api/central/...)
+  registerCentralPortalRoutes(app);
+
     const hmrPort = 24678 + Math.floor(Math.random() * 10000); // randomize HMR port
     const vite = await createViteServer({
       server: { 

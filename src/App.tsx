@@ -48,6 +48,7 @@ import { EVLogoLoader } from "./components/EVLogoLoader";
 import { RoyalWelcomeHeroCard } from "./components/RoyalWelcomeHeroCard";
 import { UserQuickToolsHub } from "./components/UserQuickToolsHub";
 import { SoftwareDownloadPage } from "./components/SoftwareDownloadPage";
+import { CentralPortalReports } from "./components/CentralPortalReports";
 import { extractDownloadSlugFromPath } from "./utils/softwareSlug";
 import {
   getUsageSummary,
@@ -7702,6 +7703,7 @@ E-Vedhika Support System`;
                     { id: "home", label: "Home", icon: Home, colorTheme: "blue" },
                     { id: "workspace", label: "Mana Panchayath", icon: Building, colorTheme: "blue", hasDropdown: true },
                     { id: "tools", label: "Tools", icon: Wrench, colorTheme: "teal" },
+                    { id: "central_reports", label: "Daily Reports", icon: Landmark, colorTheme: "indigo" },
                     { id: "priority_services", label: "Priority Services", icon: Target, colorTheme: "blue", hasDropdown: true },
                     { id: "ubd_tracker", label: "UBD Tool Tracker", icon: Megaphone, colorTheme: "purple" },
                     { id: "suggestions", label: "Public Suggestions & Feedback", icon: MessageSquare, colorTheme: "pink" },
@@ -7778,7 +7780,7 @@ E-Vedhika Support System`;
                           onClick={(e) => {
                             const f = featureFlags?.tabs?.[item.id];
                             const isDynamicFree = f ? f.accessMode === "free" : false;
-                            const freeNavIds = new Set(["home", "online_portal", "workspace", "tools", "priority_services", "feedback"]);
+                            const freeNavIds = new Set(["home", "online_portal", "workspace", "tools", "central_reports", "priority_services", "feedback"]);
                             if ((!user || user.isAnonymous) && !isDynamicFree && !freeNavIds.has(item.id)) {
                               e.preventDefault();
                               requireLoginAlert(
@@ -8211,7 +8213,7 @@ E-Vedhika Support System`;
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 bg-black/40 z-[1050]"
+            className="fixed inset-0 bg-black/40 z-[1050] lg:hidden"
           />
         )}
       </AnimatePresence>
@@ -8453,6 +8455,7 @@ E-Vedhika Support System`;
                   { id: "home", label: "Home", icon: Home },
                   { id: "workspace", label: "Mana Panchayath", icon: Building },
                   { id: "tools", label: "Tools", icon: Wrench },
+                  { id: "central_reports", label: "Daily Reports", icon: Landmark },
                   { id: "priority_services", label: "Priority Services", icon: Target },
                   { id: "directlinks", label: "Direct Link", icon: Megaphone },
                   { id: "suggestions", label: "Public Suggestions & Feedback", icon: MessageSquare },
@@ -8485,7 +8488,7 @@ E-Vedhika Support System`;
                     onClick={() => {
                       const f = featureFlags?.tabs?.[item.id];
                       const isDynamicFree = f ? f.accessMode === "free" : false;
-                      const freeSidebarIds = new Set(["home", "online_portal", "workspace", "tools", "priority_services", "feedback"]);
+                      const freeSidebarIds = new Set(["home", "online_portal", "workspace", "tools", "central_reports", "priority_services", "feedback"]);
                       if ((!user || user.isAnonymous) && !isDynamicFree && !freeSidebarIds.has(item.id)) {
                         setSidebarOpen(false);
                         requireLoginAlert(
@@ -10733,6 +10736,18 @@ E-Vedhika Support System`;
                         navigate("/");
                       }}
                     />
+                  </motion.div>
+                )}
+
+                {currentTab === "central_reports" && (
+                  <motion.div
+                    key="central_reports"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="w-full space-y-4"
+                  >
+                    <CentralPortalReports />
                   </motion.div>
                 )}
 
@@ -14708,7 +14723,8 @@ function AdminPanel({
     const s = rawStatus.toLowerCase().trim();
     if (s === "new" || s === "open") return "new";
     if (s === "in-progress" || s === "inprogress" || s === "in progress" || s === "processing") return "in-progress";
-    if (s === "pending" || s === "private_support" || s === "sent to support" || s === "escalated" || s === "sent-to-support") return "pending";
+    if (s === "pending") return "pending";
+    if (s === "private_support" || s === "sent to support" || s === "sent to support team" || s === "escalated" || s === "sent-to-support") return "sent-to-support";
     if (s === "approved" || s === "visible") return "approved";
     if (s === "resolved" || s === "solved") return "resolved";
     if (s === "deleted" || s === "trash") return "deleted";
@@ -14716,6 +14732,29 @@ function AdminPanel({
     return s;
   };
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
+  const [userRoleFilter, setUserRoleFilter] = useState<string>("all");
+  const [userDistrictFilter, setUserDistrictFilter] = useState<string>("all");
+  const [userSortBy, setUserSortBy] = useState<"newest" | "visits" | "name" | "active">("newest");
+  const [userJoinDateFilter, setUserJoinDateFilter] = useState<string>("all");
+
+  const getUserJoinDateKey = (u: any): string => {
+    const raw = u?.createdAt || u?.joinedAt || u?.time;
+    if (!raw) return "";
+    let ms = 0;
+    if (typeof raw === "number") {
+      ms = raw > 1e12 ? raw : raw * 1000;
+    } else if (typeof raw === "object" && typeof raw.seconds === "number") {
+      ms = raw.seconds * 1000;
+    } else {
+      ms = Date.parse(String(raw)) || 0;
+    }
+    if (!ms || Number.isNaN(ms)) return "";
+    const d = new Date(ms);
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const yyyy = d.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  };
   const [allProblems, setAllProblems] = useState<ProblemReport[]>([]);
   const [logs, setLogs] = useState<any[]>([]);
   const [permissionError, setPermissionError] = useState<string | null>(null);
@@ -15163,7 +15202,7 @@ function AdminPanel({
                   <span className="hidden xl:inline">Portal</span>
                 </button>
               )}
-              <div className="hidden xl:flex items-center gap-2.5 pl-3 ml-1 border-l border-white/15">
+              <div className="hidden 2xl:flex items-center gap-2.5 pl-3 ml-1 border-l border-white/15 shrink-0">
                 <div className="text-right">
                   <p className="text-[9px] font-black text-blue-300 uppercase tracking-widest leading-none mb-0.5">
                     {isEditorMode ? "Editor" : isDevEmail ? "Developer" : "Root Admin"}
@@ -15180,7 +15219,7 @@ function AdminPanel({
           </div>
 
           {/* Pro Horizontal Power-Navigation Dock */}
-          <div className="px-4 md:px-6 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-white/10 pt-2">
+          <div className="px-4 md:px-5 pb-2.5 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2">
             {[
               { id: "dash", label: "Overview", icon: LayoutDashboard },
               { id: "reports", label: "Posts & Reports", icon: FileText },
@@ -15201,13 +15240,13 @@ function AdminPanel({
                     key={nav.id}
                     type="button"
                     onClick={() => setActiveSubTab(nav.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 border ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 border ${
                       active
                         ? "bg-white text-[#0b1f3f] border-white shadow-md"
                         : "bg-white/5 hover:bg-white/15 text-slate-200 border-white/10 hover:text-white"
                     }`}
                   >
-                    <Icon size={13} className={active ? "text-blue-600" : "text-blue-300/80"} />
+                    <Icon size={12} className={active ? "text-blue-600" : "text-blue-300/80"} />
                     <span>{nav.label}</span>
                   </button>
                 );
@@ -15235,7 +15274,10 @@ function AdminPanel({
             </div>
           </div>
         ) : (
-          <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto w-full space-y-5">
+          <div className="p-3 sm:p-5 lg:p-6 w-full max-w-full space-y-5">
+            {/* Show Executive KPI Cards & Quick Finder ONLY on Overview/Dashboard — keep every other section pure & focused */}
+            {["dash", "overview", "super_admin"].includes(activeSubTab) && (
+            <>
             {/* Live Executive KPI Telemetry Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {[
@@ -15249,18 +15291,33 @@ function AdminPanel({
                 },
                 {
                   label: "Published Posts",
-                  value: Array.isArray(rawPosts) ? rawPosts.filter((p: any) => p.status !== "Deleted").length : 0,
-                  sub: "Live portal updates",
+                  value: Array.isArray(rawPosts)
+                    ? rawPosts.filter(
+                        (p: any) =>
+                          Boolean(p?.isAdminPost || String(p?.userName || "").toLowerCase() === "admin") &&
+                          p?.submissionType !== "complaint" &&
+                          String(p?.status || "").toLowerCase() !== "deleted"
+                      ).length
+                    : 0,
+                  sub: "Admin published posts",
                   icon: FileText,
                   gradient: "from-emerald-600 to-teal-700",
                   target: "reports",
                 },
                 {
                   label: "Open Problems",
-                  value: Array.isArray(allProblems)
-                    ? allProblems.filter((p: any) => (p.status || "").toLowerCase() !== "solved" && (p.status || "").toLowerCase() !== "deleted").length
-                    : 0,
-                  sub: "Needs resolution",
+                  value:
+                    (Array.isArray(allProblems)
+                      ? allProblems.filter((p: any) => !["solved", "resolved", "deleted", "sent-to-support"].includes(normalizeReportStatus(p.status))).length
+                      : 0) +
+                    (Array.isArray(rawPosts)
+                      ? rawPosts.filter(
+                          (p: any) =>
+                            !(Boolean(p?.isAdminPost || String(p?.userName || "").toLowerCase() === "admin") && p?.submissionType !== "complaint") &&
+                            !["solved", "resolved", "deleted", "sent-to-support"].includes(normalizeReportStatus(p.status))
+                        ).length
+                      : 0),
+                  sub: "Citizen issues & requests",
                   icon: AlertCircle,
                   gradient: "from-amber-500 to-orange-600",
                   target: "reports",
@@ -15306,8 +15363,8 @@ function AdminPanel({
 
             {/* Dynamic Admin Quick Finder & Pinned Favorite Tabs */}
             <div className="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-sm space-y-3">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div className="relative flex-1 max-w-md">
+              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+                <div className="relative w-full xl:max-w-sm min-w-[240px]">
                   <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
@@ -15396,6 +15453,8 @@ function AdminPanel({
                 </div>
               </div>
             </div>
+            </>
+            )}
 
             <DynamicSection id="admin_dashboard_html" />
             {["settings", "ads", "code_manager", "ai", "cloud_dns"].includes(activeSubTab) && (
@@ -15489,21 +15548,47 @@ function AdminPanel({
                 {activeSubTab === "reports" && (
                   <div className="flex bg-slate-100 p-1.5 rounded-2xl w-fit border border-slate-200 mb-6">
                     {["posts", "issues"].map((type) => {
-                      const pendingCount = type === "posts" 
-                        ? posts.filter((p) => (p.status || "").toLowerCase() === "pending").length 
-                        : allProblems.filter((p) => (p.status || "").toLowerCase() === "pending" || (p.status || "").toLowerCase() === "new").length;
+                      const isAdminOnlyPost = (p: any) =>
+                        Boolean(p?.isAdminPost || String(p?.userName || "").toLowerCase() === "admin") &&
+                        p?.submissionType !== "complaint";
+                      const citizenIssuesAll = [
+                        ...allProblems,
+                        ...posts.filter((p: any) => !isAdminOnlyPost(p)),
+                      ];
+                      const activeCount =
+                        type === "posts"
+                          ? posts.filter(isAdminOnlyPost).filter((p: any) => normalizeReportStatus(p.status) !== "deleted").length
+                          : citizenIssuesAll.filter((p: any) => !["deleted", "sent-to-support"].includes(normalizeReportStatus(p.status))).length;
+                      const pendingCount =
+                        type === "posts"
+                          ? posts.filter(isAdminOnlyPost).filter((p: any) => normalizeReportStatus(p.status) === "pending").length
+                          : citizenIssuesAll.filter((p: any) => {
+                              const s = normalizeReportStatus(p.status);
+                              return s === "pending" || s === "new";
+                            }).length;
 
                       return (
                         <button
                           aria-label={type}
                           key={type}
                           onClick={() => setReportsType(type as any)}
-                          className={`px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${reportsType === type ? "bg-white text-blue-600 shadow-sm scale-105" : "text-slate-500 hover:text-slate-700"}`}
+                          className={`px-6 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 cursor-pointer ${reportsType === type ? "bg-white text-blue-600 shadow-sm scale-105" : "text-slate-500 hover:text-slate-700"}`}
                         >
-                          <span>{type === "posts" ? " Community Posts" : "⚠️ Citizen Issues"}</span>
-                          {pendingCount > 0 && (
-                            <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white animate-pulse">
-                              {pendingCount} Pending
+                          <span>{type === "posts" ? "Community Posts" : "⚠️ Citizen Issues"}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black min-w-[22px] text-center ${
+                              type === "issues" && pendingCount > 0
+                                ? "bg-rose-500 text-white animate-pulse shadow-sm"
+                                : reportsType === type
+                                  ? "bg-blue-100 text-blue-700"
+                                  : "bg-slate-200 text-slate-600"
+                            }`}
+                          >
+                            {type === "issues" && pendingCount > 0 ? pendingCount : activeCount}
+                          </span>
+                          {type === "issues" && pendingCount > 0 && (
+                            <span className="text-[9px] font-black text-rose-600 uppercase tracking-wider">
+                              New
                             </span>
                           )}
                         </button>
@@ -15565,7 +15650,7 @@ function AdminPanel({
                             : suggestions;
                         const count = rawList.filter((item: any) => {
                           const s = normalizeReportStatus(item.status);
-                          if (f === "All") return s !== "deleted";
+                          if (f === "All") return s !== "deleted" && !(reportsType === "issues" && s === "sent-to-support");
                           return s === f.toLowerCase();
                         }).length;
 
@@ -15762,12 +15847,15 @@ function AdminPanel({
                           p?.submissionType !== "complaint";
                         const filteredItems = (activeSubTab === "reports"
                           ? reportsType === "posts"
-                            ? posts.filter(isAdminOnlyPost)
-                            : [...allProblems, ...posts.filter((p: any) => !isAdminOnlyPost(p))]
-                          : suggestions
+                            ? posts.filter(isAdminOnlyPost).map((p: any) => ({ ...p, _sourceCol: "posts" }))
+                            : [
+                                ...allProblems.map((p: any) => ({ ...p, _sourceCol: "problems" })),
+                                ...posts.filter((p: any) => !isAdminOnlyPost(p)).map((p: any) => ({ ...p, _sourceCol: "posts" })),
+                              ]
+                          : suggestions.map((s: any) => ({ ...s, _sourceCol: "suggestions" }))
                         ).filter((item) => {
                           const s = normalizeReportStatus(item.status);
-                          if (reportsFilter === "All") return s !== "deleted";
+                          if (reportsFilter === "All") return s !== "deleted" && !(activeSubTab === "reports" && reportsType === "issues" && s === "sent-to-support");
                           return s === reportsFilter.toLowerCase();
                         });
 
@@ -16108,14 +16196,38 @@ function AdminPanel({
                                       }
                                     try {
                                       const col =
-                                        activeSubTab === "reports"
+                                        item?._sourceCol ||
+                                        (activeSubTab === "reports"
                                           ? reportsType === "posts"
                                             ? "posts"
                                             : "problems"
-                                          : "suggestions";
+                                          : "suggestions");
                                       const val = e.target.value;
+                                      if (val === "sent-to-support") {
+                                        // Move item straight out of Citizen Issues into /admin/support (support_tickets)
+                                        await escalatePostToSupportTicket({
+                                          post: item,
+                                          isAdmin,
+                                          addToast,
+                                          onSuccess: async (ticketId) => {
+                                            await updateDoc(doc(db, col, item.id), {
+                                              status: "Sent to Support",
+                                              supportTicketId: ticketId,
+                                            }).catch(() => {});
+                                            if (col === "posts") {
+                                              setPosts((prev) =>
+                                                prev.map((p) =>
+                                                  p.id === item.id
+                                                    ? { ...p, status: "Sent to Support", supportTicketId: ticketId }
+                                                    : p
+                                                )
+                                              );
+                                            }
+                                          },
+                                        });
+                                        return;
+                                      }
                                       let newStatus = val === "in-progress" ? "In-Progress" : val.charAt(0).toUpperCase() + val.slice(1);
-                                      if (val === "sent-to-support") newStatus = "Sent to Support";
                                       
                                       await updateDoc(doc(db, col, item.id), {
                                         status: newStatus,
@@ -16264,11 +16376,12 @@ function AdminPanel({
                                         if (res.isConfirmed) {
                                           try {
                                             const col =
-                                              activeSubTab === "reports"
+                                              item?._sourceCol ||
+                                              (activeSubTab === "reports"
                                                 ? reportsType === "posts"
                                                   ? "posts"
                                                   : "problems"
-                                                : "suggestions";
+                                                : "suggestions");
                                             await deleteDoc(
                                               doc(db, col, item.id),
                                             );
@@ -16299,11 +16412,12 @@ function AdminPanel({
                                       if (res.isConfirmed) {
                                         try {
                                           const col =
-                                            activeSubTab === "reports"
+                                            item?._sourceCol ||
+                                            (activeSubTab === "reports"
                                               ? reportsType === "posts"
                                                 ? "posts"
                                                 : "problems"
-                                              : "suggestions";
+                                              : "suggestions");
                                           await updateDoc(
                                             doc(db, col, item.id),
                                             {
@@ -16342,32 +16456,21 @@ function AdminPanel({
               </div>
             )}
             {activeSubTab === "users" && (
-              <div className="space-y-12 pb-20">
-                <div className="pt-8 text-left">
-                  <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 p-6 bg-white rounded-[32px] shadow-sm border border-slate-100">
-                    <div>
-                      <h3 className="text-2xl font-black text-slate-800 flex items-center gap-3">
-                         Access Control
-                      </h3>
-                      <p className="text-sm font-bold text-slate-500 mt-1">
-                        Manage user roles, visibility and suspensions.
-                      </p>
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                      <div className="relative">
-                        <Search
-                          className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                          size={16}
-                        />
-                        <input
-                          type="text"
-                          placeholder="Search by name, email, role..."
-                          value={userSearchTerm}
-                          onChange={(e) => setUserSearchTerm(e.target.value)}
-                          className="pl-9 pr-4 py-2.5 rounded-2xl text-xs border border-slate-200 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 w-full sm:w-64"
-                        />
+              <div className="space-y-6 pb-20">
+                <div className="pt-2 text-left space-y-4">
+                  <div className="p-5 sm:p-6 bg-white rounded-3xl shadow-sm border border-slate-200/80 space-y-4">
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div>
+                        <h3 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2.5">
+                          <Users size={22} className="text-blue-600" />
+                          <span>Access Control</span>
+                        </h3>
+                        <p className="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5">
+                          Manage user roles, visibility, districts and suspensions.
+                        </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3">
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           aria-label="Export Data"
                           onClick={async () => {
@@ -16395,28 +16498,28 @@ function AdminPanel({
                             XLSX.writeFile(wb, "users_export.xlsx");
                             addToast("Export complete.");
                           }}
-                          className="px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border bg-green-50 border-green-100 text-green-700 hover:bg-green-600 hover:text-white flex items-center gap-2 shadow-sm"
+                          className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border bg-green-50 border-green-200 text-green-700 hover:bg-green-600 hover:text-white flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
                         >
-                          <Download size={14} /> Export XLS
+                          <Download size={13} /> Export XLS
                         </button>
                         <button
                           aria-label="All Users"
                           onClick={() => setUsersFilter("All")}
-                          className={`px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${usersFilter === "All" ? "bg-primary border-primary text-white shadow-lg shadow-primary/20 scale-105" : "bg-slate-50 border-slate-100 text-slate-500 hover:bg-slate-100"}`}
+                          className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer ${usersFilter === "All" ? "bg-primary border-primary text-white shadow-sm" : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"}`}
                         >
                           All Users
                         </button>
                         <button
                           aria-label="Online Users Only"
                           onClick={() => setUsersFilter("Online")}
-                          className={`px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${usersFilter === "Online" ? "bg-emerald-600 border-emerald-600 text-white shadow-lg shadow-emerald-600/20 scale-105" : "bg-emerald-50 border-emerald-100 text-emerald-700 hover:bg-emerald-100"}`}
+                          className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer ${usersFilter === "Online" ? "bg-emerald-600 border-emerald-600 text-white shadow-sm" : "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"}`}
                         >
                           🟢 Online Only
                         </button>
                         <button
                           aria-label="Deleted Users"
                           onClick={() => setUsersFilter("Deleted")}
-                          className={`px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${usersFilter === "Deleted" ? "bg-red-500 border-red-500 text-white shadow-lg shadow-red-500/20 scale-105" : "bg-rose-50 border-rose-100 text-rose-500 hover:bg-rose-100 hover:border-rose-200"}`}
+                          className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border whitespace-nowrap cursor-pointer ${usersFilter === "Deleted" ? "bg-red-500 border-red-500 text-white shadow-sm" : "bg-rose-50 border-rose-200 text-rose-600 hover:bg-rose-100"}`}
                         >
                           Deleted (Trash)
                         </button>
@@ -16451,13 +16554,224 @@ function AdminPanel({
                                 }
                               }
                             }}
-                            className="px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border bg-red-50 border-red-100 text-red-600 hover:bg-red-600 hover:text-white flex items-center gap-2 shadow-sm"
+                            className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border bg-red-50 border-red-200 text-red-600 hover:bg-red-600 hover:text-white flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer"
                           >
-                            <Trash2 size={14} /> Empty Trash
+                            <Trash2 size={13} /> Empty Trash
                           </button>
                         )}
                       </div>
                     </div>
+
+                    {/* Smart Filter Toolbar: Search + Role + District + Sort + Reset */}
+                    {(() => {
+                      const availableRoles: string[] = Array.from(
+                        new Set<string>(
+                          users
+                            .map((u: any) => String(u.role || "user").trim().toLowerCase())
+                            .filter((r: string) => r && r !== "deleted")
+                        )
+                      ).sort();
+                      const availableDistricts: string[] = Array.from(
+                        new Set<string>(
+                          users
+                            .map((u: any) => String(u.district || "").trim())
+                            .filter(Boolean)
+                        )
+                      ).sort();
+                      const hasActiveFilters =
+                        Boolean(userSearchTerm) ||
+                        userRoleFilter !== "all" ||
+                        userDistrictFilter !== "all" ||
+                        userJoinDateFilter !== "all" ||
+                        userSortBy !== "newest";
+
+                      // Build Daily Joined Users count summary (e.g., 20.12.2026 -> 2 members)
+                      const dailyMap = new Map<string, { count: number; sortMs: number }>();
+                      users
+                        .filter((u: any) => !u.isDeleted && u.role !== "deleted")
+                        .forEach((u: any) => {
+                          const key = getUserJoinDateKey(u);
+                          if (!key) return;
+                          const [dd, mm, yyyy] = key.split(".").map(Number);
+                          const sortMs = new Date(yyyy, (mm || 1) - 1, dd || 1).getTime();
+                          const prev = dailyMap.get(key);
+                          if (prev) prev.count += 1;
+                          else dailyMap.set(key, { count: 1, sortMs });
+                        });
+                      const dailyJoinedList = Array.from(dailyMap.entries())
+                        .map(([dateKey, meta]) => ({ dateKey, count: meta.count, sortMs: meta.sortMs }))
+                        .sort((a, b) => b.sortMs - a.sortMs);
+                      const todayObj = new Date();
+                      const todayKey = `${String(todayObj.getDate()).padStart(2, "0")}.${String(todayObj.getMonth() + 1).padStart(2, "0")}.${todayObj.getFullYear()}`;
+                      const todayCount = dailyMap.get(todayKey)?.count || 0;
+
+                      return (
+                        <div className="space-y-3">
+                        <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+                          <div className="relative lg:col-span-4">
+                            <Search
+                              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+                              size={15}
+                            />
+                            <input
+                              type="text"
+                              placeholder="Search name, email, phone, role..."
+                              value={userSearchTerm}
+                              onChange={(e) => setUserSearchTerm(e.target.value)}
+                              className="w-full mb-0 pl-9 pr-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500"
+                            />
+                          </div>
+
+                          <div className="lg:col-span-2">
+                            <select
+                              value={userRoleFilter}
+                              onChange={(e) => setUserRoleFilter(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer"
+                            >
+                              <option value="all">All Roles</option>
+                              {availableRoles.map((r) => (
+                                <option key={r} value={r}>
+                                  Role: {r.toUpperCase()}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="lg:col-span-3">
+                            <select
+                              value={userDistrictFilter}
+                              onChange={(e) => setUserDistrictFilter(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer"
+                            >
+                              <option value="all">All Districts ({availableDistricts.length})</option>
+                              {availableDistricts.map((d) => (
+                                <option key={d} value={d}>
+                                  {d}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="lg:col-span-2">
+                            <select
+                              value={userSortBy}
+                              onChange={(e) => setUserSortBy(e.target.value as any)}
+                              className="w-full px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer"
+                            >
+                              <option value="newest">Sort: Newest</option>
+                              <option value="visits">Sort: Most Visits</option>
+                              <option value="name">Sort: Name A–Z</option>
+                              <option value="active">Sort: Last Active</option>
+                            </select>
+                          </div>
+
+                          <div className="lg:col-span-1 flex justify-end">
+                            <button
+                              type="button"
+                              disabled={!hasActiveFilters}
+                              onClick={() => {
+                                setUserSearchTerm("");
+                                setUserRoleFilter("all");
+                                setUserDistrictFilter("all");
+                                setUserJoinDateFilter("all");
+                                setUserSortBy("newest");
+                              }}
+                              className="w-full px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-600 cursor-pointer"
+                              title="Reset all filters"
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Daily Joined Users Count Pills (click any date to view those members) */}
+                        <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wider text-slate-700">
+                              <Clock size={13} className="text-blue-600" />
+                              <span>Daily Joined Users</span>
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-black">
+                                Today ({todayKey}): {todayCount} Joined
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {userJoinDateFilter !== "all" && (
+                                <button
+                                  type="button"
+                                  onClick={() => setUserJoinDateFilter("all")}
+                                  className="text-[10px] font-black text-rose-600 hover:underline cursor-pointer"
+                                >
+                                  Clear Date ({userJoinDateFilter})
+                                </button>
+                              )}
+                              <input
+                                type="date"
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  if (!v) {
+                                    setUserJoinDateFilter("all");
+                                    return;
+                                  }
+                                  const [yyyy, mm, dd] = v.split("-");
+                                  setUserJoinDateFilter(`${dd}.${mm}.${yyyy}`);
+                                }}
+                                title="Pick any date to see users who joined that day"
+                                className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[10px] font-bold text-slate-700 cursor-pointer"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setUserJoinDateFilter("all")}
+                              className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black border transition-all cursor-pointer ${
+                                userJoinDateFilter === "all"
+                                  ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                                  : "bg-white text-slate-600 border-slate-200 hover:border-blue-300"
+                              }`}
+                            >
+                              All Dates
+                            </button>
+                            {dailyJoinedList.slice(0, 12).map((d) => {
+                              const isSelected = userJoinDateFilter === d.dateKey;
+                              const isToday = d.dateKey === todayKey;
+                              return (
+                                <button
+                                  key={d.dateKey}
+                                  type="button"
+                                  onClick={() =>
+                                    setUserJoinDateFilter(isSelected ? "all" : d.dateKey)
+                                  }
+                                  className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border flex items-center gap-1.5 transition-all cursor-pointer ${
+                                    isSelected
+                                      ? "bg-blue-600 text-white border-blue-600 shadow-sm scale-[1.03]"
+                                      : isToday
+                                        ? "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100"
+                                        : "bg-white text-slate-700 border-slate-200 hover:border-blue-400 hover:bg-blue-50"
+                                  }`}
+                                  title={`Click to view all ${d.count} member(s) who joined on ${d.dateKey}`}
+                                >
+                                  <span className="font-mono font-extrabold">{d.dateKey}</span>
+                                  <span
+                                    className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${
+                                      isSelected
+                                        ? "bg-white/25 text-white"
+                                        : isToday
+                                          ? "bg-emerald-600 text-white"
+                                          : "bg-blue-100 text-blue-700"
+                                    }`}
+                                  >
+                                    {d.count} Joined
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {users
@@ -16477,6 +16791,15 @@ function AdminPanel({
                         } else {
                           if (isDeletedUser) return false;
                         }
+                        if (userRoleFilter !== "all" && String(u.role || "user").trim().toLowerCase() !== userRoleFilter) {
+                          return false;
+                        }
+                        if (userDistrictFilter !== "all" && String(u.district || "").trim() !== userDistrictFilter) {
+                          return false;
+                        }
+                        if (userJoinDateFilter !== "all" && getUserJoinDateKey(u) !== userJoinDateFilter) {
+                          return false;
+                        }
                         if (!userSearchTerm) return true;
                         const term = userSearchTerm.toLowerCase();
                         return (
@@ -16487,10 +16810,20 @@ function AdminPanel({
                           (u.email || "").toLowerCase().includes(term) ||
                           (u.mobile || u.phone || "").toLowerCase().includes(term) ||
                           (u.role || "").toLowerCase().includes(term) ||
+                          (u.district || "").toLowerCase().includes(term) ||
+                          (u.mandal || "").toLowerCase().includes(term) ||
                           (u.id || "").toLowerCase().includes(term)
                         );
                       })
-                      .sort((a, b) => (b.time || 0) - (a.time || 0))
+                      .sort((a: any, b: any) => {
+                        if (userSortBy === "visits") return (Number(b.loginCount || 0) - Number(a.loginCount || 0));
+                        if (userSortBy === "name") return String(a.name || a.email || "").localeCompare(String(b.name || b.email || ""));
+                        if (userSortBy === "active") {
+                          const toMs = (x: any) => typeof x === "number" ? (x > 1e12 ? x : x * 1000) : (Date.parse(String(x || "")) || 0);
+                          return toMs(b.lastActive || b.lastSeen || b.updatedAt) - toMs(a.lastActive || a.lastSeen || a.updatedAt);
+                        }
+                        return (b.time || 0) - (a.time || 0);
+                      })
                       .slice(0, visibleUsersCount)
                       .map((u) => (
                         <div
@@ -24494,6 +24827,13 @@ function DSRAnalyzer({
               title="Meeting / Training"
             >
               <StatCard label="MEET/TRAIN" val={grandTotal.meetingTraining} color="cyan" />
+            </button>
+            <button
+              onClick={() => setActiveFilter(activeFilter === "leave" ? null : "leave")}
+              className={`text-left w-full transition-transform active:scale-95 ${activeFilter === "leave" ? "ring-2 ring-amber-500 ring-offset-2 rounded-2xl" : ""}`}
+              title="On Leave"
+            >
+              <StatCard label="ON LEAVE" val={grandTotal.leaveToday} color="amber" />
             </button>
             <button
               onClick={() => setActiveFilter(activeFilter === "notReported" ? null : "notReported")}

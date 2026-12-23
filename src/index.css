@@ -491,6 +491,27 @@ header {
   box-shadow: 0 20px 60px rgba(0,0,0,0.12), 0 8px 24px rgba(0,0,0,0.06);
 }
 
+/* Desktop & Laptop: Dock sidebar cleanly side-by-side with zero content overlap */
+@media (min-width: 1024px) {
+  .main-layout.sidebar-open .sidebar {
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    height: 100vh;
+    width: 268px;
+    min-width: 268px;
+    flex-shrink: 0;
+    border-radius: 0;
+    box-shadow: none;
+    border-right: 1px solid #e2e8f0;
+    z-index: 40;
+  }
+  .main-layout.sidebar-open .sidebar .sidebar-inner {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
 @media (max-width: 1023px) {
   .main-layout.sidebar-open .sidebar {
     width: 280px;

@@ -29,7 +29,7 @@ export const DsrTables: React.FC<DsrTablesProps> = ({
   onSelectMandal,
 }) => {
   const [activeReportTab, setActiveReportTab] = useState<
-    "status_summary" | "leave_meetings" | "pending_gps" | "all_combined"
+    "status_summary" | "meetings_only" | "leaves_only" | "pending_gps" | "all_combined"
   >("status_summary");
 
   const [expandedMandals, setExpandedMandals] = useState<Record<string, boolean>>({});
@@ -40,21 +40,39 @@ export const DsrTables: React.FC<DsrTablesProps> = ({
     }));
   };
 
-  // Filter for Meeting/Training/Leave records (Image 1)
-  const leaveMeetingRecords = useMemo(() => {
+  // Separate On Leave records from Meeting / Training records
+  const isRowOnLeave = (r: any) =>
+    Boolean(
+      r.isLeave ||
+        r.leaveToday > 0 ||
+        (r.attStatus && r.attStatus.toLowerCase().includes("leave")) ||
+        (r.rawAttStatus && r.rawAttStatus.toLowerCase().includes("leave"))
+    );
+
+  const leaveRecords = useMemo(() => {
+    return data.filter((r) => isRowOnLeave(r));
+  }, [data]);
+
+  const meetingTrainingRecords = useMemo(() => {
     return data.filter(
       (r) =>
-        r.leaveToday > 0 ||
-        r.meetingTraining > 0 ||
-        r.isLeave ||
-        r.isMeeting ||
-        r.isTraining ||
-        (r.attStatus &&
-          (r.attStatus.toLowerCase().includes("leave") ||
-            r.attStatus.toLowerCase().includes("meeting") ||
-            r.attStatus.toLowerCase().includes("training")))
+        !isRowOnLeave(r) &&
+        (r.meetingTraining > 0 ||
+          r.isMeeting ||
+          r.isTraining ||
+          (r.attStatus &&
+            (r.attStatus.toLowerCase().includes("meeting") ||
+              r.attStatus.toLowerCase().includes("training"))) ||
+          (r.rawAttStatus &&
+            (r.rawAttStatus.toLowerCase().includes("meeting") ||
+              r.rawAttStatus.toLowerCase().includes("training"))))
     );
   }, [data]);
+
+  // Combined list kept for backward-compatible exports
+  const leaveMeetingRecords = useMemo(() => {
+    return [...meetingTrainingRecords, ...leaveRecords];
+  }, [meetingTrainingRecords, leaveRecords]);
 
   // Filter for Not Reported Mandals & GPs (Image 3 Table 1)
   const notReportedMandals = useMemo(() => {
@@ -876,6 +894,132 @@ export const DsrTables: React.FC<DsrTablesProps> = ({
     );
   };
 
+  // Helper to copy or export a subset (Meeting/Training OR On Leave) cleanly
+  const copySubsetTable = (title: string, rows: any[], fallbackLabel: string) => {
+    const lines = [title, "S.NO\tMandal Name\tPanchayat Name\tReporting Date\tAttendance Status\tAttendance Time"];
+    rows.forEach((r, idx) => {
+      const statusText = r.rawAttStatus || fallbackLabel;
+      lines.push(`${idx + 1}\t${r.mandal}\t${r.gp}\t${r.reportingDate || reportDate}\t${statusText}\t${r.attTime && r.attTime !== "-" ? r.attTime : "-"}`);
+    });
+    navigator.clipboard.writeText(lines.join("\n"));
+    addToast(`${title} copied to clipboard!`);
+  };
+
+  const downloadSubsetExcel = (title: string, rows: any[], fallbackLabel: string, filePrefix: string) => {
+    const aoa: any[][] = [
+      [title],
+      ["S.NO", "Mandal Name", "Panchayat Name", "Reporting Date", "Attendance Status", "Attendance Time"],
+    ];
+    rows.forEach((r, idx) => {
+      const statusText = r.rawAttStatus || fallbackLabel;
+      aoa.push([idx + 1, r.mandal, r.gp, r.reportingDate || reportDate, statusText, r.attTime && r.attTime !== "-" ? r.attTime : "-"]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Report");
+    XLSX.writeFile(wb, `${filePrefix}_${reportDate}.xlsx`);
+    addToast(`${filePrefix} Excel file is downloading...`);
+  };
+
+  const renderStatusSubsetTable = (
+    rows: any[],
+    heading: string,
+    emptyText: string,
+    accentClass: string,
+    headerBg: string,
+    fallbackLabel: string,
+    filePrefix: string
+  ) => (
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-lg overflow-hidden space-y-3 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className={`w-1.5 h-6 rounded-sm ${accentClass}`}></div>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+            {heading} ({rows.length})
+          </h3>
+          <span className="bg-[#FEF3C7] text-[#92400E] px-2.5 py-0.5 rounded text-xs font-semibold border border-[#FDE68A]">
+            {fullTimestamp}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => copySubsetTable(`${heading} ${fullTimestamp}`, rows, fallbackLabel)}
+            className="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border border-slate-300 transition-all active:scale-95 cursor-pointer"
+          >
+            <Copy size={13} /> Copy Table
+          </button>
+          <button
+            onClick={() => downloadSubsetExcel(`${heading} ${fullTimestamp}`, rows, fallbackLabel, filePrefix)}
+            className={`${headerBg} hover:opacity-90 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all active:scale-95 cursor-pointer`}
+          >
+            <Download size={13} /> Excel
+          </button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
+        <table className="w-full text-center text-xs border-collapse">
+          <thead>
+            <tr className={`${headerBg} text-white font-bold text-[11px] divide-x divide-white/20 border-b border-slate-300`}>
+              <th className="py-2.5 px-3 whitespace-nowrap min-w-[50px]">S.NO</th>
+              <th className="py-2.5 px-4 text-left whitespace-nowrap min-w-[150px]">Mandal Name</th>
+              <th className="py-2.5 px-4 text-left whitespace-nowrap min-w-[160px]">Panchayat Name</th>
+              <th className="py-2.5 px-3 whitespace-nowrap min-w-[110px]">Reporting Date</th>
+              <th className="py-2.5 px-4 text-left whitespace-nowrap min-w-[180px]">Attendance Status</th>
+              <th className="py-2.5 px-3 whitespace-nowrap min-w-[110px]">Attendance Time</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 font-medium text-slate-800">
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-8 text-center text-slate-400 font-semibold italic">
+                  {emptyText}
+                </td>
+              </tr>
+            ) : (
+              rows.map((r, idx) => (
+                <tr key={`${filePrefix}_${r.gp}_${idx}`} className="hover:bg-slate-50 transition-colors divide-x divide-slate-200">
+                  <td className="py-2 px-3 font-mono text-slate-500">{idx + 1}</td>
+                  <td className="py-2 px-4 text-left font-bold text-slate-900">{r.mandal}</td>
+                  <td className="py-2 px-4 text-left font-semibold text-slate-800">{r.gp}</td>
+                  <td className="py-2 px-3 font-mono text-slate-600">{r.reportingDate || reportDate}</td>
+                  <td className="py-2 px-4 text-left font-semibold text-slate-900">
+                    {r.rawAttStatus || fallbackLabel}
+                  </td>
+                  <td className="py-2 px-3 font-mono text-slate-700">{r.attTime && r.attTime !== "-" ? r.attTime : "-"}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
+  // Separate Meeting/Training Table
+  const renderMeetingsOnlyTable = () =>
+    renderStatusSubsetTable(
+      meetingTrainingRecords,
+      "ATTENDANCE REPORTED AS MEETING / TRAINING:",
+      "No Panchayat Secretaries reported Meeting or Training on this date.",
+      "bg-indigo-600",
+      "bg-indigo-600",
+      "Meeting / Training",
+      "Meeting_Training"
+    );
+
+  // Separate On Leave Table
+  const renderLeavesOnlyTable = () =>
+    renderStatusSubsetTable(
+      leaveRecords,
+      "ATTENDANCE REPORTED AS ON LEAVE:",
+      "No Panchayat Secretaries reported On Leave on this date.",
+      "bg-amber-500",
+      "bg-amber-600",
+      "On Leave",
+      "On_Leave"
+    );
+
   // Render Image 1 Table: ATTENDANCE REPORTED AS MEETING/TRAINING/ONLEAVE
   const renderLeaveMeetingTable = () => {
     return (
@@ -1155,15 +1299,33 @@ export const DsrTables: React.FC<DsrTablesProps> = ({
           </button>
 
           <button
-            onClick={() => setActiveReportTab("leave_meetings")}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
-              activeReportTab === "leave_meetings"
+            onClick={() => setActiveReportTab("meetings_only")}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeReportTab === "meetings_only"
                 ? "bg-indigo-600 text-white shadow-md"
                 : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
             }`}
           >
             <Calendar size={14} />
-            Meeting / Training / On Leave
+            <span>Meeting / Training</span>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${activeReportTab === "meetings_only" ? "bg-white/25 text-white" : "bg-indigo-100 text-indigo-700"}`}>
+              {meetingTrainingRecords.length}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setActiveReportTab("leaves_only")}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeReportTab === "leaves_only"
+                ? "bg-amber-600 text-white shadow-md"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/60"
+            }`}
+          >
+            <Calendar size={14} />
+            <span>On Leave</span>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${activeReportTab === "leaves_only" ? "bg-white/25 text-white" : "bg-amber-100 text-amber-800"}`}>
+              {leaveRecords.length}
+            </span>
           </button>
 
           <button
@@ -1202,13 +1364,16 @@ export const DsrTables: React.FC<DsrTablesProps> = ({
 
       {/* Render Selected View */}
       {activeReportTab === "status_summary" && renderStatusSummaryTable()}
-      {activeReportTab === "leave_meetings" && renderLeaveMeetingTable()}
+      {activeReportTab === "meetings_only" && renderMeetingsOnlyTable()}
+      {activeReportTab === "leaves_only" && renderLeavesOnlyTable()}
       {activeReportTab === "pending_gps" && renderPendingTables()}
       {activeReportTab === "all_combined" && (
         <div className="space-y-6">
           {renderStatusSummaryTable()}
           <div className="print-page-break"></div>
-          {renderLeaveMeetingTable()}
+          {renderMeetingsOnlyTable()}
+          <div className="print-page-break"></div>
+          {renderLeavesOnlyTable()}
           <div className="print-page-break"></div>
           {renderPendingTables()}
         </div>
